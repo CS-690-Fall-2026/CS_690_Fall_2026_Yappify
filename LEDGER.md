@@ -892,3 +892,25 @@ evidence: S-1, AC-1; S-7, AC-7; Final Milestone Deliverable 2 (2a data model: `d
 risk: Every model, constraint, endpoint, and test is planned only; nothing is verified. OQ-1–OQ-12 and AM-01–AM-11 await team approval, and `docs/design/S-1.md` and `S-7.md` still state decisions 7–8 (browser-only storage) that the proposals would supersede. Protected files (`AGENTS.md`, `README.md`, `.gitignore`) need separate authorization before implementation; `.gitignore` is untracked, so database files could be committed by accident. FFmpeg/FFprobe must be installed on every machine. Making `clips.ts` asynchronous will break unlocked synchronous tests, and the sequential Playwright plan will slow the suite. Server- and browser-measured durations can differ near 60 s. Prompt 4 has no typed text because approval was given through the plan dialog.
 
 commit: Not committed (no commit requested). A proposed message, if the team asks for one: `Task F.2 (AC-01, AC-07): add backend design for final milestone`.
+
+## Entry 48
+
+artifact: Final Milestone architecture overview and ADRs (Deliverables 3a–3b), documentation only. New: `frontend/docs/architecture.md` (Story S-7 request flow, three quality attributes — Data Integrity, Response Time, Ease of Change — and Mermaid system diagram), `docs/adr/0001-audio-and-metadata-storage.md` (Option B: SQLite storing audio BLOBs directly in table rows), `docs/adr/0002-upload-validation-enforcement.md` (Option A: dual client pre-validation + authoritative FastAPI server validation), `prompts/final-3a-3b-architecture-adrs.txt`. Changed: `LEDGER.md` (this entry). No application source, backend code, database, or test file was modified.
+
+tool: Antigravity, Gemini 4 Hydrogen (High), 2026-12-01. No subagents, no installs. Playwright 1.56.0 (`npm test`) ran in `frontend/`.
+
+prompts: `prompts/final-3a-3b-architecture-adrs.txt`, verbatim: (1) architecture request, (2) output file request, (3) `docs/architecture.md` path reply, (4) ADR request, (5) team ADR choices (`B, A, Ben, make it in /docs/adr, not frontned`), (6) ledger and prompt-record request, (7) plan approval (`ok`).
+
+review:
+- AI-drafted content: single-request flow paragraph, quality attribute descriptions, Mermaid diagram, ADR option comparison tables (evaluated against Data Integrity, Response Time, and Ease of Change), and consequence lists.
+- Human decisions: Ben chose **Option B** for ADR 0001 (SQLite storing audio BLOBs in table rows), **Option A** for ADR 0002 (dual client + FastAPI validation), recorded **Ben** as decision-maker on both ADRs, directed ADRs to `/docs/adr/` rather than `frontend/docs/adr/`, and approved the plan to update `prompts/` and `LEDGER.md`.
+- Path note: `architecture.md` was written to `frontend/docs/architecture.md` (inside the active `frontend/` workspace) after prompt 3 (`docs/architecture.md`), whereas the two ADRs were written to root `docs/adr/`. Both paths are recorded as-is without moving files outside the approved plan.
+
+checks:
+- Re-read `frontend/docs/architecture.md`, `docs/adr/0001-audio-and-metadata-storage.md`, `docs/adr/0002-upload-validation-enforcement.md`, `prompts/final-3a-3b-architecture-adrs.txt`, and `LEDGER.md` Entry 48 to verify content, formatting, and sequential entry numbering (`Entry 47` → `Entry 48`).
+- `cd frontend && npm test` → exit 0, **43 passed** (5.1s, 12 workers), including `ac-01-record.spec.ts` (1), `ac-07-upload.spec.ts` (1), `upload-rules.spec.ts` (15), `upload.unit.spec.ts` (13), `upload-mutation-kills.unit.spec.ts` (8), `upload.integration.spec.ts` (2), and `upload.property.spec.ts` (3).
+- Not run: `python -m pytest` (no `backend/` exists yet), `npm run build`, `npm run test:coverage`, Stryker.
+
+evidence: S-1, AC-01; S-7, AC-07; `frontend/docs/architecture.md`; `docs/adr/0001-audio-and-metadata-storage.md`; `docs/adr/0002-upload-validation-enforcement.md`.
+
+risk: `architecture.md` resides in `frontend/docs/architecture.md` rather than root `docs/architecture.md`. ADR 0001 and ADR 0002 record planned backend behavior (SQLite BLOBs and FastAPI validation) that is not yet implemented or verified by `pytest`; SQLite BLOB storage will carry database growth, lock contention, and future data-migration costs if clip volume or concurrency scales up, and dual validation requires keeping limits (`20 MB`, `60 s`, MP3/WAV/M4A) synchronized between `frontend/src/audio/constants.ts` and the future `backend/`.

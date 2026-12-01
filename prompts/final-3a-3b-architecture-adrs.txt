@@ -1,0 +1,44 @@
+# Final Milestone Architecture & ADRs (Deliverables 3a–3b): prompt record
+# Saved at the time of the task, verbatim.
+# Date: 2026-12-01
+# Tool: Antigravity, Gemini 4 Hydrogen (High). No subagents.
+# Seven prompts, in order: (1) architecture request, (2) output file request,
+# (3) path confirmation for architecture.md, (4) ADR request, (5) team ADR choices,
+# (6) ledger and prompt-record request, (7) plan approval.
+
+===== Prompt 1 — architecture request (2026-12-01) =====
+
+Write a paragraph that follows a single request for one story from a click to the database and back. 
+Name the two or three quality attributes that matter most for your project, such as data integrity, response time, ease of change, or privacy, and say why each matters to your users.
+
+Make a diagram of the system's parts (the page, the API, the database, and any outside service),
+
+===== Prompt 2 — output file request (2026-12-01) =====
+
+put it in architecture.md when done
+
+===== Prompt 3 — path confirmation for architecture.md (2026-12-01) =====
+
+docs/architecture.md
+
+===== Prompt 4 — ADR request (2026-12-01) =====
+
+Decision records. Write at least two architecture decision records (ADRs) in docs/adr/, named 0001-<short-title>.md, 0002-<short-title>.md, and so on. At least one is a backend decision, such as where data is stored, how the API is shaped, or where a rule is enforced. Each ADR has these sections:
+Title and Status: accepted, or replaced by a later ADR.
+Context: the problem and the forces on it.
+Options: at least two, compared in a table against your quality attributes from 3a.
+Decision: what you chose, and who on the team decided.
+Consequences: what gets easier and what gets harder, including what this choice will cost you later.
+You may ask the agent to list options and their trade-offs, and it is good at that. The choice is your team's, and the ADR says so.
+
+===== Prompt 5 — team ADR choices (2026-12-01) =====
+
+B, A, Ben, make it in /docs/adr, not frontned
+
+===== Prompt 6 — ledger and prompt-record request (2026-12-01) =====
+
+update @LEDGER.md and add the prompts prompts/
+
+===== Prompt 7 — plan approval (2026-12-01) =====
+
+ok
