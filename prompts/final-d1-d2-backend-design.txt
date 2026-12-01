@@ -1,0 +1,153 @@
+# Final Milestone Deliverables 1 and 2 (AC-01, AC-07): backend design prompts
+# Saved at the time of the task, verbatim. Only Claude Code's <pasted_content> wrapper was removed.
+# Date: 2026-12-01
+# Tool: Claude Code 2.1.333 (plan mode), model claude-opus-5-5. No subagents.
+# Four prompts, in order: (1) initial design request, (2) revision request after revision 1,
+# (3) final correction request after revision 2, (4) approval of revision 3.
+
+===== Prompt 1 — initial design request (2026-12-01) =====
+
+We are beginning the CS 690 Final Project Milestone for Yappify. We are working exclusively on Deliverables 1 and 2.
+
+Read AGENTS.md and follow its mandatory approval workflow. Do not modify any files yet.
+
+Review:
+- FINAL.md
+- MILESTONE2.md
+- docs/design/S-1.md
+- docs/design/S-7.md
+- docs/backlog.md
+- docs/traceability.md
+- frontend/src/audio/recorder.ts
+- frontend/src/audio/upload.ts
+- frontend/src/audio/constants.ts
+- frontend/src/data/clips.ts
+- frontend/src/components/AudioRecorder.tsx
+- frontend/src/components/UploadClip.tsx
+- frontend/src/components/UploadedClipView.tsx
+- Existing acceptance tests
+- LEDGER.md
+
+The final milestone connects S-1 (AC-1) and S-7 (AC-7) to a persistent backend.
+
+Our proposed backend uses Python, FastAPI, Pydantic, and SQLite with audio bytes stored as BLOBs. The existing mock current user will remain unless the team approves a different approach.
+
+For Deliverable 2a, propose a complete data model based on Sections 5 and 6 of both design documents. Include every table, field, data type, required field, unique constraint, and foreign key. Assign an INV ID to every stored-data invariant and specify where each rule will be enforced.
+
+For Deliverable 2b, propose a complete API contract. For every endpoint, include the method, path, request body, success response body and status code, error status codes and their conditions, and the AC IDs served. Define one consistent error response shape.
+
+For Deliverable 2c, propose typed request and response models and an invariant traceability table with planned enforcement locations and tests. Do not claim that these models, constraints, or tests have already been implemented.
+
+Preserve the following existing requirements:
+- S-7 supports MP3, WAV, and M4A.
+- S-7 has a maximum duration of 60 seconds, without rounding before validation.
+- S-7 has a maximum file size of 20,971,520 bytes.
+- S-7 requires ownership confirmation.
+- Preserve the existing validation order, including ownership confirmation first.
+- Successful uploads replace the previous uploaded clip.
+- Rejected uploads leave the existing clip unchanged.
+- Uploaded audio retains its original binary content.
+- Recorded and uploaded clips must survive backend restarts.
+- Publishing is out of scope.
+- S-1 uses the browser MediaRecorder API and may produce WebM audio. Do not apply S-7 format restrictions or duration limits to S-1 without team approval.
+- Microphone permissions and active recording state remain browser-side responsibilities.
+- Preserve existing acceptance tests and frontend data-module function names where possible.
+
+Evaluate how the backend can independently verify audio format, decodability, and duration rather than trusting client-supplied metadata. Identify any additional dependencies that would require approval.
+
+Identify unresolved design decisions, contradictions, and implementation risks. Do not silently resolve open questions from the existing design documents.
+
+The intended documentation changes are limited to:
+- docs/backend-design.md
+- FINAL.md
+- A prompt record under prompts/
+- A provenance entry in LEDGER.md
+
+Present the proposed design, API contract, invariants, open questions, affected files, and verification plan. Stop and wait for approval.
+
+Do not implement the backend, install dependencies, create database tables, write tests, or make any commits.
+
+===== Prompt 2 — revision request after revision 1 (2026-12-01) =====
+
+I reviewed the proposed backend design. Keep the overall FastAPI, Pydantic, SQLite, BLOB storage, and two-table architecture, but revise the plan before making any file changes.
+
+The following are proposed resolutions for team approval:
+
+- OQ-1: Do not impose a maximum recording duration for this milestone.
+- OQ-2: Use server-measured duration as the authoritative stored duration.
+- OQ-3: Map network and server upload failures to UploadFailedError.
+- OQ-4: Enforce ownership confirmation on every upload request without permanently storing the confirmation.
+- OQ-5: Maintain one current recording and one current upload per user. Both may coexist, and both remain unpublished. Recording deletion is out of scope.
+- OQ-6: Independently validate recorded audio content and duration on the server, including browser-generated WebM audio. Do not apply the S-7 format restrictions to S-1.
+- OQ-7: Propose a recording request size limit of 50 MiB as a technical safeguard, subject to team approval. Do not change the existing S-7 limit.
+- OQ-8: Only completed recordings are submitted. Interrupted-recording recovery is out of scope.
+- OQ-9: Use raw binary request bodies.
+- OQ-10: Defer HTTP Range support because the current playback implementation uses Blob URLs.
+- OQ-11: Preserve local recording playback if saving fails and display a separate message indicating that the recording was not saved.
+- OQ-12: The backend owns the mock current user.
+
+Make the following corrections:
+
+1. The professor requires API acceptance tests in root-level tests/api/, not backend/tests/. Update the planned test paths and invariant traceability table accordingly. API acceptance test names must contain their applicable AC IDs. Keep additional unit, database, property-based, and characterization tests outside the locked API acceptance folder where appropriate.
+
+2. Resolve the validation-order contradiction. The order is ownership confirmation, extension and declared MIME validation, file size, readability and nonempty content, actual audio format and decodability, duration, and persistence. Distinguish declared-format errors from errors discovered by examining actual audio bytes. Define the corresponding error precedence consistently throughout the contract.
+
+3. Correct the original_filename database constraint so recordings must have NULL filenames and uploads must have nonempty filenames. Explicitly document NOT NULL constraints for all required fields. Ensure invalid source values and incorrect audio storage types are rejected.
+
+4. Make DELETE /api/uploads/current idempotent. Return 204 even if no current upload exists, preserving the existing removeUnpublishedClip behavior.
+
+5. Remove HTTP Range, 206, and 416 from the required contract. Return complete original audio bytes for playback.
+
+6. Ensure every API endpoint documents its applicable error statuses and error codes, including server failures. Document the typed query parameters, JSON responses, raw binary requests and responses, and their OpenAPI representation.
+
+7. Recommend FFmpeg and FFprobe for server-side validation, but avoid introducing unnecessarily restrictive codec or file-signature requirements that contradict existing accepted formats. Specify subprocess timeouts and validation of actual audio content. Keep the original audio bytes unchanged.
+
+8. Ensure that INV-08 describes actual enforcement through backend logic. Tests verify an invariant but do not enforce it at runtime. Justify whether storing SHA-256 is necessary or whether byte-for-byte comparison in tests is sufficient.
+
+9. Document the backend-related changes to earlier S-1 and S-7 design decisions as explicit amendments or proposed superseding decisions, not silent contradictions. Identify any additional protected files requiring approval.
+
+10. Follow the AGENTS.md completion gate. Plan to run the existing frontend npm test command after the documentation edits and record the actual output. Do not claim any unexecuted test passed.
+
+11. Preserve the existing FINAL.md follow-up and scope sections. Distinguish actual unfinished Milestone 2 work from new backend design decisions.
+
+12. Keep the invariant table explicitly marked as planned and unverified. The real enforcement locations and test results will be added after the test-first implementation. Do not create placeholder evidence or claim completed implementation.
+
+13. Record the actual prompt, model, tool version, human review corrections, verification commands and results, and remaining risks in the provenance ledger. Verify the next available entry number instead of assuming it is Entry 47.
+
+Revise the proposal and present the corrected plan for review. Do not modify any files, implement the backend, install dependencies, write tests, or make commits yet.
+
+Stop and wait for approval.
+
+===== Prompt 3 — final correction request after revision 2 (2026-12-01) =====
+
+Revision 2 is satisfactory overall. Keep the existing architecture, database schema, API design, invariant IDs, and proposed OQ and AM resolutions.
+
+Make the following final corrections:
+
+1. Recording MIME types must not be stored blindly from the request Content-Type. Validate compatibility with the detected audio container or derive a safe audio MIME type from the actual content. Document the corresponding validation rule, error response, invariant enforcement, and planned test.
+
+2. Move the planned characterization tests to root-level tests/characterization/ as required by Deliverable 5a. These tests must characterize the existing frontend data module's behavior for normal, empty, and invalid inputs before replacing it with API calls. Browser/server audio-validation comparisons can be additional tests but do not replace characterization tests.
+
+3. Explicitly include the following planned API acceptance tests:
+   - tests/api/test_ac01_recordings.py::test_ac01_completed_recording_saved_and_playable
+   - tests/api/test_ac07_uploads.py::test_ac07_valid_upload_saved_and_playable_unpublished
+
+   Include a planned API test for every documented error status code. Do not create these tests yet.
+
+4. Correct the Playwright isolation strategy. An isolated database per test run does not prevent interference between parallel tests within that run. Propose either isolated databases per worker or sequential execution with appropriate state resets.
+
+5. Make the malformed clipId response consistent between the typed path validation and the documented 404 response. Do not allow automatic framework validation to silently produce a different status.
+
+6. Ensure audio decoder validation rejects files containing serious decoding errors and measures duration from the actual audio content. Clarify how misleading container-duration metadata will be handled.
+
+7. In the ledger, distinguish AI-assisted review suggestions from decisions actually reviewed and accepted by team members. Do not represent proposed resolutions as approved team decisions.
+
+8. Ensure the provenance entry contains all seven fields required by the final milestone, including the evidence field referencing S-1, AC-1, S-7, AC-7, and Deliverable 2. Verify the next available ledger number before editing.
+
+Keep all work limited to documentation. Do not implement the backend, install dependencies, create tests, change existing acceptance tests, or commit anything.
+
+Present the final revised plan and stop for approval.
+
+===== Prompt 4 — approval of revision 3 (2026-12-01) =====
+
+[No typed message. The student approved revision 3 of the plan through Claude Code's plan-approval dialog (ExitPlanMode → "approved"). The approved plan text is reproduced in docs/backend-design.md and summarized in LEDGER.md Entry 47.]
