@@ -914,3 +914,26 @@ checks:
 evidence: S-1, AC-01; S-7, AC-07; `frontend/docs/architecture.md`; `docs/adr/0001-audio-and-metadata-storage.md`; `docs/adr/0002-upload-validation-enforcement.md`.
 
 risk: `architecture.md` resides in `frontend/docs/architecture.md` rather than root `docs/architecture.md`. ADR 0001 and ADR 0002 record planned backend behavior (SQLite BLOBs and FastAPI validation) that is not yet implemented or verified by `pytest`; SQLite BLOB storage will carry database growth, lock contention, and future data-migration costs if clip volume or concurrency scales up, and dual validation requires keeping limits (`20 MB`, `60 s`, MP3/WAV/M4A) synchronized between `frontend/src/audio/constants.ts` and the future `backend/`.
+
+
+## Entry 49
+
+artifact: Final Milestone 4a (AC-01, AC-07) — agent setup updates. Changed: `AGENTS.md` (added `docs/backend-design.md` contract path and the rule that the agent changes the contract only after the team has changed it first; listed `ffmpeg`/`ffprobe` prerequisite and backend install/run/test commands including `python -m pytest tests/api` marked provisional and not yet verified on a fresh clone; updated stale frontend acceptance path to `frontend/tests/acceptance/ac-*.spec.ts` and `npm run test:coverage` note), `LEDGER.md` (this entry). New: `.agents/agents/contract-checker/agent.md` (read-only subagent matching Milestone 2 frontmatter/prompt format; checks frontend calls and backend routes against `docs/backend-design.md` for method, path, request fields, response fields read, and status codes handled), `prompts/final-4a-agent-setup.txt`.
+
+tool: Antigravity, Gemini 4 Hydrogen (High), 2026-12-03. No subagents, no installs. Playwright 1.56.0 (`npm test`) ran in `frontend/`.
+
+prompts: `prompts/final-4a-agent-setup.txt`, verbatim: (1) initial milestone 4 prompt containing 4a–4c and the `contract-checker` specification, (2) `stop`, (3) 4a task request (`Update the agent setup... update the ledger and save this prompt`), (4) plan approval (`go for it`).
+
+review:
+- Approved plan changes: updated protected file `AGENTS.md` after presenting the plan and receiving explicit approval (`go for it`), including the `docs/backend-design.md` §2 housekeeping fixes (`frontend/tests/acceptance/ac-*.spec.ts` and `npm run test:coverage`), the `docs/backend-design.md` contract path, the team-first contract-change rule, and the backend commands/prerequisites.
+- Created `.agents/agents/contract-checker/agent.md` in the Milestone 2 subagent format (`code-reviewer`/`test-writer`) with read-only tools (`view_file`, `list_dir`, `find_by_name`, `grep_search`), `permissionMode: plan`, and required per-finding fields (`file`, `line`, `endpoint`, `what_differs`, `which_side_should_change`), using the specification from Prompt 1 after Prompt 3 truncated after the colon.
+- Did not add a `tests/api/` deny rule yet (reserved for 4b once `tests/api/` is created and locked).
+
+checks:
+- Re-read `AGENTS.md`, `.agents/agents/contract-checker/agent.md`, `prompts/final-4a-agent-setup.txt`, and `LEDGER.md` Entry 49 to verify formatting, sequential entry numbering (`Entry 48` -> `Entry 49`), and contents.
+- `cd frontend && npm test` (run in `frontend/`) -> exit 0, **43 passed** (4.6s, 12 workers).
+- Not run: backend install, run, `pytest`, or fresh-clone verification (`backend/` and `tests/api/` do not exist yet, and the session command sandbox is scoped to `frontend/`).
+
+evidence: S-1, AC-1; S-7, AC-7; Final Milestone Deliverable 4a; `docs/backend-design.md`.
+
+risk: Backend install, run, and test commands in `AGENTS.md` are **not yet verified on a fresh clone** because `backend/` has not been scaffolded yet; they must be tested on a fresh clone once `backend/` exists before claiming they work. The session's active workspace is `frontend/`, so repo-root git status/commits and root-level `pytest` commands could not be executed from this sandbox.

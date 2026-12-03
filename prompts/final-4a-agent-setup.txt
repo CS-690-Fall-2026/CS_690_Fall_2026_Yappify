@@ -1,0 +1,28 @@
+# Final Milestone 4a (AC-01, AC-07): Agent setup prompts
+# Saved verbatim from the session turns on 2026-12-03.
+# Tool: Antigravity, model Gemini 4 Hydrogen (High).
+
+===== Prompt 1 — initial milestone 4 prompt (truncated by user via "stop") =====
+
+4. Build the backend test-first
+4a. Update the agent setup. Add the backend's install, run, and test commands to AGENTS.md, each tried on a fresh clone, along with the path to docs/backend-design.md and the rule that the agent changes the contract only after your team has changed it first. Then add a third subagent, in the same format as your Milestone 2 subagents:
+contract-checker compares the page and the backend against the API contract. For every call the page makes, it checks the method, the path, the request fields, the response fields the page reads, and the status codes the page handles, against docs/backend-design.md and against the backend's routes. Each finding gives the file, line, endpoint, what differs, and which side should change. It gets read-only tools and never edits.
+4b. API acceptance tests first. Have test-writer write at least one test per acceptance criterion of both stories in tests/api/, with the AC ID in each test's name, and at least one test for each error status code in your contract. These tests call your API over HTTP against a real test database created fresh for each test run, never against your demo data. Review every test as in Milestone 2: recompute each expected value from its criterion and the contract, and make sure each test fails because the endpoint is missing, not because of a mistake in the test. List at least two changes you made, with commit SHAs, in FINAL.md.
+Run the tests and save the output as evidence/final/api-red.txt. Then add a deny rule for tests/api/ like the one you have for tests/acceptance/, commit, and tag and push that commit:
+git tag final-tests-locked
+git push origin final-tests-locked
+
+4c. Plan. In plan mode, have the agent plan the backend before it edits anything: a How section (the files, the data shapes, the database schema, and how the page will call the API) and numbered tasks, each naming the AC or INV IDs it makes pass. Correct the plan as a team, record at least one change and why in FINAL.md, and commit the plan as docs/plans/backend-plan.md before the first build commit.
+
+===== Prompt 2 — stop =====
+
+stop
+
+===== Prompt 3 — 4a task request =====
+
+4a. Update the agent setup. Add the backend's install, run, and test commands to AGENTS.md, each tried on a fresh clone, along with the path to docs/backend-design.md and the rule that the agent changes the contract only after your team has changed it first. Then add a third subagent, in the same format as your Milestone 2 subagents:
+Make sure to update the ledger and save this prompt
+
+===== Prompt 4 — plan approval =====
+
+go for it
