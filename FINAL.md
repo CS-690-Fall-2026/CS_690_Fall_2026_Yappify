@@ -6,10 +6,14 @@
 |---|---|
 | 1. Follow-up and scope | `FINAL.md` §3 (§3.4: proposed backend design decisions) |
 | 2. Backend design | `docs/backend-design.md` (2a: §3; 2b: §4–§5; 2c: §7–§8), `FINAL.md` §4, `docs/openapi.json` (pending implementation) |
+| 3. Backend design | `docs/architecture.md`|
+
 
 ## 2. Team Roles
 
-Pending team assignment.
+Frontend - Ben
+Backend - Josh
+Infra - Luke
 
 ## 3. Milestone 2 Follow-up and Scope
 
