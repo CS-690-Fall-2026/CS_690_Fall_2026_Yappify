@@ -937,3 +937,77 @@ checks:
 evidence: S-1, AC-1; S-7, AC-7; Final Milestone Deliverable 4a; `docs/backend-design.md`.
 
 risk: Backend install, run, and test commands in `AGENTS.md` are **not yet verified on a fresh clone** because `backend/` has not been scaffolded yet; they must be tested on a fresh clone once `backend/` exists before claiming they work. The session's active workspace is `frontend/`, so repo-root git status/commits and root-level `pytest` commands could not be executed from this sandbox.
+
+## Entry 50
+
+artifact: Final Milestone 4b (AC-01, AC-07) — API acceptance tests in `tests/api/`. New: `tests/api/conftest.py` (session-scoped deterministic audio fixtures via stdlib `wave` and `ffmpeg`, per-test temp SQLite isolation via `YAPPIFY_DB_PATH`, `TestClient` loader with bare `FastAPI()` fallback when `app.main` does not exist yet, §5 error/clip assertion helpers, stdlib `sqlite3` corruption/write-trigger helpers), `tests/api/test_ac01_recordings.py` (10 tests), `tests/api/test_ac07_uploads.py` (16 tests), `tests/api/test_ac01_ac07_audio.py` (3 tests), `tests/api/test_ac01_ac07_errors.py` (4 tests), `tests/api/test_ac01_ac07_basics.py` (1 test), `tests/api/test_ac01_ac07_coexistence.py` (1 test), `tests/api/test_ac01_ac07_persistence.py` (1 test) — 36 tests total matching `docs/backend-design.md` §8a. Changed: `LEDGER.md` (this entry). No production, backend, docs, or frontend files were created or modified.
+
+tool: Antigravity, Gemini 4 Hydrogen (High), 2026-12-05, delegating test authoring to subagent `test-writer` (`b1672b24`). Playwright 1.56.0 (`npm test`) and Python 3.14.10 + FFmpeg/FFprobe (`/usr/bin/ffmpeg`, `/usr/bin/ffprobe`) ran in the `frontend/`-scoped sandbox.
+
+prompts: Session 4b prompt ("4b. API acceptance tests first... Update the ledger.") followed by user approvals (`1 - yes`, `2 - test client`, `3 - yes`) adopting `TestClient` and `docs/backend-design.md` contract values as the test baseline.
+
+review:
+- Delegated authoring of all 36 planned API acceptance tests in `tests/api/` to `test-writer`, covering `AC-1` (`S-1`), `AC-7` (`S-7`), and every status code in `docs/backend-design.md` §5 (`200`, `201`, `204`, `400`, `404`, `413`, `415`, `422` across all codes and `INVALID_AUDIO` reasons, `500` `STORAGE_FAILED` and `INTERNAL_ERROR`, `503` `DECODER_UNAVAILABLE`). Every test function name includes `ac01`, `ac07`, or `ac01_ac07`.
+- Independently reviewed all 8 files in `tests/api/`, recomputing expected status codes, error `code`/`message`/`details` shapes (matching `frontend/src/audio/upload.ts` strings per §5), byte caps (`20,971,520` upload; `52,428,800` recording), duration bounds (`0 < d <= 60` unrounded for uploads; no upper limit for recordings), MIME normalization/derivation, `Location` headers, `E8` response headers, and `VR-01`/`VR-02` validation precedence against `docs/design/S-1.md`, `docs/design/S-7.md`, and `docs/backend-design.md`.
+- Review correction applied in `tests/api/test_ac01_ac07_errors.py`: removed `YAPPIFY_PROBE_TIMEOUT_SECONDS="0.1"` from `test_ac01_ac07_decode_timeout_422` so real `ffprobe` does not race against a 100 ms timeout before the sleeping `ffmpeg` shim triggers `DECODE_TIMEOUT`.
+- Note on black-box fault injection: `test_ac01_ac07_storage_failure_500_every_endpoint` and `test_ac01_ac07_internal_error_500_every_endpoint` document and use `YAPPIFY_TEST_MODE=1` with `X-Test-Fault` headers (plus in-place SQLite corruption for `STORAGE_FAILED`), and `test_ac01_ac07_decode_timeout_422` pairs a sleeping `ffmpeg` `PATH` shim with `YAPPIFY_DECODE_TIMEOUT_SECONDS="0.1"`; these test hooks must be wired in the future `backend/` plan (4c).
+
+checks:
+- Verified FFprobe/FFmpeg fixture behavior in `/tmp` via Python + `/usr/bin/ffmpeg` + `/usr/bin/ffprobe`: Xing-patched `mp3_misleading_header_61s` reported container duration `4.941224` s in `ffprobe` and decoded `61.0` s (`rc=0`, empty stderr) in `ffmpeg -xerror`; `mp3_mid_corrupt_62s` failed `ffmpeg -xerror` (`rc=183`, `Header missing`); `m4a_no_audio_stream` probed `['video']`; container `format_name` values matched `mp3`, `mov,mp4,m4a,3gp,3g2,mj2`, `matroska,webm`, `ogg`, and `flac`.
+- `npm test` (run in `frontend/`) -> exit 0, **43 passed** (4.4s, 12 workers).
+- **Not run (blocked):** `python -m pytest tests/api` was **not executed** because this session's command sandbox is scoped to `frontend/` (so `../tests/api/` is not mounted for shell commands), `pytest`/`fastapi`/`httpx`/`uvicorn` are not installed in `/usr/bin/python3`, and `backend/` does not exist yet. Red-failure execution (`evidence/final/api-red.txt`), `AGENTS.md` deny-rule update, and `final-tests-locked` tagging remain pending until run from the repo root with Python test dependencies installed.
+
+evidence: S-1, AC-1; S-7, AC-7; Final Milestone Deliverable 4b; `docs/backend-design.md` §3–§8a; `tests/api/`.
+
+risk: **Unverified execution:** `tests/api/` has not been executed with `pytest` yet, so Python syntax/import/runtime behavior against `TestClient` and red-failure confirmation ("fails because the endpoint is missing, not because of a mistake in the test") are **not yet verified**. `test_ac01_ac07_clips_survive_uvicorn_restart` launches `uvicorn app.main:app` and will fail on `app.main` import until a minimal backend entrypoint exists. `X-Test-Fault` (`YAPPIFY_TEST_MODE=1`) and `YAPPIFY_DECODE_TIMEOUT_SECONDS` are test-side conventions that the 4c backend plan must support.
+
+## Entry 51
+
+artifact: `backend/requirements.txt` (new, 26 pinned Python packages matching `pip freeze`: 3 runtime — `fastapi==0.165.2`, `pydantic==2.14.4`, `uvicorn==0.55.0`; 4 test/dev — `httpx==0.29.0`, `hypothesis==6.170.28`, `pytest==9.2.0`, `pytest-cov==7.1.0`; 19 transitive dependencies) and local virtual environment `backend/.venv` (Python 3.14.10). Changed: `LEDGER.md` (this entry). No backend application code, frontend code, or test files were created or modified.
+
+tool: Antigravity, Gemini 4 Hydrogen (High), 2026-12-05. Python 3.14.10 `venv` + `pip` (`backend/.venv/bin/pip`), Playwright (`npm test` in `frontend/`).
+
+prompts: User request ("add a requierments.txt for all the dependencies") followed by explicit plan approval ("b and yes", selecting Option B to install into `backend/.venv` and pin resolved versions in `backend/requirements.txt`, plus appending this `LEDGER.md` entry).
+
+review:
+- Selected `backend/requirements.txt` to match the path documented in `AGENTS.md` and `docs/backend-design.md` §6, including all runtime and test/development dependencies (`fastapi`, `pydantic` v2, `uvicorn`, `httpx`, `hypothesis`, `pytest`, `pytest-cov`) plus all 19 resolved transitive dependencies pinned via `pip freeze`.
+- Excluded `python-multipart`, `av` (PyAV), and `mutagen` per `docs/backend-design.md` §6; documented non-pip system prerequisites (`ffmpeg`, `ffprobe` on `PATH`) and frontend dependencies (`frontend/package.json`) in comments.
+- Did not create or modify `.gitignore` (protected file in `AGENTS.md`) or `tests/api/`.
+
+checks:
+- `python3 -m venv backend/.venv` + `backend/.venv/bin/pip install fastapi "pydantic>=2,<3" uvicorn pytest pytest-cov httpx hypothesis` -> exit 0, 26 packages installed.
+- `backend/.venv/bin/pip check` && `which ffmpeg ffprobe` -> exit 0 (`No broken requirements found.`, `/usr/bin/ffmpeg`, `/usr/bin/ffprobe`).
+- `backend/.venv/bin/python -c "import fastapi, pydantic, uvicorn, pytest, pytest_cov, httpx, hypothesis; ..."` && `backend/.venv/bin/pip install --dry-run -r backend/requirements.txt` -> exit 0 (`fastapi: 0.165.2 pydantic: 2.14.4 uvicorn: 0.55.0 pytest: 9.2.0 httpx: 0.29.0 hypothesis: 6.170.28`; all 26 requirements satisfied).
+- `backend/.venv/bin/python -m pytest tests/api` -> exit 2 (1 item collected from `test_ac01_ac07_basics.py`; 6 collection errors in the other files due to `ImportError: attempted relative import with no known parent package` without `--import-mode=importlib` or `__init__.py`).
+- `backend/.venv/bin/python -m pytest --import-mode=importlib tests/api --collect-only -q` -> exit 0, 75 tests collected in 0.20s (not executed because `backend/app` does not exist yet).
+- `cd frontend && npm test` -> exit 0, **43 passed** (4.5s, 12 workers).
+
+evidence: S-1, AC-1; S-7, AC-7; `docs/backend-design.md` §6; `AGENTS.md`; `tests/api/`.
+
+risk: No root `.gitignore` exists in the repository, so `backend/.venv/` currently appears under untracked `backend/` in `git status` and must not be committed. `backend/` application code does not exist yet, so `tests/api/` execution and `cd backend && uvicorn app.main:app --reload` remain unverified, and running `python -m pytest tests/api` without `--import-mode=importlib` or package `__init__.py` files fails collection on relative imports (`from .conftest import ...`).
+
+## Entry 52
+
+artifact: `tests/__init__.py` and `tests/api/__init__.py` (new empty package markers). Changed: `LEDGER.md` (this entry). No existing test files, frontend files, or backend code were modified.
+
+tool: Antigravity, Gemini 4 Hydrogen (High), 2026-12-05. Python 3.14.10 (`python -m pytest`), Playwright 1.56.0 (`npm test` in `frontend/`).
+
+prompts: User request ("fix the test errors") followed by explicit approval ("A") of Option A (fixing `pytest` collection errors only by adding `tests/__init__.py` and `tests/api/__init__.py`).
+
+review:
+- Added empty `tests/__init__.py` and `tests/api/__init__.py` so `tests.api` resolves as a Python package and `from .conftest import ...` imports in `tests/api/test_*.py` succeed under `python -m pytest tests/api` without modifying any existing test file or adding a root pytest config file.
+- Left all 75 API tests in their expected red state because `backend/app/` has not been implemented yet.
+- Noted that `backend/.venv` was no longer present when running verification commands; `python -m pytest tests/api` ran with `/usr/bin/python` (Python 3.14.10, `pytest-9.2.0`).
+
+checks:
+- `python -m pytest tests/api --collect-only -q` -> exit 0, **75 tests collected in 0.13s** (0 collection errors).
+- `python -m pytest tests/api` -> exit 1, **75 failed, 1 warning in 14.23s** (0 collection errors; all failures due to missing `backend/app/` endpoints / `app.main` import).
+- `cd frontend && npm test` -> exit 0, **43 passed** (4.3s, 12 workers).
+- Not run: `npm run test:coverage`, backend unit/db pytest suites (`backend/` does not exist yet).
+
+evidence: S-1, AC-01; S-7, AC-07; `AGENTS.md`; `tests/api/`.
+
+risk: All 75 collected tests in `tests/api/` remain red until `backend/app/` is implemented (4c). `requirements.txt` currently sits at the repository root rather than `backend/requirements.txt`, and `backend/.venv/` does not exist on disk.
+
+commit: Not committed (no commit requested).
+

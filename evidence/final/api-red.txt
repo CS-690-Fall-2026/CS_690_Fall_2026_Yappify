@@ -1,0 +1,1013 @@
+     _____ test_ac07_unsupported_declared_format_415[ogg_5s-clip.ogg-audio/ogg] _____
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0f350>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     fixture_attr = 'ogg_5s', file_name = 'clip.ogg', content_type = 'audio/ogg'
+     
+         @pytest.mark.parametrize(
+             ("fixture_attr", "file_name", "content_type"),
+             [
+                 ("ogg_5s", "clip.ogg", "audio/ogg"),
+                 ("m4a_5s", "clip.mp4", "audio/mp4"),
+                 ("wav_5s", "no_extension", "audio/wav"),
+                 ("wav_5s", "tone.wav", "audio/mpeg"),
+                 ("mp3_5s", "tone.mp3", "audio/wav"),
+                 ("m4a_5s", "tone.m4a", "audio/mpeg"),
+                 ("wav_5s", "tone.wav", "text/plain"),
+             ],
+         )
+         def test_ac07_unsupported_declared_format_415(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+             fixture_attr: str,
+             file_name: str,
+             content_type: str,
+         ) -> None:
+             """AC-7 (INV-04; S-7 d4, d9; VR-01 step 2; §5 E3): Rejects .ogg, audio-only .mp4,
+             missing extension, and conflicting declared Content-Type with 415 UNSUPPORTED_FORMAT.
+             """
+             resp = _post_upload(
+                 client,
+                 params={"fileName": file_name, "ownershipConfirmed": "true"},
+                 content=getattr(audio_fixtures, fixture_attr),
+                 content_type=content_type,
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=415,
+                 code="UNSUPPORTED_FORMAT",
+                 details=None,
+             )
+     
+     tests/api/test_ac07_uploads.py:220:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 415
+     code = 'UNSUPPORTED_FORMAT', details = None, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 415 (UNSUPPORTED_FORMAT), got 404: {"detail":"Not Found"}
+     E       assert 404 == 415
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     _____ test_ac07_unsupported_declared_format_415[m4a_5s-clip.mp4-audio/mp4] _____
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0e690>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     fixture_attr = 'm4a_5s', file_name = 'clip.mp4', content_type = 'audio/mp4'
+     
+         @pytest.mark.parametrize(
+             ("fixture_attr", "file_name", "content_type"),
+             [
+                 ("ogg_5s", "clip.ogg", "audio/ogg"),
+                 ("m4a_5s", "clip.mp4", "audio/mp4"),
+                 ("wav_5s", "no_extension", "audio/wav"),
+                 ("wav_5s", "tone.wav", "audio/mpeg"),
+                 ("mp3_5s", "tone.mp3", "audio/wav"),
+                 ("m4a_5s", "tone.m4a", "audio/mpeg"),
+                 ("wav_5s", "tone.wav", "text/plain"),
+             ],
+         )
+         def test_ac07_unsupported_declared_format_415(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+             fixture_attr: str,
+             file_name: str,
+             content_type: str,
+         ) -> None:
+             """AC-7 (INV-04; S-7 d4, d9; VR-01 step 2; §5 E3): Rejects .ogg, audio-only .mp4,
+             missing extension, and conflicting declared Content-Type with 415 UNSUPPORTED_FORMAT.
+             """
+             resp = _post_upload(
+                 client,
+                 params={"fileName": file_name, "ownershipConfirmed": "true"},
+                 content=getattr(audio_fixtures, fixture_attr),
+                 content_type=content_type,
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=415,
+                 code="UNSUPPORTED_FORMAT",
+                 details=None,
+             )
+     
+     tests/api/test_ac07_uploads.py:220:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 415
+     code = 'UNSUPPORTED_FORMAT', details = None, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 415 (UNSUPPORTED_FORMAT), got 404: {"detail":"Not Found"}
+     E       assert 404 == 415
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     ___ test_ac07_unsupported_declared_format_415[wav_5s-no_extension-audio/wav] ___
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0ecf0>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     fixture_attr = 'wav_5s', file_name = 'no_extension', content_type = 'audio/wav'
+     
+         @pytest.mark.parametrize(
+             ("fixture_attr", "file_name", "content_type"),
+             [
+                 ("ogg_5s", "clip.ogg", "audio/ogg"),
+                 ("m4a_5s", "clip.mp4", "audio/mp4"),
+                 ("wav_5s", "no_extension", "audio/wav"),
+                 ("wav_5s", "tone.wav", "audio/mpeg"),
+                 ("mp3_5s", "tone.mp3", "audio/wav"),
+                 ("m4a_5s", "tone.m4a", "audio/mpeg"),
+                 ("wav_5s", "tone.wav", "text/plain"),
+             ],
+         )
+         def test_ac07_unsupported_declared_format_415(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+             fixture_attr: str,
+             file_name: str,
+             content_type: str,
+         ) -> None:
+             """AC-7 (INV-04; S-7 d4, d9; VR-01 step 2; §5 E3): Rejects .ogg, audio-only .mp4,
+             missing extension, and conflicting declared Content-Type with 415 UNSUPPORTED_FORMAT.
+             """
+             resp = _post_upload(
+                 client,
+                 params={"fileName": file_name, "ownershipConfirmed": "true"},
+                 content=getattr(audio_fixtures, fixture_attr),
+                 content_type=content_type,
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=415,
+                 code="UNSUPPORTED_FORMAT",
+                 details=None,
+             )
+     
+     tests/api/test_ac07_uploads.py:220:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 415
+     code = 'UNSUPPORTED_FORMAT', details = None, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 415 (UNSUPPORTED_FORMAT), got 404: {"detail":"Not Found"}
+     E       assert 404 == 415
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     ____ test_ac07_unsupported_declared_format_415[wav_5s-tone.wav-audio/mpeg] _____
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0e030>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     fixture_attr = 'wav_5s', file_name = 'tone.wav', content_type = 'audio/mpeg'
+     
+         @pytest.mark.parametrize(
+             ("fixture_attr", "file_name", "content_type"),
+             [
+                 ("ogg_5s", "clip.ogg", "audio/ogg"),
+                 ("m4a_5s", "clip.mp4", "audio/mp4"),
+                 ("wav_5s", "no_extension", "audio/wav"),
+                 ("wav_5s", "tone.wav", "audio/mpeg"),
+                 ("mp3_5s", "tone.mp3", "audio/wav"),
+                 ("m4a_5s", "tone.m4a", "audio/mpeg"),
+                 ("wav_5s", "tone.wav", "text/plain"),
+             ],
+         )
+         def test_ac07_unsupported_declared_format_415(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+             fixture_attr: str,
+             file_name: str,
+             content_type: str,
+         ) -> None:
+             """AC-7 (INV-04; S-7 d4, d9; VR-01 step 2; §5 E3): Rejects .ogg, audio-only .mp4,
+             missing extension, and conflicting declared Content-Type with 415 UNSUPPORTED_FORMAT.
+             """
+             resp = _post_upload(
+                 client,
+                 params={"fileName": file_name, "ownershipConfirmed": "true"},
+                 content=getattr(audio_fixtures, fixture_attr),
+                 content_type=content_type,
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=415,
+                 code="UNSUPPORTED_FORMAT",
+                 details=None,
+             )
+     
+     tests/api/test_ac07_uploads.py:220:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 415
+     code = 'UNSUPPORTED_FORMAT', details = None, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 415 (UNSUPPORTED_FORMAT), got 404: {"detail":"Not Found"}
+     E       assert 404 == 415
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     _____ test_ac07_unsupported_declared_format_415[mp3_5s-tone.mp3-audio/wav] _____
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0e250>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     fixture_attr = 'mp3_5s', file_name = 'tone.mp3', content_type = 'audio/wav'
+     
+         @pytest.mark.parametrize(
+             ("fixture_attr", "file_name", "content_type"),
+             [
+                 ("ogg_5s", "clip.ogg", "audio/ogg"),
+                 ("m4a_5s", "clip.mp4", "audio/mp4"),
+                 ("wav_5s", "no_extension", "audio/wav"),
+                 ("wav_5s", "tone.wav", "audio/mpeg"),
+                 ("mp3_5s", "tone.mp3", "audio/wav"),
+                 ("m4a_5s", "tone.m4a", "audio/mpeg"),
+                 ("wav_5s", "tone.wav", "text/plain"),
+             ],
+         )
+         def test_ac07_unsupported_declared_format_415(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+             fixture_attr: str,
+             file_name: str,
+             content_type: str,
+         ) -> None:
+             """AC-7 (INV-04; S-7 d4, d9; VR-01 step 2; §5 E3): Rejects .ogg, audio-only .mp4,
+             missing extension, and conflicting declared Content-Type with 415 UNSUPPORTED_FORMAT.
+             """
+             resp = _post_upload(
+                 client,
+                 params={"fileName": file_name, "ownershipConfirmed": "true"},
+                 content=getattr(audio_fixtures, fixture_attr),
+                 content_type=content_type,
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=415,
+                 code="UNSUPPORTED_FORMAT",
+                 details=None,
+             )
+     
+     tests/api/test_ac07_uploads.py:220:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 415
+     code = 'UNSUPPORTED_FORMAT', details = None, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 415 (UNSUPPORTED_FORMAT), got 404: {"detail":"Not Found"}
+     E       assert 404 == 415
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     ____ test_ac07_unsupported_declared_format_415[m4a_5s-tone.m4a-audio/mpeg] _____
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0fce0>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     fixture_attr = 'm4a_5s', file_name = 'tone.m4a', content_type = 'audio/mpeg'
+     
+         @pytest.mark.parametrize(
+             ("fixture_attr", "file_name", "content_type"),
+             [
+                 ("ogg_5s", "clip.ogg", "audio/ogg"),
+                 ("m4a_5s", "clip.mp4", "audio/mp4"),
+                 ("wav_5s", "no_extension", "audio/wav"),
+                 ("wav_5s", "tone.wav", "audio/mpeg"),
+                 ("mp3_5s", "tone.mp3", "audio/wav"),
+                 ("m4a_5s", "tone.m4a", "audio/mpeg"),
+                 ("wav_5s", "tone.wav", "text/plain"),
+             ],
+         )
+         def test_ac07_unsupported_declared_format_415(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+             fixture_attr: str,
+             file_name: str,
+             content_type: str,
+         ) -> None:
+             """AC-7 (INV-04; S-7 d4, d9; VR-01 step 2; §5 E3): Rejects .ogg, audio-only .mp4,
+             missing extension, and conflicting declared Content-Type with 415 UNSUPPORTED_FORMAT.
+             """
+             resp = _post_upload(
+                 client,
+                 params={"fileName": file_name, "ownershipConfirmed": "true"},
+                 content=getattr(audio_fixtures, fixture_attr),
+                 content_type=content_type,
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=415,
+                 code="UNSUPPORTED_FORMAT",
+                 details=None,
+             )
+     
+     tests/api/test_ac07_uploads.py:220:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 415
+     code = 'UNSUPPORTED_FORMAT', details = None, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 415 (UNSUPPORTED_FORMAT), got 404: {"detail":"Not Found"}
+     E       assert 404 == 415
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     ____ test_ac07_unsupported_declared_format_415[wav_5s-tone.wav-text/plain] _____
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0e580>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     fixture_attr = 'wav_5s', file_name = 'tone.wav', content_type = 'text/plain'
+     
+         @pytest.mark.parametrize(
+             ("fixture_attr", "file_name", "content_type"),
+             [
+                 ("ogg_5s", "clip.ogg", "audio/ogg"),
+                 ("m4a_5s", "clip.mp4", "audio/mp4"),
+                 ("wav_5s", "no_extension", "audio/wav"),
+                 ("wav_5s", "tone.wav", "audio/mpeg"),
+                 ("mp3_5s", "tone.mp3", "audio/wav"),
+                 ("m4a_5s", "tone.m4a", "audio/mpeg"),
+                 ("wav_5s", "tone.wav", "text/plain"),
+             ],
+         )
+         def test_ac07_unsupported_declared_format_415(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+             fixture_attr: str,
+             file_name: str,
+             content_type: str,
+         ) -> None:
+             """AC-7 (INV-04; S-7 d4, d9; VR-01 step 2; §5 E3): Rejects .ogg, audio-only .mp4,
+             missing extension, and conflicting declared Content-Type with 415 UNSUPPORTED_FORMAT.
+             """
+             resp = _post_upload(
+                 client,
+                 params={"fileName": file_name, "ownershipConfirmed": "true"},
+                 content=getattr(audio_fixtures, fixture_attr),
+                 content_type=content_type,
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=415,
+                 code="UNSUPPORTED_FORMAT",
+                 details=None,
+             )
+     
+     tests/api/test_ac07_uploads.py:220:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 415
+     code = 'UNSUPPORTED_FORMAT', details = None, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 415 (UNSUPPORTED_FORMAT), got 404: {"detail":"Not Found"}
+     E       assert 404 == 415
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     _________________________ test_ac07_file_too_large_413 _________________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0dae0>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     
+         def test_ac07_file_too_large_413(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+         ) -> None:
+             """AC-7 (INV-06; S-7 d11; VR-01 step 3; §5 E3): Payload of 20,971,521 bytes (limit + 1)
+             is rejected with 413 FILE_TOO_LARGE and details.limitBytes=20971520.
+             """
+             oversized = audio_fixtures.wav_exact_20mb + b"\x00"
+             assert len(oversized) == MAX_UPLOAD_BYTES + 1
+             resp = _post_upload(
+                 client,
+                 params={"fileName": "too_big.wav", "ownershipConfirmed": "true"},
+                 content=oversized,
+                 content_type="audio/wav",
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=413,
+                 code="FILE_TOO_LARGE",
+                 details={"limitBytes": MAX_UPLOAD_BYTES},
+             )
+     
+     tests/api/test_ac07_uploads.py:243:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 413
+     code = 'FILE_TOO_LARGE', details = {'limitBytes': 20971520}
+     expected_message = None, check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 413 (FILE_TOO_LARGE), got 404: {"detail":"Not Found"}
+     E       assert 404 == 413
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     _____________________ test_ac07_exact_size_limit_accepted ______________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0dbf0>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     
+         def test_ac07_exact_size_limit_accepted(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+         ) -> None:
+             """AC-7 (INV-06; S-7 d11; VR-01 step 3; §5 E3): Exact 20,971,520-byte valid WAV
+             within 60 s duration is accepted with 201 and status unpublished.
+             """
+             payload = audio_fixtures.wav_exact_20mb
+             assert len(payload) == MAX_UPLOAD_BYTES
+             resp = _post_upload(
+                 client,
+                 params={"fileName": "exact_20mb.wav", "ownershipConfirmed": "true"},
+                 content=payload,
+                 content_type="audio/wav",
+             )
+     >       assert resp.status_code == 201
+     E       assert 404 == 201
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/test_ac07_uploads.py:266: AssertionError
+     ___________________________ test_ac07_empty_body_400 ___________________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f141293b680>
+     
+         def test_ac07_empty_body_400(client: Any) -> None:
+             """AC-7 (INV-07; VR-01 step 4; §5 E3): Empty request body returns 400 UPLOAD_FAILED."""
+             resp = _post_upload(
+                 client,
+                 params={"fileName": "empty.wav", "ownershipConfirmed": "true"},
+                 content=b"",
+                 content_type="audio/wav",
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=400,
+                 code="UPLOAD_FAILED",
+                 details=None,
+             )
+     
+     tests/api/test_ac07_uploads.py:285:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 400, code = 'UPLOAD_FAILED'
+     details = None, expected_message = None, check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 400 (UPLOAD_FAILED), got 404: {"detail":"Not Found"}
+     E       assert 404 == 400
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     _____________________ test_ac07_invalid_audio_422_reasons ______________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0f130>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     
+         def test_ac07_invalid_audio_422_reasons(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+         ) -> None:
+             """AC-7 (INV-04, INV-05; AM-03; VR-01 step 5; §5 E3, §6): Rejects content/extension
+             mismatch (CONTENT_FORMAT_MISMATCH), undecodable bytes (UNDECODABLE), mid-stream
+             corruption in a >60 s file (UNDECODABLE), streams without audio (NO_AUDIO_STREAM),
+             and zero-sample WAV (UNDECODABLE/INVALID_DURATION) with 422 INVALID_AUDIO.
+             """
+             exact_cases = [
+                 (
+                     audio_fixtures.wav_5s,
+                     "spoof.mp3",
+                     "audio/mpeg",
+                     "CONTENT_FORMAT_MISMATCH",
+                 ),
+                 (
+                     audio_fixtures.mp3_5s,
+                     "spoof.wav",
+                     "audio/wav",
+                     "CONTENT_FORMAT_MISMATCH",
+                 ),
+                 (
+                     audio_fixtures.corrupt_bytes,
+                     "corrupt.wav",
+                     "audio/wav",
+                     "UNDECODABLE",
+                 ),
+                 (
+                     audio_fixtures.mp3_mid_corrupt_62s,
+                     "corrupt_end.mp3",
+                     "audio/mpeg",
+                     "UNDECODABLE",
+                 ),
+                 (
+                     audio_fixtures.m4a_no_audio_stream,
+                     "video_only.m4a",
+                     "audio/mp4",
+                     "NO_AUDIO_STREAM",
+                 ),
+             ]
+             for payload, file_name, content_type, expected_reason in exact_cases:
+                 resp = _post_upload(
+                     client,
+                     params={"fileName": file_name, "ownershipConfirmed": "true"},
+                     content=payload,
+                     content_type=content_type,
+                 )
+     >           assert_error_response(
+                     resp,
+                     status_code=422,
+                     code="INVALID_AUDIO",
+                     details={"reason": expected_reason},
+                 )
+     
+     tests/api/test_ac07_uploads.py:341:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 422, code = 'INVALID_AUDIO'
+     details = {'reason': 'CONTENT_FORMAT_MISMATCH'}, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 422 (INVALID_AUDIO), got 404: {"detail":"Not Found"}
+     E       assert 404 == 422
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     ___________ test_ac07_misleading_header_duration_uses_decoded_audio ____________
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0f9b0>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     
+         def test_ac07_misleading_header_duration_uses_decoded_audio(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+         ) -> None:
+             """AC-7 (INV-05; AM-04; VR-01 step 6; §6): Container header claiming < 5 s over 61 s
+             of actual decoded MP3 samples is rejected with 422 DURATION_LIMIT.
+             """
+             resp = _post_upload(
+                 client,
+                 params={"fileName": "mislead.mp3", "ownershipConfirmed": "true"},
+                 content=audio_fixtures.mp3_misleading_header_61s,
+                 content_type="audio/mpeg",
+             )
+     >       assert_error_response(
+                 resp,
+                 status_code=422,
+                 code="DURATION_LIMIT",
+                 details=None,
+             )
+     
+     tests/api/test_ac07_uploads.py:377:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 422
+     code = 'DURATION_LIMIT', details = None, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 422 (DURATION_LIMIT), got 404: {"detail":"Not Found"}
+     E       assert 404 == 422
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     ___________________ test_ac07_duration_limit_422_boundaries ____________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0f570>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     
+         def test_ac07_duration_limit_422_boundaries(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+         ) -> None:
+             """AC-7 (INV-05; S-7 d5, d10; AM-04; VR-01 step 6): 60.00 s WAV is accepted (201);
+             60.04 s WAV (unrounded) and 61.00 s WAV are rejected with 422 DURATION_LIMIT.
+             """
+             ok_resp = _post_upload(
+                 client,
+                 params={"fileName": "exact_60.wav", "ownershipConfirmed": "true"},
+                 content=audio_fixtures.wav_60_00s,
+                 content_type="audio/wav",
+             )
+     >       assert ok_resp.status_code == 201
+     E       assert 404 == 201
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/test_ac07_uploads.py:398: AssertionError
+     __________________________ test_ac07_error_precedence __________________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f141293bdf0>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     
+         def test_ac07_error_precedence(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+         ) -> None:
+             """AC-7 (VR-01 steps 0-6; AM-05; §4, §6): When multiple checks fail simultaneously,
+             the earliest failing step determines the response (0 > 1 > 2 > 3 > 4 > 5 > 6).
+             """
+             # Step 0 (VALIDATION_ERROR) beats Step 1 (ownership) + Step 2 (format) + Step 4 (empty)
+             r0 = _post_upload(
+                 client,
+                 params={"fileName": "", "ownershipConfirmed": "false"},
+                 content=b"",
+                 content_type="audio/ogg",
+             )
+     >       assert_error_response(r0, status_code=422, code="VALIDATION_ERROR", check_details_exact=False)
+     
+     tests/api/test_ac07_uploads.py:435:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 422
+     code = 'VALIDATION_ERROR', details = None, expected_message = None
+     check_details_exact = False
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+     >       assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+     E       AssertionError: Expected HTTP 422 (VALIDATION_ERROR), got 404: {"detail":"Not Found"}
+     E       assert 404 == 422
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/conftest.py:347: AssertionError
+     _________________ test_ac07_rejection_preserves_current_upload _________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f141293bac0>
+     db_path = PosixPath('/tmp/pytest-of-ben/pytest-2/test_ac07_rejection_preserves_0/test.db')
+     tmp_path = PosixPath('/tmp/pytest-of-ben/pytest-2/test_ac07_rejection_preserves_0')
+     monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f14122077e0>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     
+         def test_ac07_rejection_preserves_current_upload(
+             client: Any,
+             db_path: Path,
+             tmp_path: Path,
+             monkeypatch: pytest.MonkeyPatch,
+             audio_fixtures: AudioFixtures,
+         ) -> None:
+             """AC-7 (INV-10; S-7 d11, d12, §6; VR-01): Every rejection code (including injected
+             decoder unavailability and storage failure) leaves the current upload row, id, and
+             audio bytes completely unchanged.
+             """
+             initial_bytes = audio_fixtures.wav_5s
+             init_resp = _post_upload(
+                 client,
+                 params={"fileName": "original.wav", "ownershipConfirmed": "true"},
+                 content=initial_bytes,
+                 content_type="audio/wav",
+             )
+     >       assert init_resp.status_code == 201
+     E       assert 404 == 201
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/test_ac07_uploads.py:511: AssertionError
+     _________________ test_ac07_second_upload_replaces_with_new_id _________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f141293b460>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     
+         def test_ac07_second_upload_replaces_with_new_id(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+         ) -> None:
+             """AC-7 (INV-11; S-7 d11; §3, §5 E3, E4, E8): A second valid upload atomically replaces
+             the previous upload with a strictly greater AUTOINCREMENT id and invalidates the old URL.
+             """
+             first_resp = _post_upload(
+                 client,
+                 params={"fileName": "first.wav", "ownershipConfirmed": "true"},
+                 content=audio_fixtures.wav_5s,
+                 content_type="audio/wav",
+             )
+     >       assert first_resp.status_code == 201
+     E       assert 404 == 201
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/test_ac07_uploads.py:578: AssertionError
+     __________________ test_ac07_get_current_upload_404_when_none __________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f141293bf00>
+     
+         def test_ac07_get_current_upload_404_when_none(client: Any) -> None:
+             """AC-7 (§5 E4): GET /api/uploads/current returns 404 CLIP_NOT_FOUND when empty."""
+             resp = client.get("/api/uploads/current")
+     >       assert_error_response(resp, status_code=404, code="CLIP_NOT_FOUND", details=None)
+     
+     tests/api/test_ac07_uploads.py:618:
+     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+     
+     response = <Response [404 Not Found]>, status_code = 404
+     code = 'CLIP_NOT_FOUND', details = None, expected_message = None
+     check_details_exact = True
+     
+         def assert_error_response(
+             response: Any,
+             *,
+             status_code: int,
+             code: str,
+             details: Any = None,
+             expected_message: str | None = None,
+             check_details_exact: bool = True,
+         ) -> dict[str, Any]:
+             """Assert the §5 error response contract (`{error: {code, message, details}}`)."""
+             assert response.status_code == status_code, (
+                 f"Expected HTTP {status_code} ({code}), got {response.status_code}: {response.text}"
+             )
+             payload = response.json()
+     >       assert set(payload.keys()) == {"error"}
+     E       AssertionError: assert {'detail'} == {'error'}
+     E
+     E         Extra items in the left set:
+     E         'detail'
+     E         Extra items in the right set:
+     E         'error'
+     E         Use -v to get more diff
+     
+     tests/api/conftest.py:351: AssertionError
+     ________________ test_ac07_delete_current_upload_idempotent_204 ________________
+     
+     client = <starlette.testclient.TestClient object at 0x7f1412b0ce20>
+     audio_fixtures = AudioFixtures(wav_5s=b'RIFF$S\x07\x00WAVEfmt
+     \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00w\x01\x00\x02\x00\x10...A_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRUPT_DATA_NOT_AUDIO_CORRU
+     PT_DATA_')
+     
+         def test_ac07_delete_current_upload_idempotent_204(
+             client: Any,
+             audio_fixtures: AudioFixtures,
+         ) -> None:
+             """AC-7 (§5 E5, E4, E8): DELETE /api/uploads/current returns 204 with an empty body
+             both when empty and when a current upload exists, clearing E4 and E8.
+             """
+             del_empty = client.delete("/api/uploads/current")
+     >       assert del_empty.status_code == 204
+     E       assert 404 == 204
+     E        +  where 404 = <Response [404 Not Found]>.status_code
+     
+     tests/api/test_ac07_uploads.py:629: AssertionError
+     =============================== warnings summary ===============================
+     tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_audio_bytes_roundtrip_identical
+       /home/ben/.local/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+         from starlette.testclient import TestClient as TestClient  # noqa
+     
+     -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+     =========================== short test summary info ============================
+     FAILED tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_audio_bytes_roundtrip_identical
+     FAILED tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_malformed_or_unknown_clip_id_404_never_422[abc]
+     FAILED tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_malformed_or_unknown_clip_id_404_never_422[clip-0]
+     FAILED tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_malformed_or_unknown_clip_id_404_never_422[clip-01]
+     FAILED tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_malformed_or_unknown_clip_id_404_never_422[123]
+     FAILED tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_malformed_or_unknown_clip_id_404_never_422[clip--1]
+     FAILED tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_malformed_or_unknown_clip_id_404_never_422[clip-99999999999999999999]
+     FAILED tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_malformed_or_unknown_clip_id_404_never_422[clip-999999]
+     FAILED tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_stored_hash_mismatch_returns_500
+     FAILED tests/api/test_ac01_ac07_basics.py::test_ac01_ac07_health_and_current_user
+     FAILED tests/api/test_ac01_ac07_coexistence.py::test_ac01_ac07_recording_and_upload_coexist
+     FAILED tests/api/test_ac01_ac07_errors.py::test_ac01_ac07_storage_failure_500_every_endpoint
+     FAILED tests/api/test_ac01_ac07_errors.py::test_ac01_ac07_internal_error_500_every_endpoint
+     FAILED tests/api/test_ac01_ac07_errors.py::test_ac01_ac07_decoder_unavailable_503[missing]
+     FAILED tests/api/test_ac01_ac07_errors.py::test_ac01_ac07_decoder_unavailable_503[non_executable]
+     FAILED tests/api/test_ac01_ac07_errors.py::test_ac01_ac07_decode_timeout_422
+     FAILED tests/api/test_ac01_ac07_persistence.py::test_ac01_ac07_clips_survive_uvicorn_restart
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_completed_recording_saved_and_playable
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_declared_type_not_audio_415[text/plain]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_declared_type_not_audio_415[application/json]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_declared_type_not_audio_415[video/webm]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_declared_type_not_audio_415[image/png]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_declared_type_not_audio_415[not-a-valid-mime]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_recording_too_large_413
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_empty_recording_400[headers0]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_empty_recording_400[headers1]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_invalid_recording_422_reasons
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_accepts_webm_and_longer_than_60s
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_mime_derived_from_content_not_header[ogg_5s-application/octet-stream-audio/ogg]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_mime_derived_from_content_not_header[wav_5s-None-audio/wav]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_mime_derived_from_content_not_header[mp3_5s-audio/mp3-audio/mpeg]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_mime_derived_from_content_not_header[m4a_5s-audio/x-m4a-audio/mp4]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_mime_derived_from_content_not_header[webm_5s-audio/webm;codecs=opus-audio/webm]
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_declared_mime_mismatch_rejected
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_new_recording_replaces_previous
+     FAILED tests/api/test_ac01_recordings.py::test_ac01_get_current_recording_404_when_none
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_valid_upload_saved_and_playable_unpublished
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[mp3_5s-song.mp3-audio/mpeg-audio/mpeg-song.mp3]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[mp3_5s-song.MP3-audio/mp3-audio/mpeg-song.MP3]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[mp3_5s-song.mp3-application/octet-stream-audio/mpeg-song.mp3]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[mp3_5s-song.mp3-None-audio/mpeg-song.mp3]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[wav_5s-clip.wav-audio/wav-audio/wav-clip.wav]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[wav_5s-clip.WAV-audio/x-wav-audio/wav-clip.WAV]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[wav_5s-clip.wav-audio/wave-audio/wav-clip.wav]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[wav_5s-clip.wav-application/octet-stream-audio/wav-clip.wav]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[wav_5s-sub/dir/clip.wav-None-audio/wav-clip.wav]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[m4a_5s-voice.m4a-audio/mp4-audio/mp4-voice.m4a]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[m4a_5s-voice.M4A-audio/x-m4a-audio/mp4-voice.M4A]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[m4a_5s-voice.m4a-audio/m4a-audio/mp4-voice.m4a]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[m4a_5s-voice.m4a-application/octet-stream-audio/mp4-voice.m4a]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime[m4a_5s-voice.m4a-None-audio/mp4-voice.m4a]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_validation_error_422[params0]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_validation_error_422[params1]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_validation_error_422[params2]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_validation_error_422[params3]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_validation_error_422[params4]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_ownership_not_confirmed_422_not_stored
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_unsupported_declared_format_415[ogg_5s-clip.ogg-audio/ogg]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_unsupported_declared_format_415[m4a_5s-clip.mp4-audio/mp4]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_unsupported_declared_format_415[wav_5s-no_extension-audio/wav]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_unsupported_declared_format_415[wav_5s-tone.wav-audio/mpeg]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_unsupported_declared_format_415[mp3_5s-tone.mp3-audio/wav]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_unsupported_declared_format_415[m4a_5s-tone.m4a-audio/mpeg]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_unsupported_declared_format_415[wav_5s-tone.wav-text/plain]
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_file_too_large_413 - Asserti...
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_exact_size_limit_accepted - ...
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_empty_body_400 - AssertionEr...
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_invalid_audio_422_reasons - ...
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_misleading_header_duration_uses_decoded_audio
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_duration_limit_422_boundaries
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_error_precedence - Assertion...
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_rejection_preserves_current_upload
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_second_upload_replaces_with_new_id
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_get_current_upload_404_when_none
+     FAILED tests/api/test_ac07_uploads.py::test_ac07_delete_current_upload_idempotent_204
+     ======================== 75 failed, 1 warning in 13.93s ======================== 

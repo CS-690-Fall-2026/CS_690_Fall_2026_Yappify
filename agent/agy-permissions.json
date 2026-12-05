@@ -7,6 +7,7 @@
     ],
     "deny": [
       "write_file(frontend/tests/acceptance/)",
+       "write_file(tests/api/)",
       "command(git push)",
       "command(rm -rf)"
     ]
