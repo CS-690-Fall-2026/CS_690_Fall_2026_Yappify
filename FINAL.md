@@ -7,6 +7,7 @@
 | 1. Follow-up and scope | `FINAL.md` §3 (§3.4: proposed backend design decisions) |
 | 2. Backend design | `docs/backend-design.md` (2a: §3; 2b: §4–§5; 2c: §7–§8), `FINAL.md` §4, `docs/openapi.json` (pending implementation) |
 | 3. Backend design | `docs/architecture.md`|
+| 5a. Characterization tests | `tests/characterization/clips.characterization.spec.ts`, `frontend/playwright.characterization.config.ts`, `FINAL.md` §5 |
 
 
 ## 2. Team Roles
@@ -139,3 +140,73 @@ Protected files that will need separate authorization before implementation: `AG
 Commit hash: 52ad0f8753f957180550c29e7e2c810e0574934a
 Change 1: Added acceptence tests for the backend
 Change 2: Fixed import issues and added requirements.txt
+
+## 5. Deliverable 5a — Characterization Tests (S-1 / AC-01, S-7 / AC-07)
+
+Characterization tests were written **before** any change to the data module. They record what the legacy code actually does as of tag `m2-submit`, whether that behavior is correct or not. Bugs and limitations they expose are documented below and are **not fixed**.
+
+### 5.1 Module and functions characterized
+
+| Module | Functions | Callers |
+|---|---|---|
+| `frontend/src/data/clips.ts` (S-7 temporary clip store, unchanged since `m2-submit`) | `getCurrentUser()`, `setUnpublishedClip(result, fileName)`, `getUnpublishedClip()`, `removeUnpublishedClip()` | `frontend/src/components/UploadClip.tsx` (all three store functions); `UploadedClipView.tsx` (type only) |
+
+**Why this is the only module:** `clips.ts` is the only frontend module that reads or saves clip data. S-1 (`AudioRecorder.tsx` → `audio/recorder.ts`) keeps only the state of a capture in progress (stream, recorder, chunks) and hands the `RecordedClip` to React component state. It never stores or reads saved data, so S-1 has **no data module** in Milestone 2. Persisting recordings is new behavior, specified by `tests/api/`. `audio/upload.ts` (`uploadAudio`) validates input but stores nothing; the existing unit, property, rule and integration suites already cover it. No code in `frontend/src` uses `localStorage`, `sessionStorage`, `indexedDB`, or `fetch`.
+
+Fixtures match the real types: `UploadResult = RecordedClip & { mimeType: NormalizedMimeType; status: "unpublished" }`, i.e. `{ audio: Blob, durationSeconds, mimeType, status }`. The store never decodes audio, so small in-browser `File`/`Blob` objects are used.
+
+`getCurrentUser()`, `getUnpublishedClip()`, and `removeUnpublishedClip()` take no parameters. TypeScript rejects arguments to them at compile time, so "invalid arguments" do not apply at the type level. At runtime JavaScript ignores extra arguments (tests GU-4, GG-6, RM-6). These functions are characterized across empty, populated, replaced, and removed store states instead.
+
+### 5.2 Observed behavior (all 38 tests pass against unmodified legacy code)
+
+| Category | Observed current behavior (test IDs) |
+|---|---|
+| Normal | `getCurrentUser()` returns exactly `{ id: "user-1", displayName: "Demo User" }`. Each call returns a new, unfrozen copy, and mutating a copy does not affect later calls (GU-1–GU-3, GU-5). `setUnpublishedClip(result, "tone.wav")` returns `{ ...result, id: "clip-N", ownerId: "user-1", fileName }` with exactly 7 keys. Ids run sequentially from `clip-1`. The returned object is the stored object, a shallow copy of `result`; the input is not mutated, and `audio` is the same `File` reference with unchanged bytes (SU-1–SU-7). A second call replaces the first (SU-4, GG-3). `getUnpublishedClip()` returns the stored reference (GG-2, GG-4). `removeUnpublishedClip()` returns `undefined` and clears the store (RM-1). |
+| Empty | `getUnpublishedClip()` is `null` on a fresh page (GG-1). Removing from an empty store, or repeatedly, does not throw (RM-2, RM-3). Empty `fileName ""`, a zero-byte `File`, and a zero-byte plain `Blob` are stored as-is (SU-8, SU-9). A page reload clears the store and restarts ids at `clip-1` (PL-1). |
+| Invalid / malformed | Nothing is validated. `durationSeconds` of NaN, −1, 0, Infinity, 61 and 60.04 is stored verbatim (SU-10). MIME types `video/mp4`, `audio/webm` and `""` are stored (SU-11). A missing `status` leaves no `status` key, and `"published"` is stored (SU-12). A `fileName` that differs from `audio.name` is stored (SU-13). Non-string, null, undefined or omitted `fileName` is stored as given (SU-16). Unknown extra properties are copied through (SU-15). A `null`/`undefined`/missing `result` does not throw and stores a clip with only `id`, `ownerId`, `fileName` and no `audio` (SU-17). A string `result` spreads its characters as keys `"0"`, `"1"`, … (SU-18). Malformed calls still consume ids (SU-19). `id`/`ownerId`/`fileName` supplied inside `result` are overwritten by the store (SU-14). |
+| Mutability | The store hands out its internal object. Mutating the value from `getUnpublishedClip()` or `setUnpublishedClip()` (including `ownerId` and `status`) changes what later calls return (GG-5). An already-held clip keeps its data after removal (RM-5). |
+| Id generation | The counter is per page load and is not reset by removal: `clip-1`, remove, `clip-2` (RM-4). It restarts at `clip-1` after a reload (PL-1). |
+
+### 5.3 Discovered bugs and limitations (documented, not fixed)
+
+Classification is based on the original Milestone 2 design (`docs/design/S-7.md` §8 decisions 7, 8, 11, 14; `clips.ts` header comment) and on the observed results above.
+
+| ID | Behavior | Classification | Basis |
+|---|---|---|---|
+| CH-01 | No validation of duration, MIME type, status, empty audio, or empty/non-string file name (SU-8–SU-12, SU-16) | **Intentional M2 design** | Validation belongs to `uploadAudio` (decisions 9–12); the store is the thin, replaceable seam (decision 8). The backend is planned to reject these (VR-01, INV-04/05/07/09/13). |
+| CH-02 | `null`/`undefined`/non-object `result` accepted, storing a clip with no `audio` (SU-17, SU-18) | **Unintended limitation (latent bug)** | No decision covers it. The TypeScript signature prevents it only at compile time, and `UploadedClipView` would receive a clip without audio. |
+| CH-03 | Internal stored object is exposed and mutable; caller mutations change the stored clip, including `ownerId` and `status` (GG-5) | **Unintended limitation** | No decision addresses it. Decision 14 requires the clip to keep status `"unpublished"`, and that is enforced only by caller discipline. |
+| CH-04 | `fileName` is not checked against `audio.name` (SU-13) | **Unintended / unspecified** | Decision 14 says the original filename is displayed. The only caller passes `file.name`, so the gap is not reachable through the UI. |
+| CH-05 | Extra properties on `result` are copied into the clip (SU-15) | **Unintended / unspecified** | A side effect of the object spread; no decision covers it. |
+| CH-06 | `audio` is the same `File` reference as the input (SU-5) | **Intentional M2 design** | Decision 14: keep the original File without modifying or re-encoding it. |
+| CH-07 | Single slot; a new clip replaces the previous one (SU-4, GG-3) | **Intentional M2 design** | Decision 11: only one unpublished clip; a successful upload replaces it. |
+| CH-08 | Ids come from a per-page counter that removal does not reset and a reload does reset, so ids are not unique across page loads (RM-4, PL-1) | **Intentional M2 design** (counter: `clips.ts` comment "each clip gets a distinct id"; reload reset follows from decision 7) | Cross-reload uniqueness was never a requirement, because a refresh clears the clip (decision 7). |
+| CH-09 | Caller-supplied `id`/`ownerId` are overwritten by the store (SU-14) | **Intentional M2 design** | Decision 8: the owner comes from the frontend data module's mock current user. |
+| CH-10 | `getCurrentUser` returns a fresh, unfrozen copy of a frozen constant (GU-2, GU-3) | **Intentional M2 design** | Decision 8 (mock user). Copying protects the constant. |
+| CH-11 | Synchronous API; browser memory only; cleared on refresh (PL-1) | **Intentional M2 design** | Decisions 7 and 8. Planned to change (AM-01, AM-02). |
+
+The intended divergences after replacement are listed in `docs/backend-design.md` §8b and will be made only through an approved task.
+
+**Deviation from the plan in `docs/backend-design.md` §8b:** §8b planned the characterization suite as an extra project inside `frontend/playwright.config.ts`, which would make `npm test` run it. It was instead added as a separate `frontend/playwright.characterization.config.ts`, so `npm test` and the existing config are unchanged. §8b was not edited. Adding the suite to the completion gate would require an approved `AGENTS.md` change.
+
+### 5.4 Test configuration
+
+- Specs live in root `tests/characterization/` and run in Chromium against Vite's module server (`await import("/src/data/clips.ts")` inside `page.evaluate`), like `frontend/tests/unit/upload.unit.spec.ts`.
+- **Import resolution:** the spec imports `test`/`expect` relatively from the existing fixture `frontend/tests/coverage-test.ts`. That fixture's `@playwright/test` import resolves from `frontend/node_modules`, which is the instance the runner uses. Type imports from `frontend/src` are erased at transpile time. No dependency, duplicate `node_modules`, lockfile change, or env var was needed.
+- **Isolation:** `beforeEach` navigates to `/` in a fresh browser context, so every test starts with an empty store and the counter at 1. The suite passes both fully parallel and with `--workers=1`.
+
+### 5.5 Commands and actual results (2026-12-05)
+
+| Command | Result |
+|---|---|
+| `cd frontend && npx playwright test -c playwright.characterization.config.ts --list` | exit 0, 38 tests in 1 file (import resolution confirmed) |
+| `cd frontend && npx playwright test -c playwright.characterization.config.ts` | exit 0, **38 passed** (7.1 s) |
+| `cd frontend && npx playwright test -c playwright.characterization.config.ts --workers=1` | exit 0, **38 passed** (8.4 s), confirming order independence |
+| `cd frontend && npm test` | exit 0, **43 passed** (10.5 s); the count is unchanged because the new specs are outside `testDir` |
+| `git diff --exit-code m2-submit -- frontend/src` | exit 0: no legacy application code changed (including `clips.ts`) |
+| `git diff --exit-code m2-tests-locked -- frontend/tests/acceptance` | exit 0: locked acceptance tests unchanged |
+| `git diff --exit-code HEAD -- tests/api` | exit 0: API acceptance tests unchanged |
+
+**Not executed in 5a:** `python -m pytest tests/api`, `cd backend && python -m pytest`, `npm run test:coverage`, and the backend coverage command. The 75 API acceptance tests were **previously reported red in LEDGER Entry 52** (75 failed, because `backend/app/` does not exist). They were not re-run here, and this deliverable makes no claim about them. They cannot pass until the backend exists.
+
+**No legacy application code was changed.** Deliverable 5a added only the characterization spec, its Playwright config, this section, the prompt record, and LEDGER Entry 53.

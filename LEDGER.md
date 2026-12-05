@@ -1011,3 +1011,38 @@ risk: All 75 collected tests in `tests/api/` remain red until `backend/app/` is 
 
 commit: Not committed (no commit requested).
 
+## Entry 53
+
+artifact: Final Milestone Deliverable 5a (AC-01, AC-07): characterization tests for the legacy data module `frontend/src/data/clips.ts`. New: `tests/characterization/clips.characterization.spec.ts` (38 Playwright tests covering `getCurrentUser`, `setUnpublishedClip`, `getUnpublishedClip`, `removeUnpublishedClip`, and page lifetime, for normal, empty, and invalid/malformed input), `frontend/playwright.characterization.config.ts` (separate config, `testDir: "../tests/characterization"`), `prompts/final-5a-characterization.txt`. Changed: `FINAL.md` (§1 index row 5a; new §5 "Deliverable 5a"; existing sections unchanged), `LEDGER.md` (this entry). No application source code, existing test, `tests/api/` file, `docs/backend-design.md`, protected file, `package.json` or lockfile was modified. No dependency was added.
+
+tool: Claude Code (plan mode, then approved execution), model `claude-opus-5-5`, 2026-12-05. No subagents. Node v25.1.0, `@playwright/test` 1.65.0 (installed version; `package.json` range `^1.56.0`), Chromium. ChatGPT (GPT-6.2), according to the student, helped prepare the initial task prompt and reviewed Claude Code's proposed plan before approval. ChatGPT made no repository edits.
+
+prompts: `prompts/final-5a-characterization.txt`, verbatim: (1) the initial Deliverable 5a request (prepared with ChatGPT assistance), (2) the student's approval with five conditions. The plan-approval dialog was rejected/interrupted by the user, and approval came as prompt (2).
+
+review:
+- AI-generated suggestions by Claude Code (proposals, not decisions): the conclusion that `clips.ts` is the only data module (S-1 has none in M2); the 38-case test list and IDs (GU/SU/GG/RM/PL); in-browser `File`/`Blob` fixtures shaped like `UploadResult`; importing `test`/`expect` relatively from `frontend/tests/coverage-test.ts` for resolution outside `frontend/`; the separate-config approach; and the CH-01–CH-11 classification of intentional M2 decisions vs unintended limitations.
+- AI assistance by ChatGPT (GPT-6.2), per the student: drafting the initial task prompt and reviewing the plan. Its review fed into the student's approval conditions.
+- Human decisions (student): approved the plan with conditions: (1) record ChatGPT assistance separately from the approval; (2) prefer the coverage-test fixture for import resolution, with no direct `node_modules` import unless investigated and approved; (3) describe the 75 API tests as previously reported red in Entry 52; (4) verify the next ledger number immediately before appending; (5) classify design decisions vs limitations accurately against the design docs and observed results. Commit and push are withheld until the student reviews the completion summary.
+- Outcome of conditions: (2) the coverage-test import worked on the first `--list`, so no fallback was used and no extra file changed. (4) `grep "^## Entry" LEDGER.md` run immediately before appending showed Entry 52 as the last, so this is Entry 53. (5) Classifications cite `docs/design/S-7.md` decisions 7, 8, 9–12, 11, 14 and the `clips.ts` header (FINAL.md §5.3).
+- All 38 characterization tests passed on the first run against the unmodified legacy code. No expectation needed correcting to match observed behavior.
+- Findings documented, not fixed: CH-02 (null/undefined/non-object `result` stores a clip with no audio), CH-03 (mutable internal reference exposed), CH-04 (fileName not checked against `audio.name`), CH-05 (extra properties copied). Intentional M2 behavior: CH-01, CH-06–CH-11.
+- Deviation from `docs/backend-design.md` §8b (planned project inside `frontend/playwright.config.ts`): a separate config was used per the student's request. §8b was not edited.
+
+checks (executed 2026-12-05):
+- `cd frontend && npx playwright test -c playwright.characterization.config.ts --list` -> exit 0, 38 tests in 1 file.
+- `cd frontend && npx playwright test -c playwright.characterization.config.ts` -> exit 0, **38 passed** (7.1s).
+- `cd frontend && npx playwright test -c playwright.characterization.config.ts --workers=1` -> exit 0, **38 passed** (8.4s).
+- `cd frontend && npm test` -> exit 0, **43 passed** (10.5s).
+- `git diff --exit-code m2-submit -- frontend/src` and `-- frontend/src/data/clips.ts` -> exit 0 (unchanged).
+- `git diff --exit-code m2-tests-locked -- frontend/tests/acceptance` -> exit 0 (unchanged).
+- `git diff --exit-code HEAD -- tests/api` -> exit 0; no untracked files in `tests/api/`.
+- `git diff --check` -> exit 0, clean (no whitespace errors). `grep -nE "[[:space:]]+$"` on the three new untracked files -> no matches.
+- Final rerun after all edits: `cd frontend && npx playwright test -c playwright.characterization.config.ts` -> exit 0, **38 passed** (5.9s); `cd frontend && npm test` -> exit 0, **43 passed** (9.6s).
+- Not executed: `python -m pytest tests/api` (the 75 tests were **previously reported red in Entry 52** because `backend/app/` does not exist; not re-run and not re-verified here), `cd backend && python -m pytest` (`backend/` does not exist), `cd frontend && npm run test:coverage`, backend coverage.
+
+evidence: S-1, AC-01; S-7, AC-07; Final Milestone Deliverable 5a; `docs/design/S-7.md` §8; `docs/backend-design.md` §8b; `FINAL.md` §5.
+
+risk: The characterization suite is not part of `npm test` or the AGENTS.md completion gate. It must be run explicitly with `cd frontend && npx playwright test -c playwright.characterization.config.ts`, and adding it to the gate needs an approved `AGENTS.md` change. The spec imports `frontend/tests/coverage-test.ts`, so moving or renaming that fixture breaks the suite. When `clips.ts` becomes async and API-backed (a later deliverable), these tests are expected to fail where behavior intentionally diverges (FINAL.md §5.3, backend-design §8b). Those divergences must be handled through an approved task, not by silently editing the characterization tests.
+
+commit: The student reviewed and approved the completion summary and will commit and push manually. Intended commit message: `Task 5a (AC-01, AC-07): add characterization tests for clips.ts data module`.
+

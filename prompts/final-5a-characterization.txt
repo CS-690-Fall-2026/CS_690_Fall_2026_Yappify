@@ -1,0 +1,135 @@
+# Final Milestone Deliverable 5a (AC-01, AC-07): characterization test prompts
+# Saved at the time of the task, verbatim. Only Claude Code's <pasted_content> wrapper was removed.
+# Date: 2026-12-05
+# Tool: Claude Code (plan mode, then approved execution), model claude-opus-5-5. No subagents.
+# Provenance: the student reports that ChatGPT (GPT-6.2) helped prepare the
+# initial task prompt (Prompt 1) and reviewed Claude Code's proposed plan before
+# the student approved it (Prompt 2). The approval itself is the student's decision.
+# Two prompts, in order: (1) initial 5a request, (2) student approval with conditions.
+# Between them, the plan-approval dialog was rejected/interrupted by the user, and approval came as Prompt 2.
+
+===== Prompt 1 — initial Deliverable 5a request (2026-12-05) =====
+
+We are implementing Final Milestone Deliverable 5a only for Yappify, covering S-1 (AC-01) and S-7 (AC-07).
+
+### Assignment requirement
+
+Before changing the data module or any code the page uses to read and save data, write characterization tests in the root tests/characterization/ directory. Characterize each function's behavior for normal input, empty data, and bad input. Record what the existing code actually does, whether correct or incorrect. If a test exposes a bug, document it in FINAL.md instead of fixing it. Commit these tests before changing the data module.
+
+### Current repository state
+
+- The backend has not been implemented.
+- API acceptance tests already exist in tests/api/.
+- frontend/src/data/clips.ts is unchanged from m2-submit.
+- The existing frontend regression suite previously passed 43 tests.
+- The latest observed ledger entry is 52. Verify the next available entry number.
+- Existing Playwright configuration searches frontend/tests/ only.
+
+### Read-only investigation
+
+Read AGENTS.md, FINAL.md, LEDGER.md, docs/backend-design.md, relevant story design documents, implementation plans, traceability documentation, frontend/src/data/clips.ts, frontend/src/audio/upload.ts, existing callers of the data module, frontend/package.json, and frontend/playwright.config.ts.
+
+Identify all existing modules used by S-1 and S-7 to read or save data. Confirm whether clips.ts is the only module requiring characterization.
+
+### Characterization coverage
+
+At minimum, characterize the four exported functions in clips.ts:
+
+**getCurrentUser()**
+- Returns the expected mock user.
+- Repeated calls return equivalent user details.
+- Mutating a returned user object does not affect subsequent calls.
+
+**setUnpublishedClip()**
+- Stores a valid upload and returns its metadata.
+- Assigns the current user's owner ID.
+- Generates distinct clip IDs.
+- Replaces the previous clip.
+- Preserves original audio data.
+- Characterizes empty filenames, empty audio data, invalid durations, unsupported MIME types, and other relevant malformed inputs.
+- Records existing behavior without introducing validation.
+
+**getUnpublishedClip()**
+- Returns null for an empty store.
+- Returns the stored clip after insertion.
+- Returns the replacement clip after another insertion.
+- Characterizes whether returned objects expose mutable stored references.
+
+**removeUnpublishedClip()**
+- Removes an existing clip.
+- Handles an empty store.
+- Handles repeated removal.
+- Characterizes ID generation after removal.
+
+For functions that accept no parameters, explain why invalid arguments are not applicable and characterize relevant empty or populated states instead.
+
+Inspect UploadResult before constructing test fixtures. Use the actual types and runtime behavior, not assumptions. Keep tests isolated and independent of execution order.
+
+### Test configuration
+
+Place characterization tests physically in the root tests/characterization/ directory.
+
+Prefer using the existing Playwright dependency with a separate frontend/playwright.characterization.config.ts configuration if feasible. Explain how tests outside frontend/ resolve Playwright and TypeScript imports. Do not introduce dependencies, duplicate node_modules, or modify lockfiles.
+
+Provide the exact command for running characterization tests.
+
+### Documentation and provenance
+
+Update FINAL.md with a Deliverable 5a section that records:
+- The original module and functions characterized.
+- Normal, empty, and invalid-input behavior.
+- Discovered bugs or limitations.
+- Which limitations were intentional Milestone 2 design decisions.
+- Actual test commands and results.
+- Confirmation that no legacy application code was changed.
+
+Preserve the existing FINAL.md sections and teammates' work.
+
+Save the prompt record in prompts/final-5a-characterization.txt.
+
+Append exactly one LEDGER.md entry using the next available entry number. Include all required provenance fields and distinguish AI-generated suggestions from human approval and review. Record actual test results and unexecuted tests.
+
+### Verification
+
+After approved changes:
+- Run the new characterization suite.
+- Run cd frontend && npm test.
+- Verify the legacy data module remains unchanged from m2-submit.
+- Verify locked acceptance tests remain unchanged from m2-tests-locked.
+- Verify existing API acceptance tests remain unchanged.
+- Run git diff --check.
+- Report all results truthfully.
+
+Backend-dependent tests cannot pass until the backend exists. Record that limitation rather than claiming successful execution.
+
+### Restrictions
+
+- Do not modify clips.ts or any application source code.
+- Do not fix legacy bugs.
+- Do not implement backend functionality.
+- Do not modify existing frontend or API acceptance tests.
+- Do not modify docs/backend-design.md.
+- Do not modify AGENTS.md, README.md, .gitignore, or lockfiles.
+- Do not touch unrelated untracked files.
+- Do not begin Deliverables 5b, 5c, or 5d.
+- Do not commit or push automatically.
+
+Follow the mandatory approval workflow in AGENTS.md.
+
+First inspect the repository and present a detailed implementation plan listing exact files, test cases, expected legacy behavior, execution commands, risks, and documentation changes. Stop and wait for my explicit approval before making any changes.
+
+===== Prompt 2 — student approval with conditions (2026-12-05) =====
+
+I approve the proposed Deliverable 5a implementation plan, subject to the following minor requirements:
+
+1. Record ChatGPT (GPT-6.2) assistance in preparing the initial task prompt and reviewing this plan in the provenance ledger. Distinguish AI assistance from my approval.
+2. Prefer the existing coverage-test fixture for import resolution. If it fails, investigate a clean solution before resorting to direct node_modules imports. Obtain approval if additional files need to change.
+3. Describe the 75 backend API tests as previously reported red in Entry 52, not as newly verified failures. Clearly distinguish executed and unexecuted tests.
+4. Verify the next available ledger entry number immediately before appending.
+5. Classify intentional design decisions and unintended limitations accurately based on the original design documents and observed characterization results.
+
+Proceed with the five approved file changes only. Do not modify application code, existing acceptance tests, the backend contract, or protected files.
+
+Run the characterization suite and existing frontend regression suite, document the actual results, and report the final changed files.
+
+Do not commit or push until I review your completion summary. Do not start Deliverable 5b.
