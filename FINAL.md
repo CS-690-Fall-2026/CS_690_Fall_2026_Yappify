@@ -133,3 +133,9 @@ Protected files that will need separate authorization before implementation: `AG
 | INV-18 | A recording's MIME type is derived from its actual content and is one of `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/wav`, `audio/mpeg`. | VR-02 steps 4, 5, 7; DB CHECK; `Literal` | `tests/api/test_ac01_recordings.py::test_ac01_mime_derived_from_content_not_header`, `::test_ac01_declared_mime_mismatch_rejected`; `backend/tests/db/test_constraints.py::test_inv18_recording_mime_check` | Planned — not implemented, not verified |
 | VR-01 | Upload validation order: ownership, declared format, size, readable/nonempty, actual format and decodability, duration, persistence. | Ordered checks in `backend/app/api/uploads.py` | `tests/api/test_ac07_uploads.py::test_ac07_error_precedence` | Planned — not implemented, not verified |
 | VR-02 | Recording validation order; S-7 restrictions not applied. | Ordered checks in `backend/app/api/recordings.py` | `tests/api/test_ac01_recordings.py::test_ac01_accepts_webm_and_longer_than_60s` | Planned — not implemented, not verified |
+
+## Changes made for tests
+
+Commit hash: 52ad0f8753f957180550c29e7e2c810e0574934a
+Change 1: Added acceptence tests for the backend
+Change 2: Fixed import issues and added requirements.txt
