@@ -1,13 +1,24 @@
 {
   "permissions": {
     "allow": [
-      "command(cd frontend && npm test)",
+      "command(npm)",
+      "command(npx)",
+      "command(cd)",
+      "command(backend/.venv/bin/python)",
       "command(git add)",
-      "command(git commit)"
+      "command(git commit)",
+      "command(git status)",
+      "command(git diff)",
+      "command(git log)"
     ],
     "deny": [
       "write_file(frontend/tests/acceptance/)",
-       "write_file(tests/api/)",
+      "write_file(tests/api/)",
+      "write_file(tests/characterization/)",
+      "write_file(AGENTS.md)",
+      "write_file(README.md)",
+      "write_file(.gitignore)",
+      "write_file(backend/data/)",
       "command(git push)",
       "command(rm -rf)"
     ]

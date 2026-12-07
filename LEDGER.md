@@ -1097,3 +1097,26 @@ risk: The brief names `backend/.venv` explicitly, so a fresh clone must create i
 
 commit: `Task 4d prep (AC-01, AC-07): harden AGENTS.md backend rules and add the 4d agent brief`.
 
+## Entry 56
+
+artifact: `agent/agy-permissions.json` — permission rules for the 4d backend agent. Changed: the repo permission file now denies writes to `tests/api/`, `tests/characterization/`, `AGENTS.md`, `README.md`, `.gitignore`, and `backend/data/`, and allows `command(backend/.venv/bin/python)`; the non-matching composite `command(cd frontend && npm test)` was replaced by the individual tokens (`npm`, `npx`, `cd`) already used in the global settings. Changed: `LEDGER.md` (this entry). No code, test, or application file touched.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-06.
+
+prompts: User: "We already established that relative paths work when things are set up correctly. I think you have a stale memory there." and "I am ok with you preparing that for me" for the missing denies and the venv-pytest allow.
+
+review:
+- Corrected an earlier claim: relative deny paths (`write_file(frontend/tests/acceptance/)`, `read_file(.env)`) parse and work in this setup, so no absolute-path rewrite is needed.
+- Kept this file as the versioned source of the rules and did not edit `~/.gemini/antigravity-cli/settings.json`: agy reads the global file, so the repo file alone enforces nothing until merged.
+- Simulated the merge with a `jq` union rather than replacing `permissions`, so existing rules (`read_file(.env)`, `command(git push)`, `command(rm -rf)`, `write_file(frontend/tests/acceptance/)`) survive.
+- Removed the composite allow entry rather than keeping a rule that cannot match a chained command; the replacement tokens are the ones the global file already lists.
+
+checks (2026-12-06):
+- `jq -e . agent/agy-permissions.json` -> valid JSON.
+- `jq --slurpfile p agent/agy-permissions.json '… + … | unique' ~/.gemini/antigravity-cli/settings.json` (output to a temp file only) -> merged allow has 11 entries including `command(backend/.venv/bin/python)`; merged deny has 10 entries including all six new write denies.
+- Not run: any `agy` session (would spend quota and is unnecessary for a JSON edit).
+
+risk: The rules are inert until merged into `~/.gemini/antigravity-cli/settings.json`; the merge must use a union (not replacement) or the `.env` read deny and `git push` deny disappear. Writes outside these paths (e.g. `backend/app/`) stay allowed by design.
+
+commit: `Task 4d prep (AC-01, AC-07): add agy permission rules for the backend build`.
+
