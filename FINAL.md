@@ -9,6 +9,7 @@
 | 3. Backend design | `docs/architecture.md`|
 | 5a. Characterization tests | `tests/characterization/clips.characterization.spec.ts`, `frontend/playwright.characterization.config.ts`, `FINAL.md` §5 |
 | 6c. Backend mutation score | `backend/pyproject.toml` (`[tool.mutmut]`), `backend/tests/unit/test_mutation_kills.py`, `evidence/final/mutation-backend.txt`, `FINAL.md` §6 |
+| Traceability matrix | `FINAL.md` §7 (`S-1`/`AC-1`, `S-7`/`AC-7`) |
 
 
 ## 2. Team Roles
@@ -241,3 +242,12 @@ The intended divergences after replacement are listed in `docs/backend-design.md
 | `app.api.recordings.x__read_bounded_body__mutmut_20` | `ApiError("FILE_TOO_LARGE", 413, ...)` -> `414` on oversized `Content-Length` | Killed by `backend/tests/unit/test_mutation_kills.py::test_recording_content_length_exceeding_limit_returns_413` (`8cdbdc6`) |
 | `app.db.x_get_clip_audio__mutmut_11` | `row["audio"]` -> `row["AUDIO"]` | Equivalent: `sqlite3.Row` column-name lookups are case-insensitive. |
 | `app.api.uploads.x__parse_bool_query__mutmut_13` | `return False, False` -> `return False, True` on invalid bool | Equivalent: callers discard the second tuple element and raise `VALIDATION_ERROR` whenever `valid_bool` is `False`. |
+
+## 7. Traceability Matrix (S-1 / AC-1 and S-7 / AC-7)
+
+Both stories pass independently in the frontend acceptance suite (against in-memory browser state) and in the backend `tests/api/` suite (75/75 green against FastAPI + SQLite). Frontend-to-backend integration (`docs/plans/backend-plan.md` Tasks 10–11) is not yet implemented, so no single commit currently makes either story pass end-to-end from the React UI through persistent SQLite storage.
+
+| Evidence ID | Story ID | AC ID | Acceptance Test | API Test | End-to-End Passing Commit |
+|---|---|---|---|---|---|
+| `E-12, E-13` | `S-1` | `AC-1` | `frontend/tests/acceptance/ac-01-record.spec.ts::test_ac1_record_and_stop_displays_playback` | `tests/api/test_ac01_recordings.py::test_ac01_completed_recording_saved_and_playable` (19 cases in `test_ac01_recordings.py` + shared `tests/api/test_ac01_ac07_*.py` suites) | **Pending** (Tasks 10–11 frontend-to-backend integration not yet implemented). Layer passes: frontend `34f3d72` (over `6999bee`); backend API `86ed6be` (Task 4d-8b fixes at `a77573e`). |
+| `E-8, E-16, A-4` | `S-7` | `AC-7` | `frontend/tests/acceptance/ac-07-upload.spec.ts::test_ac7_valid_audio_upload_displays_playback` | `tests/api/test_ac07_uploads.py::test_ac07_valid_upload_saved_and_playable_unpublished` (39 cases in `test_ac07_uploads.py` + shared `tests/api/test_ac01_ac07_*.py` suites) | **Pending** (Tasks 10–11 frontend-to-backend integration not yet implemented). Layer passes: frontend `a94bd7d`; backend API `86ed6be` (Task 4d-8b fixes at `a77573e`). |

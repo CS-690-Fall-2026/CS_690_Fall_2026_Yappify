@@ -1532,6 +1532,33 @@ risk: `mutmut` 3.10.0 does not mutate `@router`-decorated FastAPI handlers (`cli
 
 commit: `8cdbdc6` (config and killing tests); `Task 6c (AC-01, AC-07): record backend mutation score, triage, and ledger` (evidence, `FINAL.md`, and `LEDGER.md`).
 
+## Entry 71
+
+artifact: Final Milestone Traceability Matrix update (AC-01, AC-07): added `FINAL.md` §7 (and Deliverable Index row in `FINAL.md` §1) mapping `S-1` (`AC-1`) and `S-7` (`AC-7`) across evidence IDs, acceptance tests, API tests, and passing commits, plus `LEDGER.md` (this entry). No changes to application code, tests, or protected files.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-07. Python 3.14.10 (`pytest==9.2.0`), Playwright (`npm test` in `frontend/`), `git`.
+
+prompts: User request ("Update the traceability matrix in FINAL.md for both stories: evidence ID, story ID, AC ID, acceptance test, API test, and the commit that made the story pass end to end.") followed by explicit plan approval ("ok").
+
+review:
+- Verified evidence IDs against `docs/backlog.md` and `docs/traceability.md` (`E-12, E-13` for `S-1`/`AC-1`; `E-8, E-16, A-4` for `S-7`/`AC-7`), acceptance test paths/names in `frontend/tests/acceptance/`, API test counts/names via `pytest --collect-only`, and commit SHAs via `git cat-file -t`.
+- Verified from `frontend/src/data/clips.ts`, `frontend/src/components/AudioRecorder.tsx`, `frontend/vite.config.ts`, and Entry 66 that Tasks 10–11 (frontend-to-backend integration) are not yet implemented; therefore recorded the end-to-end UI-to-SQLite passing commit as `Pending` while citing the exact layer-passing commits (`34f3d72` over `6999bee` for `S-1` frontend; `a94bd7d` for `S-7` frontend; `86ed6be` with `a77573e` fixes for both `S-1` and `S-7` backend API).
+
+checks (2026-12-07):
+- `git cat-file -t` on `34f3d72`, `a94bd7d`, `86ed6be`, `a77573e` -> all `commit`.
+- `python -m pytest tests/api/test_ac01_recordings.py --collect-only -q` -> `19 tests collected in 0.11s`.
+- `python -m pytest tests/api/test_ac07_uploads.py --collect-only -q` -> `39 tests collected in 0.12s`.
+- `cd frontend && npm test` -> exit 0 (`43 passed (4.7s)`).
+- `python -m pytest tests/api -q` -> exit 0 (`75 passed, 1 warning in 19.91s`).
+- `cd backend && python -m pytest -q` -> exit 0 (`63 passed, 1 warning in 42.75s`).
+- `git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance` -> exit 0 (empty).
+
+evidence: S-1, AC-01; S-7, AC-07; `docs/backlog.md`; `docs/traceability.md`; `FINAL.md` §7.
+
+risk: Once Tasks 10–11 wire `frontend/src/` to FastAPI, `FINAL.md` §7 must be updated with the end-to-end passing commit SHA and re-verified against the live full-stack server.
+
+commit: `Task 7 (AC-01, AC-07): update traceability matrix in FINAL.md and ledger`.
+
 
 
 
