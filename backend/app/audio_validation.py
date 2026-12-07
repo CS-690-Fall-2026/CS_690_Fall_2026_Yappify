@@ -112,8 +112,7 @@ def sanitize_filename(raw: str) -> str | None:
 def _extract_mime_essence(content_type: str | None) -> str | None:
     if content_type is None:
         return None
-    essence = content_type.split(";", 1)[0].strip().lower()
-    return essence or None
+    return content_type.split(";", 1)[0].strip().lower()
 
 
 def validate_upload_declared_format(
@@ -426,12 +425,19 @@ def _log_duration_comparison(
 
 
 def _write_temp_audio(data: bytes, *, suffix: str) -> Path:
-    with tempfile.NamedTemporaryFile(
-        prefix="yappify_", suffix=suffix, delete=False
-    ) as tmp:
-        tmp.write(data)
-        tmp.flush()
-        return Path(tmp.name)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            prefix="yappify_", suffix=suffix, delete=False
+        ) as tmp:
+            tmp_path = Path(tmp.name)
+            tmp.write(data)
+            tmp.flush()
+            return tmp_path
+    except Exception:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def validate_upload_audio(

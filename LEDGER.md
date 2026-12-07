@@ -1348,3 +1348,29 @@ risk: The reviewer sees files, not a diff, so it cannot distinguish code written
 
 commit: `Task 4d (AC-01, AC-07): record backend reviewer evidence and dispositions`.
 
+## Entry 65
+
+artifact: Final Milestone Task 4d-8b (AC-01, AC-07; INV-08, INV-10, VR-01, VR-02): closed all four reviewer findings from `evidence/final/review-backend.md`. Modified: `backend/app/audio_validation.py`, `backend/tests/db/test_constraints.py`, `backend/tests/unit/test_audio_validation.py`, `LEDGER.md` (this entry). No changes to `uploads.py`, `recordings.py`, `clips.py`, `db.py`, `schemas.py`, `tests/api/`, or frontend files.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-06. Python 3.14.10 (`backend/.venv/bin/python`, `pytest==9.2.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: Task 8b brief ("Close the reviewer findings") following Entry 64 (`evidence/final/review-backend.md`).
+
+review:
+- Fix 1 (`backend/app/audio_validation.py`): `_extract_mime_essence()` now returns `None` only when `Content-Type` is absent (`None`), returning stripped lowercase essence (`""` for empty/whitespace/`";codecs=opus"`) when present. Consequently, `parse_recording_declared_mime()` rejects empty/malformed present headers with `415 UNSUPPORTED_FORMAT` (`{"reason": "DECLARED_TYPE_NOT_AUDIO"}`), and `validate_upload_declared_format()` rejects them with `415 UNSUPPORTED_FORMAT` (`details=None`), leaving absent headers and `application/octet-stream` unchanged.
+- Fix 2 (`backend/app/audio_validation.py`): `_write_temp_audio()` now wraps `NamedTemporaryFile` write/flush in `try`/`except`, unlinking the temp path before re-raising if write or flush fails.
+- Fix 3 (`backend/tests/db/test_constraints.py`): added `test_inv08_in_transaction_readback_mismatch_rolls_back` using an `AFTER INSERT` trigger that overwrites `sha256` to `'f'*64` inside the transaction, verifying `db.replace_clip()` raises `500 STORAGE_FAILED`, rolls back, and leaves the prior upload row intact (trigger dropped in `finally:`).
+- Fix 4 (`backend/tests/unit/test_audio_validation.py`): added tests for malformed/empty `Content-Type` headers on both validators, `test_write_temp_audio_cleans_up_on_write_failure`, `test_probe_audio_file_timeout_raises_decode_timeout`, and `test_vr02_precedence_and_recording_slot_preservation` (`text/plain` + empty -> `415`, `application/octet-stream` + empty -> `400`, `audio/ogg` + WebM -> `422 CONTENT_FORMAT_MISMATCH`, and corrupt recording preserves prior recording slot).
+
+checks (2026-12-06):
+- `backend/.venv/bin/python -m pytest tests/api -q` -> exit 0 (`75 passed, 1 warning in 11.47s`).
+- `backend/.venv/bin/python -m pytest backend/tests -q` -> exit 0 (`37 passed, 1 warning in 4.54s` — up +4 from 33).
+- `cd frontend && npm test` -> exit 0 (`43 passed (6.4s)`).
+- Not run: `cd frontend && npm run test:coverage`.
+
+evidence: S-1, AC-01; S-7, AC-07; `evidence/final/review-backend.md`; `docs/backend-design.md` §4, §6, §8.
+
+risk: None identified; all 75 locked API tests and 43 frontend tests remain green with 4 additional backend tests covering the previously untested edge paths.
+
+commit: `Task 4d-8b (AC-01, AC-07): close backend reviewer findings and add regression tests`.
+

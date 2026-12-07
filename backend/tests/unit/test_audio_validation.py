@@ -23,6 +23,8 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from fastapi.testclient import TestClient
+
 from app import audio_validation  # noqa: E402
 from app.config import (  # noqa: E402
     DEFAULT_RECORDING_DECODE_TIMEOUT_SECONDS,
@@ -30,6 +32,7 @@ from app.config import (  # noqa: E402
     load_settings,
 )
 from app.errors import ApiError  # noqa: E402
+from app.main import create_app  # noqa: E402
 
 
 def _make_wav_bytes(
@@ -409,7 +412,138 @@ def test_filename_and_declared_format_helpers() -> None:
 
     assert audio_validation.parse_recording_declared_mime("audio/webm;codecs=opus") == "audio/webm"
     assert audio_validation.parse_recording_declared_mime("application/octet-stream") is None
+    assert audio_validation.parse_recording_declared_mime(None) is None
     with pytest.raises(ApiError) as bad_rec_mime:
         audio_validation.parse_recording_declared_mime("video/webm")
     assert bad_rec_mime.value.code == "UNSUPPORTED_FORMAT"
     assert bad_rec_mime.value.details == {"reason": "DECLARED_TYPE_NOT_AUDIO"}
+
+    for malformed in ("", "   ", ";codecs=opus"):
+        with pytest.raises(ApiError) as empty_rec:
+            audio_validation.parse_recording_declared_mime(malformed)
+        assert empty_rec.value.status_code == 415
+        assert empty_rec.value.code == "UNSUPPORTED_FORMAT"
+        assert empty_rec.value.details == {"reason": "DECLARED_TYPE_NOT_AUDIO"}
+
+        with pytest.raises(ApiError) as empty_up:
+            audio_validation.validate_upload_declared_format("clip.wav", malformed)
+        assert empty_up.value.status_code == 415
+        assert empty_up.value.code == "UNSUPPORTED_FORMAT"
+        assert empty_up.value.details is None
+
+
+def test_probe_audio_file_timeout_raises_decode_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """probe_audio_file converts subprocess.TimeoutExpired into 422 INVALID_AUDIO DECODE_TIMEOUT."""
+    sample_file = tmp_path / "sample.wav"
+    sample_file.write_bytes(b"RIFF")
+
+    def raise_timeout(*_args: object, **_kwargs: object) -> object:
+        raise subprocess.TimeoutExpired(cmd=["ffprobe"], timeout=10.0)
+
+    monkeypatch.setattr(subprocess, "run", raise_timeout)
+    with pytest.raises(ApiError) as exc_info:
+        audio_validation.probe_audio_file("/usr/bin/ffprobe", sample_file)
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.code == "INVALID_AUDIO"
+    assert exc_info.value.details == {"reason": "DECODE_TIMEOUT"}
+
+
+def test_write_temp_audio_cleans_up_on_write_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """_write_temp_audio unlinks the created temp file if writing or flushing fails."""
+    import tempfile as std_tempfile
+
+    created_paths: list[Path] = []
+    real_ntf = std_tempfile.NamedTemporaryFile
+
+    class FailingWriter:
+        def __init__(self, inner: object) -> None:
+            self._inner = inner
+            self.name = getattr(inner, "name")
+            created_paths.append(Path(self.name))
+
+        def __enter__(self) -> FailingWriter:
+            self._inner.__enter__()  # type: ignore[attr-defined]
+            return self
+
+        def __exit__(self, *args: object) -> object:
+            return self._inner.__exit__(*args)  # type: ignore[attr-defined]
+
+        def write(self, _data: bytes) -> int:
+            raise OSError("simulated disk full")
+
+        def flush(self) -> None:
+            pass
+
+    def fake_ntf(*args: object, **kwargs: object) -> FailingWriter:
+        kwargs["dir"] = str(tmp_path)
+        return FailingWriter(real_ntf(*args, **kwargs))
+
+    monkeypatch.setattr(audio_validation.tempfile, "NamedTemporaryFile", fake_ntf)
+    with pytest.raises(OSError, match="simulated disk full"):
+        audio_validation._write_temp_audio(b"DATA", suffix=".wav")
+    assert len(created_paths) == 1
+    assert not created_paths[0].exists()
+
+
+def test_vr02_precedence_and_recording_slot_preservation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fixtures: UnitAudioFixtures,
+) -> None:
+    """VR-02 precedence (415 > 400 > 422) and corrupt recording preserves prior slot."""
+    db_file = tmp_path / "vr02.db"
+    monkeypatch.setenv("YAPPIFY_DB_PATH", str(db_file))
+    app = create_app()
+
+    with TestClient(app) as client:
+        r415 = client.post(
+            "/api/recordings",
+            content=b"",
+            headers={"Content-Type": "text/plain"},
+        )
+        assert r415.status_code == 415
+        assert r415.json()["error"]["code"] == "UNSUPPORTED_FORMAT"
+        assert r415.json()["error"]["details"] == {"reason": "DECLARED_TYPE_NOT_AUDIO"}
+
+        r400 = client.post(
+            "/api/recordings",
+            content=b"",
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        assert r400.status_code == 400
+        assert r400.json()["error"]["code"] == "UPLOAD_FAILED"
+
+        r_mismatch = client.post(
+            "/api/recordings",
+            content=fixtures.webm_2s,
+            headers={"Content-Type": "audio/ogg"},
+        )
+        assert r_mismatch.status_code == 422
+        assert r_mismatch.json()["error"]["code"] == "INVALID_AUDIO"
+        assert r_mismatch.json()["error"]["details"] == {
+            "reason": "CONTENT_FORMAT_MISMATCH"
+        }
+
+        first = client.post(
+            "/api/recordings",
+            content=fixtures.webm_2s,
+            headers={"Content-Type": "audio/webm"},
+        )
+        assert first.status_code == 201
+        first_clip = first.json()
+
+        bad = client.post(
+            "/api/recordings",
+            content=b"CORRUPT_RECORDING_BYTES" * 16,
+            headers={"Content-Type": "audio/webm"},
+        )
+        assert bad.status_code == 422
+        assert bad.json()["error"]["code"] == "INVALID_AUDIO"
+
+        current = client.get("/api/recordings/current")
+        assert current.status_code == 200
+        assert current.json() == first_clip

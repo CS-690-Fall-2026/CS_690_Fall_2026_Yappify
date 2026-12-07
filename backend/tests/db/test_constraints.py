@@ -346,6 +346,54 @@ def test_inv08_sha256_readback_and_rollback_preserves_existing(
     assert get_current_clip(initialized_db, source="upload") is None
 
 
+def test_inv08_in_transaction_readback_mismatch_rolls_back(
+    initialized_db: Path,
+) -> None:
+    """INV-08, INV-10: Trigger-induced post-insert sha256 corruption triggers pre-commit rollback."""
+    kept = replace_clip(
+        initialized_db,
+        source="upload",
+        mime_type="audio/wav",
+        original_filename="kept.wav",
+        duration_seconds=5.0,
+        audio=b"ORIGINAL_AUDIO_BYTES",
+    )
+
+    with closing(connect(initialized_db)) as conn:
+        conn.execute(
+            f"""
+            CREATE TRIGGER test_corrupt_sha256_after_insert
+            AFTER INSERT ON clips
+            BEGIN
+                UPDATE clips SET sha256 = '{"f" * 64}' WHERE id = NEW.id;
+            END;
+            """
+        )
+
+    try:
+        new_bytes = b"REPLACEMENT_AUDIO_BYTES"
+        with pytest.raises(ApiError) as write_exc:
+            replace_clip(
+                initialized_db,
+                source="upload",
+                mime_type="audio/wav",
+                original_filename="new.wav",
+                duration_seconds=5.0,
+                audio=new_bytes,
+                expected_sha256=_sha256(new_bytes),
+            )
+        assert write_exc.value.code == "STORAGE_FAILED"
+        assert write_exc.value.status_code == 500
+    finally:
+        with closing(connect(initialized_db)) as conn:
+            conn.execute("DROP TRIGGER IF EXISTS test_corrupt_sha256_after_insert;")
+
+    assert get_current_clip(initialized_db, source="upload") == kept
+    stored = get_clip_audio(initialized_db, clip_id=kept.id)
+    assert stored is not None
+    assert stored.audio == b"ORIGINAL_AUDIO_BYTES"
+
+
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
