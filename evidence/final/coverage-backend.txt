@@ -1,0 +1,48 @@
+# Yappify Final Milestone Backend Coverage Report
+Timestamp: 2026-12-07T13:02:57-05:00
+
+$ cd backend && python -m pytest --cov=app --cov-report=term-missing
+============================= test session starts ==============================
+platform linux -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/ben/code/CS 690/CS_690_Fall_2026_Yappify/backend
+configfile: pyproject.toml
+plugins: hypothesis-6.170.28, anyio-4.16.0, cov-7.1.0
+collected 54 items
+
+tests/db/test_constraints.py .........................                   [ 46%]
+tests/db/test_db_edges.py ...                                            [ 51%]
+tests/property/test_upload_sequences.py .                                [ 53%]
+tests/test_coverage_threshold.py ..                                      [ 57%]
+tests/unit/test_api_endpoints_coverage.py .....                          [ 66%]
+tests/unit/test_audio_validation.py ...........                          [ 87%]
+tests/unit/test_audio_validation_edges.py ....                           [ 94%]
+tests/unit/test_config_errors_and_main.py ...                            [100%]
+
+=============================== warnings summary ===============================
+../../../../.local/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /home/ben/.local/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.14.10-final-0 _______________
+
+Name                      Stmts   Miss  Cover   Missing
+-------------------------------------------------------
+app/__init__.py               0      0   100%
+app/api/__init__.py           0      0   100%
+app/api/clips.py             15      0   100%
+app/api/recordings.py        49      0   100%
+app/api/system.py            22      0   100%
+app/api/uploads.py           90      0   100%
+app/audio_validation.py     258      0   100%
+app/config.py                46      0   100%
+app/db.py                   164      0   100%
+app/errors.py                53      0   100%
+app/main.py                  37      0   100%
+app/schemas.py               39      0   100%
+-------------------------------------------------------
+TOTAL                       773      0   100%
+Required test coverage of 80.0% reached. Total coverage: 100.00%
+======================== 54 passed, 1 warning in 22.61s ========================
+exit_code: 0

@@ -1401,3 +1401,83 @@ risk: `npm test` still runs the acceptance specs against the pre-swap frontend (
 
 commit: `Task 4f (AC-01, AC-07): regenerate green gate transcript at a77573e`.
 
+## Entry 67
+
+artifact: Backend test coverage expansion (AC-01, AC-07): added unit and DB edge-case tests bringing `backend/app/` statement coverage under `cd backend && python -m pytest --cov=app --cov-report=term-missing` from 84% (652/773 statements, 121 missed across 37 tests) to **100%** (773/773 statements, 0 missed across 52 tests). New files: `backend/tests/unit/test_config_errors_and_main.py` (3 tests), `backend/tests/unit/test_api_endpoints_coverage.py` (5 tests), `backend/tests/unit/test_audio_validation_edges.py` (4 tests), `backend/tests/db/test_db_edges.py` (3 tests). Changed: `LEDGER.md` (this entry). No changes to `backend/app/`, `tests/api/`, `tests/characterization/`, `frontend/`, or protected files.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-07. Python 3.14.10 (`python -m pytest`, `pytest==9.2.0`, `pytest-cov==7.1.0`, `coverage==7.18.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: User request ("make coverage tests for the backend. Don't forget to update the ledger") followed by explicit plan approval ("ok").
+
+review:
+- Added `backend/tests/unit/test_config_errors_and_main.py` covering `config.get_db_path()` default resolution and `_parse_positive_float()` invalid/non-positive/non-finite fallbacks; `errors.py` uniform handlers for `RequestValidationError`, mapped/unmapped `StarletteHTTPException` (with header forwarding), `sqlite3.Error`, unhandled `Exception`, and custom `ApiError`; and `main.py` `YAPPIFY_TEST_MODE=1` `X-Test-Fault` (`storage_failed`, `internal_error`, pass-through) and `/api/test/reset` fail-closed behavior.
+- Added `backend/tests/unit/test_api_endpoints_coverage.py` covering E1 (`GET /api/health` 200/503/500), E2 (`GET /api/users/me` 200/500), `POST /api/test/reset` (204 + schema exclusion), E8 (`GET /api/clips/{clipId}/audio` 200 ignoring `Range`, 404 on malformed/unknown IDs, 500 `STORAGE_FAILED` on SHA-256 mismatch), E3 VR-01 step 0 query validation and streaming >20 MiB chunk overflow without `Content-Length`, E6 streaming >50 MiB (patched limit) chunk overflow without `Content-Length`, E4/E5/E7 404/204/200 paths, and `_read_bounded_body` invalid `Content-Length`, oversized `Content-Length`, and `ClientDisconnect` handling.
+- Added `backend/tests/unit/test_audio_validation_edges.py` covering `sanitize_filename` non-string/dot inputs, `_parse_finite_duration` and `_parse_positive_sample_rate` malformed inputs, `probe_audio_file` `OSError` (503) and malformed UTF-8/JSON/format/streams, `decode_audio_file` `sample_rate <= 0`, `Popen` `OSError` (503), `BlockingIOError`, and pre-loop/post-loop/`proc.wait` `DECODE_TIMEOUT` branches, plus `validate_upload_audio` `INVALID_DURATION` and `validate_recording_audio` `NO_AUDIO_STREAM`/`INVALID_DURATION`.
+- Added `backend/tests/db/test_db_edges.py` covering `parse_clip_id` non-string input, `connect()` PRAGMA failure cleanup, `_rollback_quietly` rollback-error tolerance, `check_health` success/missing-seed error, `get_user` and `get_clip_audio` missing-record `None` returns, `replace_clip` defensive `lastrowid is None` / post-insert `row is None` `STORAGE_FAILED` branches, and `delete_current_clip`/`reset_db` rollback-on-error paths.
+
+checks (2026-12-07):
+- `cd backend && python -m pytest --cov=app --cov-report=term-missing` -> exit 0 (`52 passed, 1 warning in 10.51s`; `TOTAL 773 stmts, 0 miss, 100%` across all 12 files in `backend/app/`).
+- `python -m pytest tests/api -q` -> exit 0 (`75 passed, 1 warning in 21.12s`).
+- `cd frontend && npm test` -> exit 0 (`43 passed (4.7s)`).
+- `git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance` -> exit 0 (empty).
+- Not run: `cd frontend && npm run test:coverage`.
+
+evidence: S-1, AC-01; S-7, AC-07; `docs/backend-design.md` §3–§8; `evidence/final/review-backend.md` (streaming size-limit residual risk closed).
+
+risk: Defensive error/timeout/disconnect branches (`Popen` `OSError`, `ClientDisconnect`, `BlockingIOError`, `lastrowid is None`, `sqlite3.Error` rollbacks) rely on monkeypatching or synthetic ASGI requests in unit tests rather than kernel/disk fault injection; live contract behavior continues to be protected by the 75 locked tests in `tests/api/`. Commands ran with system `python` (Python 3.14.10) because `backend/.venv/` does not currently exist on disk.
+
+commit: Not committed (working tree).
+
+## Entry 68
+
+artifact: Backend 80% minimum coverage gate (AC-01, AC-07). New files: `backend/pyproject.toml` (`[tool.coverage.run] source = ["app"]`, `[tool.coverage.report] fail_under = 80`), `backend/tests/test_coverage_threshold.py` (2 tests: `test_coverage_threshold_rejects_below_80_percent` and `test_backend_coverage_meets_80_percent_minimum`). Changed: `LEDGER.md` (this entry). No changes to `backend/app/`, `tests/api/`, `tests/characterization/`, `frontend/`, or protected files.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-07. Python 3.14.10 (`python -m pytest`, `coverage==7.18.0`, `pytest==9.2.0`, `pytest-cov==7.1.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: User request ("make the a test that will  fail when backend is less than 80% covered") followed by explicit plan approval ("ok").
+
+review:
+- Added `backend/pyproject.toml` configuring `source = ["app"]` and `fail_under = 80` so `cd backend && python -m pytest --cov=app --cov-report=term-missing` exits non-zero whenever statement coverage drops below 80%, while keeping filtered `python -m pytest` runs without `--cov` unaffected.
+- Added `backend/tests/test_coverage_threshold.py` with `assert_coverage_at_least()` (verified to fail below 80.0% and pass at >= 80.0%) and `test_backend_coverage_meets_80_percent_minimum`, which runs `coverage run --source=app -m pytest -q -k "not test_backend_coverage_meets_80_percent_minimum"` in an isolated `tmp_path` (`COVERAGE_FILE` + `YAPPIFY_COVERAGE_GATE_ACTIVE=1`), exports JSON, and fails if `backend/app/` coverage is `< 80.0%`.
+- Confirmed failure behavior by running `cd backend && python -m pytest --cov=app tests/db -q` -> exit 1 (`FAIL Required test coverage of 80.0% not reached. Total coverage: 33.51%`).
+
+checks (2026-12-07):
+- `cd backend && python -m pytest` -> exit 0 (`54 passed, 1 warning in 19.32s`).
+- `cd backend && python -m pytest --cov=app --cov-report=term-missing` -> exit 0 (`54 passed, 1 warning in 20.35s`; `TOTAL 773 stmts, 0 miss, 100%`; `Required test coverage of 80.0% reached. Total coverage: 100.00%`).
+- `cd backend && python -m pytest --cov=app tests/db -q` -> exit 1 (`28 passed`, failed coverage gate as expected: `Total coverage: 33.51%` < `80.0%`).
+- `python -m pytest tests/api -q` -> exit 0 (`75 passed, 1 warning in 19.84s`).
+- `cd frontend && npm test` -> exit 0 (`43 passed (4.6s)`).
+- `git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance` -> exit 0 (empty).
+- Not run: `cd frontend && npm run test:coverage` (not changed; previously ran 27 passed / 100% S-7 coverage).
+
+evidence: S-1, AC-01; S-7, AC-07; `backend/pyproject.toml`; `backend/tests/test_coverage_threshold.py`.
+
+risk: Running the full `cd backend && python -m pytest` suite executes `backend/tests/` a second time inside the isolated coverage subprocess (~10 s overhead) unless `YAPPIFY_COVERAGE_GATE_ACTIVE=1` is set or `-k "not test_backend_coverage_meets_80_percent_minimum"` is passed; running a partial suite *with* `--cov=app` will fail `fail_under = 80`.
+
+commit: Not committed (working tree).
+
+## Entry 69
+
+artifact: Backend and frontend coverage evidence transcripts (AC-01, AC-07). New files: `evidence/final/coverage-backend.txt` (48 lines), `evidence/final/coverage-frontend.txt` (60 lines). Changed: `LEDGER.md` (this entry). No application code, tests, locked tests, or protected files modified.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-07. Python 3.14.10 (`pytest==9.2.0`, `pytest-cov==7.1.0`, `coverage==7.18.0`), Playwright (`npm run test:coverage` in `frontend/`).
+
+prompts: User request ("Save the reports as evidence/final/coverage-backend.txt and evidence/final/coverage-frontend.txt") followed by explicit plan approval ("ok").
+
+review:
+- Captured fresh stdout/stderr and exit codes verbatim from both coverage commands into `evidence/final/coverage-backend.txt` and `evidence/final/coverage-frontend.txt`, using the header/timestamp/`$ command`/`exit_code` structure of `evidence/final/green.txt`.
+- Verified both files on disk after writing (`54 passed` / `100.00%` backend statement coverage across 773 statements; `27 passed` / `100%` lines and branches across the four S-7 frontend modules).
+
+checks (2026-12-07):
+- `cd backend && python -m pytest --cov=app --cov-report=term-missing` -> exit 0 (`54 passed, 1 warning in 22.61s`; `TOTAL 773 stmts, 0 miss, 100%`; `Required test coverage of 80.0% reached. Total coverage: 100.00%`), saved to `evidence/final/coverage-backend.txt`.
+- `cd frontend && npm run test:coverage` -> exit 0 (`27 passed (3.3s)`; `Total S-7 story coverage: lines=100% (minimum=80%), branches=100%`), saved to `evidence/final/coverage-frontend.txt`.
+
+evidence: S-1, AC-01; S-7, AC-07; `evidence/final/coverage-backend.txt`; `evidence/final/coverage-frontend.txt`.
+
+risk: None beyond existing scope notes: `frontend/scripts/coverage.mjs` measures the four S-7 modules (`constants.ts`, `upload.ts`, `clips.ts`, `formatDuration.ts`) rather than UI components, and `backend` coverage reports statement coverage (`pytest-cov` default).
+
+commit: Not committed (working tree).
+
+
+
+
