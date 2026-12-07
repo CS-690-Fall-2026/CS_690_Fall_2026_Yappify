@@ -10,6 +10,7 @@
 | 5a. Characterization tests | `tests/characterization/clips.characterization.spec.ts`, `frontend/playwright.characterization.config.ts`, `FINAL.md` §5 |
 | 6c. Backend mutation score | `backend/pyproject.toml` (`[tool.mutmut]`), `backend/tests/unit/test_mutation_kills.py`, `evidence/final/mutation-backend.txt`, `FINAL.md` §6 |
 | Traceability matrix | `FINAL.md` §7 (`S-1`/`AC-1`, `S-7`/`AC-7`) |
+| 5b. Backend swap | `frontend/src/data/clips.ts`, `frontend/src/data/api.ts`, `frontend/src/components/{UploadClip,AudioRecorder}.tsx`, `tests/characterization/clips.characterization.spec.ts`, `evidence/final/characterization-after.txt`, `FINAL.md` §8 |
 
 
 ## 2. Team Roles
@@ -251,3 +252,187 @@ Both stories pass independently in the frontend acceptance suite (against in-mem
 |---|---|---|---|---|---|
 | `E-12, E-13` | `S-1` | `AC-1` | `frontend/tests/acceptance/ac-01-record.spec.ts::test_ac1_record_and_stop_displays_playback` | `tests/api/test_ac01_recordings.py::test_ac01_completed_recording_saved_and_playable` (19 cases in `test_ac01_recordings.py` + shared `tests/api/test_ac01_ac07_*.py` suites) | **Pending** (Tasks 10–11 frontend-to-backend integration not yet implemented). Layer passes: frontend `34f3d72` (over `6999bee`); backend API `86ed6be` (Task 4d-8b fixes at `a77573e`). |
 | `E-8, E-16, A-4` | `S-7` | `AC-7` | `frontend/tests/acceptance/ac-07-upload.spec.ts::test_ac7_valid_audio_upload_displays_playback` | `tests/api/test_ac07_uploads.py::test_ac07_valid_upload_saved_and_playable_unpublished` (39 cases in `test_ac07_uploads.py` + shared `tests/api/test_ac01_ac07_*.py` suites) | **Pending** (Tasks 10–11 frontend-to-backend integration not yet implemented). Layer passes: frontend `a94bd7d`; backend API `86ed6be` (Task 4d-8b fixes at `a77573e`). |
+
+## 8. Deliverable 5b — Backend Swap (S-1 / AC-01, S-7 / AC-07)
+
+`frontend/src/data/clips.ts` no longer keeps clips in browser memory. It now uses the FastAPI backend (contract: `docs/backend-design.md`, unchanged). The four exported names stay. Callers, unlocked frontend tests, and the characterization suite were updated in the same change. Backend code, the API contract, `tests/api/`, and `frontend/tests/acceptance/` were not modified.
+
+### 8.1 Interface changes
+
+| Export | Before (5a) | After (5b) | Endpoint(s) |
+|---|---|---|---|
+| `getCurrentUser()` | sync, mock copy | `Promise<CurrentUser>`; any failure → `UploadFailedError` | E2 |
+| `setUnpublishedClip(result: UploadResult, fileName: string, options: UploadOptions)` | sync, stores the reference | `Promise<UnpublishedClip>`. `options` is required by the type; `options.ownershipConfirmed` is sent as `"true"` only when it is exactly `true`, otherwise `"false"`. Rejects a non-object `result`, a non-Blob `audio`, or a non-string `fileName` with `UploadFailedError` **before any request**. | baseline E4 → E3 → E8 |
+| `getUnpublishedClip()` | sync reference | `Promise<UnpublishedClip \| null>`, a new object each call; 404 → `null` | E4 → E8 |
+| `removeUnpublishedClip()` | sync | `Promise<void>`, idempotent | E5 |
+| `saveRecordingClip(clip)` (new) | — | `Promise<SavedRecording>`, serialized queue (§8.3) | baseline E7 → E6 |
+| `getCurrentRecordingClip()` (new) | — | `Promise<PersistedRecording \| null>` | E7 → E8 |
+
+New error classes: `PlaybackUnavailableError`, `SaveOutcomeUnknownError`, `RecordingSaveError`, `RecordingSupersededError`, `RecordingLoadError`, `RecordingOutcomeUnknownError`. `frontend/src/data/api.ts` (new) holds the typed response models, `apiFetch` (three outcomes: success, `ApiRejectionError` with the error envelope, `OutcomeUnknownError` when no usable response arrives), the error-code → S-7 error-class mapping (`toUploadError`), and full byte comparison (`blobsHaveSameBytes`). Vite `server.proxy` and `preview.proxy` route `/api` to `YAPPIFY_API_URL` (default `http://127.0.0.1:8000`).
+
+### 8.2 Intended behavior changes
+
+1. All data functions are asynchronous. `UploadClip.tsx` and `AudioRecorder.tsx` await them and show loading and saving states.
+2. Uploads and recordings persist in SQLite and load again after a refresh (`Loading saved clip…`).
+3. Ids come from the database (`clip-N`), increase monotonically, and never restart after a reload or removal (CH-08).
+4. The server measures duration and derives the MIME type. The client's claims (`durationSeconds`, `mimeType`, `status`) are never sent. `status` is always `"unpublished"`.
+5. `audio` is a new `Blob` fetched from E8 and holds exactly the original bytes (AM-07). It is not the input `File` (CH-06).
+6. Server validation rejects empty file names (422), empty bodies (400), unsupported formats (415), undecodable audio (422), clips over 60 s (422), and unconfirmed ownership. Every rejection leaves the stored clip unchanged (INV-10).
+7. Returned objects are copies; mutating them never changes stored data (CH-03).
+8. A server rejection keeps the clip on screen and shows the S-7 message (`role="alert"`).
+9. When E8 fails after a successful save, the UI shows "Your clip was saved, but its audio could not be loaded." with Retry and Remove. Local bytes are never substituted.
+10. A network failure with no usable response is **reconciled**, not reported as success or failure (§8.3).
+11. A recording is played locally right after Stop, then saved in the background: `Saving recording…`, then `Recording saved.` or "Recording not saved. You can still play it here." (D15: the local Blob is kept after saving; E8 is used after a reload).
+12. Tests run against dedicated backend and Vite servers with a temporary database and `YAPPIFY_TEST_MODE=1`. Ports are 8001/5174 for `npm test` and 8002/5175 for characterization.
+
+### 8.3 Reconciliation and recording-save ordering (correction C3)
+
+- **Before each write**, the module records the current clip number for the slot as a baseline.
+- **If a write ends with no usable response:**
+  - The save counts as **confirmed** only when the slot holds a clip id newer than the baseline **and** that clip's E8 bytes equal the local File or Blob byte for byte.
+  - Removal counts as confirmed only when E4 returns 404.
+  - **Otherwise the result is inconclusive.** The UI says "We couldn't confirm whether your upload was saved." (or "…your clip was removed.") with **Check again**. The last confirmed state stays visible. No definitive failure is reported.
+- **Recording-save queue:**
+  - At most one E6 request is in flight, and there is one pending slot. A newer recording replaces the pending one, which fails with `RecordingSupersededError` and is never sent.
+  - **Unknown outcome:** the queue is **blocked**. Later recordings show "Not saved yet: waiting until the earlier recording is confirmed."
+  - **Unblocking:** only `check()` unblocks the queue, and only once it **confirms** the earlier save. An inconclusive check leaves it blocked. The 5b draft had a "Continue without confirming" button and `release()`; both were removed in review against C3, because they would have let a newer save race an unconfirmed one.
+- **Scope of the guarantee:** one tab, one page lifetime. There is no ordering across tabs or devices (D18). A page reload drops the in-memory queue; the server keeps whatever it committed last.
+- **Tests:** `frontend/tests/integration/persistence.integration.spec.ts` covers these cases:
+  - an aborted request that never reached the server stays unconfirmed;
+  - a lost response after commit is reconciled as saved;
+  - Check again confirms later;
+  - an inconclusive check sends no newer recording (`posts === 1`);
+  - a confirming check releases the queue (`posts === 2`).
+
+### 8.4 Test isolation
+
+- **Launcher:** `frontend/scripts/test-backend.mjs` creates a temporary directory and sets `YAPPIFY_DB_PATH` and `YAPPIFY_TEST_MODE=1` **before** uvicorn imports `app.main`. It refuses any path under `backend/data/`, logs the ffmpeg, ffprobe and Python versions, and deletes its directory on exit.
+- **Server settings:** `reuseExistingServer: false`, `workers: 1`.
+- **Project chain:** `frontend/playwright.config.ts` runs `reset-ac01 → ac01 → reset-ac07 → ac07 → reset-rest → chromium`, so locked acceptance specs start from an empty database without being edited (D1).
+- **Outstanding-request guard:** `frontend/tests/e2e-setup/reset.setup.ts` posts the reset (expects 204), then requires both slots to stay 404 for a **2 s quiet window**, resetting again if a late write lands (30 s deadline).
+  - Why it is needed: during development, AC-01's background recording save was cut off by page close but still committed, and contaminated the next file.
+  - Other resets: unlocked specs and every characterization test also reset in `beforeEach`.
+
+### 8.5 Characterization mapping (B1; legacy baseline `b9cd224`)
+
+**Authorization and baseline:**
+- **B1:** the student authorized modifying only `tests/characterization/clips.characterization.spec.ts` for 5b. No test was skipped, and no assertion was removed without an equal or stronger replacement.
+- **B2:** `final-tests-locked` (`5efe650`) predates the suite, so the legacy baseline is commit `b9cd22438b29a788e8d78b764be765f2f0ddd32d`. No tag was moved.
+- Every test title carries its category.
+- Every invalid-input test seeds a valid clip, then asserts the exact error class **and** that the stored clip (id, name, SHA-256 of bytes) is unchanged.
+
+Legend: **R** retained · **C** intentional change · **B** legacy bug now absent · **I** inapplicable, with a replacement. Results are from `evidence/final/characterization-after.txt`.
+
+| ID | Cat. | 5b assertion | Result |
+|---|---|---|---|
+| GU-1 | R | Exactly `{id:"user-1", displayName:"Demo User"}` | pass |
+| GU-2 | R | Equal but distinct objects | pass |
+| GU-3 | R | Mutable copy; mutation doesn't leak | pass |
+| GU-4 | R | Extra arguments ignored | pass |
+| GU-5 | R | Same user in empty, populated and removed states | pass |
+| SU-1 | C | 7 keys, `clip-N` id, `user-1`, `tone.wav`, 5.0 s, `audio/wav`, `unpublished`, Blob | pass |
+| SU-2 | R | `ownerId` = current user | pass |
+| SU-3 | C | Strictly increasing server ids | pass |
+| SU-4 | R+C | Second upload replaces the first (id, name, bytes) | pass |
+| SU-5 | C | New Blob with identical bytes (AM-07) | pass |
+| SU-6 | C/I | New object; input not mutated; equals a later get, but a separate reference | pass |
+| SU-7 | R+C | Later input mutation doesn't change the stored clip | pass |
+| SU-8 | B | `""` → 422 → `UploadFailedError`; unchanged | pass |
+| SU-9 | B | Zero-byte File and Blob declared `audio/wav` → 400 (C6); unchanged | pass |
+| SU-10 | C+B | Claimed durations ignored (5.0 stored); real 61 s and 60.04 s → `DurationLimitError`; 60.00 s accepted | pass |
+| SU-11 | C+B | Claimed MIME ignored (`audio/wav`); `clip.mp4`, and `audio/mpeg`-declared WAV → `UnsupportedFormatError` | pass |
+| SU-12 | B | Status is always `unpublished` | pass |
+| SU-13 | R | `fileName` argument wins; path components stripped | pass |
+| SU-14 | R | `id`/`ownerId`/`fileName` inside `result` ignored | pass |
+| SU-15 | B | No extra keys copied | pass |
+| SU-16 | B | Non-string `fileName` → `UploadFailedError`, 0 requests | pass |
+| SU-17 | B | null, undefined or missing `result` → `UploadFailedError`, 0 requests | pass |
+| SU-18 | B | String or number `result` → `UploadFailedError`, 0 requests | pass |
+| SU-19 | I | Malformed calls store nothing; the next valid id is greater | pass |
+| GG-1 | R | `null` when empty | pass |
+| GG-2 | C | Equal metadata, identical bytes, new object | pass |
+| GG-3 | R | Replacement returned | pass |
+| GG-4 | C | Equal but distinct objects | pass |
+| GG-5 | B | Mutating a returned clip doesn't change storage | pass |
+| GG-6 | R | Extra arguments ignored | pass |
+| GG-7 | R | `null` after removal | pass |
+| RM-1 | R | Resolves `undefined`; store empty | pass |
+| RM-2 | R | Empty store resolves | pass |
+| RM-3 | R | Repeated removal resolves | pass |
+| RM-4 | R+C | Id sequence not reset by removal | pass |
+| RM-5 | R | A held clip keeps its data and readable audio | pass |
+| RM-6 | R | Extra arguments ignored; store cleared | pass |
+| PL-1 | C | Reload keeps the clip (id, name, duration, bytes); ids keep increasing | pass |
+
+New tests:
+
+| ID | Assertion | Result |
+|---|---|---|
+| CR-1 | `ownershipConfirmed: false` → `OwnershipNotConfirmedError`; clip unchanged | pass |
+| CR-2 | Undecodable `.wav` → `InvalidAudioError`; clip unchanged | pass |
+| CR-3 | Recording saved with identical bytes, derived MIME and server duration | pass |
+| CR-4 | A recording and an upload coexist; removing the upload keeps the recording | pass |
+| CR-5 | Queued saves serialized; superseded save never sent; latest stored | pass |
+| CR-6 | Recording survives a reload with identical bytes | pass |
+
+**Outcomes of the §5.3 limitations:**
+- **Resolved:** CH-01 (server validation), CH-02 (malformed input rejected before any request), CH-03 (copies returned), CH-05 (no extra keys).
+- **Kept:** CH-04 (the `fileName` argument wins, per contract), CH-07 (single slot), CH-09 (server-assigned id and owner), CH-10 (mock user, now served by E2).
+- **Changed:** CH-06 (the bytes are preserved but in a new Blob), CH-08 (database ids, unique across reloads), CH-11 (async and persistent).
+
+**AGENTS.md conflict:** AGENTS.md still describes `tests/characterization/` as frozen at `final-tests-locked` and expected to fail where the replacement diverges. That is inaccurate after 5b: the tag never contained the suite, and the updated suite must pass. AGENTS.md was **not** edited in 5b. A separate, team-approved follow-up is recommended to record the `b9cd224` baseline and add the characterization run to the completion gate (D17).
+
+### 8.6 Commands and actual results (2026-12-07; local macOS, Python 3.13.2, Node v25.1.0, Playwright 1.65.0, FFmpeg/FFprobe 9.1)
+
+| Command | Result |
+|---|---|
+| `cd frontend && npx playwright test -c playwright.characterization.config.ts` (run twice; the second run captured) | exit 0, **44 passed** (18.8 s; 18.6 s) → `evidence/final/characterization-after.txt` |
+| `cd frontend && npm run build` | exit 0 |
+| `cd frontend && npm test` | exit 0, **60 passed** (48.7 s): 43 previous, 3 reset setups, 14 persistence |
+| `cd frontend && npm run test:coverage` | exit 0, 45 passed; S-7 story coverage lines 94.81 %, branches 92.14 %; `data/clips.ts` 91.62 % lines |
+| `backend/.venv/bin/python -m pytest tests/api --collect-only -q` / run (temporary `YAPPIFY_DB_PATH` exported first) | 75 collected; exit 0, **75 passed**, 1 warning |
+| `cd backend && .venv/bin/python -m pytest -q` (temporary DB) | 37 collected; exit 0, **37 passed**, 1 warning |
+| `cd backend && .venv/bin/python -m pytest --cov=app --cov-report=term-missing` (temporary DB) | exit 0, 37 passed, TOTAL 84 % |
+| `git diff --exit-code final-tests-locked -- tests/api frontend/tests/acceptance` | exit 0 |
+| `git diff --exit-code m2-tests-locked -- frontend/tests/acceptance` | exit 0 |
+| `git diff --exit-code HEAD -- backend docs AGENTS.md README.md .gitignore agent frontend/package.json frontend/package-lock.json` | exit 0 |
+| `git diff --stat b9cd224 -- tests/characterization` | 1 file (the authorized spec) |
+| `git diff --check` | exit 0 |
+| Demo DB `backend/data/yappify.db` before and after | sha256 `08ff520b…a49693`, mtime 1796651594, 24576 bytes: unchanged |
+
+The 1 warning in both pytest runs is the existing `StarletteDeprecationWarning` from `fastapi/testclient.py`.
+
+**Not executed:** the manual browser walkthrough with a real microphone and a backend restart (the automated tests use Chromium's fake audio device). Runs on any other machine or OS.
+
+**Coverage limitation (C5, for Deliverable 6):**
+- `scripts/coverage.mjs` measures only `audio/constants.ts`, `audio/upload.ts`, `data/clips.ts`, and `utils/formatDuration.ts`.
+- `data/api.ts`, `UploadClip.tsx` and `AudioRecorder.tsx` are exercised by tests but **not measured**.
+- No coverage claim is made for them.
+
+### 8.7 Discrepancies (none blocks 5b; the contract was not changed)
+
+| ID | Status | Note |
+|---|---|---|
+| D1 | Open (doc) | Design §9 says one reset is enough; 5b needs a per-file reset chain and a quiet window (§8.4). |
+| D2 | Open (doc) | The test-mode `X-Test-Fault` header is implemented but not in the contract. The frontend never sends it. |
+| D5–D7 | Open (doc) | 415 `details` for uploads, probe failure → `UNDECODABLE`, the zero-sample rule. The frontend maps every `INVALID_AUDIO` the same way. |
+| D8 | Open (doc) | Recording 413/415 messages reuse S-7 text. The recorder shows its own message. |
+| D15 | 5b decision | A recording keeps its local Blob after saving; E8 is used after a reload. |
+| D16 | Open (doc) | §8a fixture list. |
+| D17 | Open | The AGENTS.md completion gate omits the characterization run (§8.5). |
+| D18 | Open | No cross-tab or cross-device ordering for recording saves. |
+| D19 | Recorded | `final-tests-locked` predates the characterization suite; the baseline is `b9cd224`. |
+| D20 | Outside 5b | §4 statuses are stale (backend now implemented); not edited here. |
+| D21 | For Deliverable 7 | FFmpeg/FFprobe **9.1** is the verified working version. **8.0.1 was observed failing**: Opus packet-header parse errors on valid WebM caused 2 backend and 9 API failures. Versions between 8.0.1 and 9.1 are untested. A minimum version is not yet documented. |
+| D22 | For Deliverable 7 | Ledger entries record Python 3.14.10 on another machine; this run used 3.13.2. |
+
+### 8.8 Remaining risks
+
+| Risk | Detail |
+|---|---|
+| Recording confirmation message (minor UI) | When Check again confirms the latest recording, the "couldn't confirm" warning clears, but "Recording saved." is not shown, because `handleCheckSave` does not update the save state (`frontend/src/components/AudioRecorder.tsx:131-142`). The recording is saved correctly and newer saves proceed; only the status message is missing. |
+| Two-second reset mitigation (tests) | The quiet window in `frontend/tests/e2e-setup/reset.setup.ts` is a timing heuristic: a stray request committing more than 2 s after the last write could still reach the next spec. If writes keep arriving, the setup fails after an overall 30 s deadline. It guards the locked AC-01/AC-07 boundaries and the start of the remaining group. Unlocked specs and characterization tests reset once in `beforeEach` with no quiet window. |
+| Recording-save ordering scope | Ordering is guaranteed within one tab and one page lifetime only (D18). A save whose request never reached the server leaves the queue blocked until the page reloads (C3). |
+| Toolchain | FFmpeg/FFprobe 8.0.1 failed WebM/Opus validation on macOS; 9.1 passed all backend and API tests. Intermediate versions remain unverified (D21). Python versions differ across machines (D22). |
+| Coverage scope | `api.ts` and the two components are exercised but not measured (C5). |
+| AGENTS.md | Still describes the characterization suite as frozen; a team-approved follow-up is recommended (§8.5, D17). |

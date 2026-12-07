@@ -18,7 +18,9 @@ test.use({
   launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
 });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, request }) => {
+  // Final Milestone 5b: the clip store is the isolated test backend.
+  expect((await request.post("/api/test/reset")).status()).toBe(204);
   await page.goto("/");
 });
 
@@ -34,7 +36,8 @@ test.describe("S-7 integration: uploadAudio + clips data module", () => {
         const clipsMod = await import(clipsPath);
         const formatMod = await import(formatPath);
 
-        clipsMod.removeUnpublishedClip();
+        const bytesOf = async (blob: Blob) => JSON.stringify(Array.from(new Uint8Array(await blob.arrayBuffer())));
+        await clipsMod.removeUnpublishedClip();
 
         const binary = atob(base64Data);
         const bytes = new Uint8Array(binary.length);
@@ -44,9 +47,11 @@ test.describe("S-7 integration: uploadAudio + clips data module", () => {
         const file = new File([bytes], "tone-integration.wav", { type: "audio/wav" });
 
         const uploadResult = await uploadMod.uploadAudio(file, { ownershipConfirmed: true });
-        const returnedClip = clipsMod.setUnpublishedClip(uploadResult, file.name);
-        const storedClip = clipsMod.getUnpublishedClip();
-        const currentUser = clipsMod.getCurrentUser();
+        const returnedClip = await clipsMod.setUnpublishedClip(uploadResult, file.name, {
+          ownershipConfirmed: true,
+        });
+        const storedClip = await clipsMod.getUnpublishedClip();
+        const currentUser = await clipsMod.getCurrentUser();
 
         if (!storedClip) {
           throw new Error("Expected storedClip to be present after setUnpublishedClip");
@@ -68,8 +73,12 @@ test.describe("S-7 integration: uploadAudio + clips data module", () => {
           audioEl.pause();
 
           return {
-            sameReturnedAndStoredRef: returnedClip === storedClip,
-            sameFileRef: storedClip.audio === file,
+            // 5b (AM-07): re-read from the backend, so the clip is matched by id
+            // and exact stored bytes instead of object reference.
+            sameReturnedAndStoredClip:
+              returnedClip.id === storedClip.id &&
+              (await bytesOf(returnedClip.audio)) === (await bytesOf(storedClip.audio)),
+            sameFileBytes: (await bytesOf(storedClip.audio)) === (await bytesOf(file)),
             id: storedClip.id,
             ownerId: storedClip.ownerId,
             currentUserId: currentUser.id,
@@ -85,7 +94,7 @@ test.describe("S-7 integration: uploadAudio + clips data module", () => {
           audioEl.removeAttribute("src");
           audioEl.load();
           URL.revokeObjectURL(playbackUrl);
-          clipsMod.removeUnpublishedClip();
+          await clipsMod.removeUnpublishedClip();
         }
       },
       {
@@ -96,8 +105,8 @@ test.describe("S-7 integration: uploadAudio + clips data module", () => {
       },
     );
 
-    expect(result.sameReturnedAndStoredRef).toBe(true);
-    expect(result.sameFileRef).toBe(true);
+    expect(result.sameReturnedAndStoredClip).toBe(true);
+    expect(result.sameFileBytes).toBe(true);
     expect(result.id).toMatch(/^clip-\d+$/);
     expect(result.ownerId).toBe(result.currentUserId);
     expect(result.fileName).toBe("tone-integration.wav");
@@ -130,12 +139,14 @@ test.describe("S-7 integration: uploadAudio + clips data module", () => {
           return new File([bytes], name, { type });
         };
 
-        clipsMod.removeUnpublishedClip();
+        const bytesOf = async (blob: Blob) => JSON.stringify(Array.from(new Uint8Array(await blob.arrayBuffer())));
+        const confirmed = { ownershipConfirmed: true };
+        await clipsMod.removeUnpublishedClip();
 
         // 1. Store first valid clip.
         const firstFile = toFile(firstB64, "first.wav", "audio/wav");
         const firstResult = await uploadMod.uploadAudio(firstFile, { ownershipConfirmed: true });
-        const firstClip = clipsMod.setUnpublishedClip(firstResult, firstFile.name);
+        const firstClip = await clipsMod.setUnpublishedClip(firstResult, firstFile.name, confirmed);
 
         // 2. Attempt rejected uploads (over-duration and unsupported format); store must stay unchanged.
         const rejectedErrors: string[] = [];
@@ -145,30 +156,37 @@ test.describe("S-7 integration: uploadAudio + clips data module", () => {
         ]) {
           try {
             const res = await uploadMod.uploadAudio(badFile, { ownershipConfirmed: true });
-            clipsMod.setUnpublishedClip(res, badFile.name);
+            await clipsMod.setUnpublishedClip(res, badFile.name, confirmed);
           } catch (err: unknown) {
             rejectedErrors.push((err as Error).name);
           }
         }
 
-        const afterRejectClip = clipsMod.getUnpublishedClip();
+        const afterRejectClip = await clipsMod.getUnpublishedClip();
 
         // 3. Store second valid clip; must replace the first with a distinct id.
         const secondFile = toFile(secondB64, "second.wav", "audio/wav");
         const secondResult = await uploadMod.uploadAudio(secondFile, { ownershipConfirmed: true });
-        const secondClip = clipsMod.setUnpublishedClip(secondResult, secondFile.name);
-        const afterReplaceClip = clipsMod.getUnpublishedClip();
+        const secondClip = await clipsMod.setUnpublishedClip(secondResult, secondFile.name, confirmed);
+        const afterReplaceClip = await clipsMod.getUnpublishedClip();
 
         // 4. Remove clears the store back to null.
-        clipsMod.removeUnpublishedClip();
-        const afterRemoveClip = clipsMod.getUnpublishedClip();
+        await clipsMod.removeUnpublishedClip();
+        const afterRemoveClip = await clipsMod.getUnpublishedClip();
 
         return {
           rejectedErrors,
-          preservedSameRefAfterReject: afterRejectClip === firstClip,
+          // 5b (AM-07): matched by id and exact stored bytes instead of reference.
+          preservedAfterReject:
+            afterRejectClip !== null &&
+            afterRejectClip.id === firstClip.id &&
+            (await bytesOf(afterRejectClip.audio)) === (await bytesOf(firstFile)),
           firstId: firstClip.id,
           secondId: secondClip.id,
-          replacedSameRef: afterReplaceClip === secondClip,
+          replacedWithSecond:
+            afterReplaceClip !== null &&
+            afterReplaceClip.id === secondClip.id &&
+            (await bytesOf(afterReplaceClip.audio)) === (await bytesOf(secondFile)),
           replacedFileName: afterReplaceClip?.fileName ?? null,
           replacedDuration: afterReplaceClip?.durationSeconds ?? null,
           afterRemoveClip,
@@ -184,9 +202,9 @@ test.describe("S-7 integration: uploadAudio + clips data module", () => {
     );
 
     expect(outcome.rejectedErrors).toEqual(["DurationLimitError", "UnsupportedFormatError"]);
-    expect(outcome.preservedSameRefAfterReject).toBe(true);
+    expect(outcome.preservedAfterReject).toBe(true);
     expect(outcome.secondId).not.toBe(outcome.firstId);
-    expect(outcome.replacedSameRef).toBe(true);
+    expect(outcome.replacedWithSecond).toBe(true);
     expect(outcome.replacedFileName).toBe("second.wav");
     expect(Math.abs((outcome.replacedDuration ?? 0) - 3)).toBeLessThan(0.05);
     expect(outcome.afterRemoveClip).toBeNull();

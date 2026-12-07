@@ -364,28 +364,38 @@ test.describe("AC-7 S-7 boundary and mutation-kill unit tests", () => {
   // AC-7 / Decisions 8 & 11: getCurrentUser copy semantics & strictly increasing clip IDs
   test("AC-7 (d8, d11): getCurrentUser returns a copy and setUnpublishedClip generates strictly increasing clip IDs", async ({
     page,
+    request,
   }) => {
-    const result = await page.evaluate(async ({ clipsPath }) => {
-      const clips = await import(clipsPath);
-      clips.removeUnpublishedClip();
+    // Final Milestone 5b: the clip store is the isolated test backend, which
+    // validates audio, so a real 5 s WAV replaces the former 3-byte Blob.
+    expect((await request.post("/api/test/reset")).status()).toBe(204);
+    const wavBase64 = makeWav(5).toString("base64");
 
-      const user1 = clips.getCurrentUser();
+    const result = await page.evaluate(async ({ clipsPath, base64Data }) => {
+      const clips = await import(clipsPath);
+      await clips.removeUnpublishedClip();
+
+      const user1 = await clips.getCurrentUser();
       user1.displayName = "Mutated Name";
       user1.id = "mutated-id";
-      const user2 = clips.getCurrentUser();
+      const user2 = await clips.getCurrentUser();
 
+      const binary = atob(base64Data);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       const fakeResult = {
-        audio: new Blob([new Uint8Array([1, 2, 3])], { type: "audio/wav" }),
+        audio: new Blob([bytes], { type: "audio/wav" }),
         durationSeconds: 5,
         mimeType: "audio/wav" as const,
         status: "unpublished" as const,
       };
+      const confirmed = { ownershipConfirmed: true };
 
-      const clip1 = clips.setUnpublishedClip(fakeResult, "one.wav");
-      const clip2 = clips.setUnpublishedClip(fakeResult, "two.wav");
-      const clip3 = clips.setUnpublishedClip(fakeResult, "three.wav");
-      const current = clips.getUnpublishedClip();
-      clips.removeUnpublishedClip();
+      const clip1 = await clips.setUnpublishedClip(fakeResult, "one.wav", confirmed);
+      const clip2 = await clips.setUnpublishedClip(fakeResult, "two.wav", confirmed);
+      const clip3 = await clips.setUnpublishedClip(fakeResult, "three.wav", confirmed);
+      const current = await clips.getUnpublishedClip();
+      await clips.removeUnpublishedClip();
 
       return {
         user2,
@@ -393,7 +403,7 @@ test.describe("AC-7 S-7 boundary and mutation-kill unit tests", () => {
         ownerIds: [clip1.ownerId, clip2.ownerId, clip3.ownerId],
         currentId: current?.id ?? null,
       };
-    }, { clipsPath: CLIPS_MODULE });
+    }, { clipsPath: CLIPS_MODULE, base64Data: wavBase64 });
 
     expect(result.user2.id).toBe("user-1");
     expect(result.user2.id.length).toBeGreaterThan(0);

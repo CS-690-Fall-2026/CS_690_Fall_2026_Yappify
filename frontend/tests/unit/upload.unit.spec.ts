@@ -283,19 +283,23 @@ test.describe("AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests", () => {
   // AC-7 / §7 Edge Case 4 & Decision 11: cancelling file selection does not invoke uploadAudio and creates no new clip
   test("AC-7 (§7.4, d11): cancelled selection creates no clip when empty and preserves existing clip invariant", async ({
     page,
+    request,
   }) => {
+    // Final Milestone 5b: the clip store is the isolated test backend.
+    expect((await request.post("/api/test/reset")).status()).toBe(204);
     const validWavBase64 = makeWav(5).toString("base64");
 
     const state = await page.evaluate(
       async ({ uploadPath, clipsPath, base64Data }) => {
         const uploadMod = await import(uploadPath);
         const clipsMod = await import(clipsPath);
+        const bytesOf = async (blob: Blob) => Array.from(new Uint8Array(await blob.arrayBuffer()));
 
-        clipsMod.removeUnpublishedClip();
-        const initialWhenEmpty = clipsMod.getUnpublishedClip();
+        await clipsMod.removeUnpublishedClip();
+        const initialWhenEmpty = await clipsMod.getUnpublishedClip();
 
         // Cancelled selection: no file selected, uploadAudio is not called -> clip store stays empty.
-        const afterCancelWhenEmpty = clipsMod.getUnpublishedClip();
+        const afterCancelWhenEmpty = await clipsMod.getUnpublishedClip();
 
         // Seed an existing accepted clip, then simulate cancelled selection (uploadAudio not called).
         const binary = atob(base64Data);
@@ -305,10 +309,11 @@ test.describe("AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests", () => {
         }
         const file = new File([bytes], "existing.wav", { type: "audio/wav" });
         const result = await uploadMod.uploadAudio(file, { ownershipConfirmed: true });
-        const stored = clipsMod.setUnpublishedClip(result, file.name);
+        const stored = await clipsMod.setUnpublishedClip(result, file.name, { ownershipConfirmed: true });
 
         // Cancelled selection does not call uploadAudio or setUnpublishedClip.
-        const afterCancelWithExisting = clipsMod.getUnpublishedClip();
+        const afterCancelWithExisting = await clipsMod.getUnpublishedClip();
+        const fileBytes = await bytesOf(file);
 
         return {
           initialWhenEmpty,
@@ -327,7 +332,13 @@ test.describe("AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests", () => {
                 ownerId: afterCancelWithExisting.ownerId,
               }
             : null,
-          sameReference: afterCancelWithExisting === stored,
+          // 5b (AM-07): the clip is re-read from the backend, so identity is
+          // checked by stored bytes instead of object reference.
+          storedBytesEqualFile:
+            JSON.stringify(await bytesOf(stored.audio)) === JSON.stringify(fileBytes),
+          afterCancelBytesEqualFile: afterCancelWithExisting
+            ? JSON.stringify(await bytesOf(afterCancelWithExisting.audio)) === JSON.stringify(fileBytes)
+            : false,
         };
       },
       { uploadPath: UPLOAD_MODULE, clipsPath: CLIPS_MODULE, base64Data: validWavBase64 },
@@ -335,7 +346,8 @@ test.describe("AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests", () => {
 
     expect(state.initialWhenEmpty).toBeNull();
     expect(state.afterCancelWhenEmpty).toBeNull();
-    expect(state.sameReference).toBe(true);
+    expect(state.storedBytesEqualFile).toBe(true);
+    expect(state.afterCancelBytesEqualFile).toBe(true);
     expect(state.afterCancelSnapshot).toEqual(state.storedSnapshot);
   });
 

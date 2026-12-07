@@ -1,0 +1,335 @@
+Final Milestone Deliverable 5b - Swap in the backend (S-1 / AC-01, S-7 / AC-07)
+Tool: Claude Code 2.1.337, model claude-opus-5-5. Below is the complete, chronological history of the
+student's messages for this deliverable, verbatim, extracted programmatically from the session
+transcript (paste wrappers removed). Identical re-sends are recorded once. Item 11 is the option the
+student selected in a clarifying question, not a typed prompt. Assistant responses, tool output and
+system text are not included.
+
+==================================================================
+1. Initial read-only planning request (Revision 1)
+Timestamp (UTC): 2026-12-05T17:56:46.474Z
+==================================================================
+
+Prepare a read-only implementation plan for Final Milestone Deliverable 5b — Swap in the backend, covering S-1 (AC-01) and S-7 (AC-07).
+
+Current repository state:
+- Deliverable 5a is complete and committed at b9cd22438b29a788e8d78b764be765f2f0ddd32d.
+- All 38 legacy characterization tests and 43 existing frontend tests passed.
+- The backend directory does not exist yet.
+- The final-tests-locked tag does not exist yet.
+- Teammates are responsible for backend implementation.
+
+Read AGENTS.md, FINAL.md, docs/backend-design.md, docs/architecture.md, relevant backend implementation plans, tests/api/, frontend/src/data/clips.ts, all callers of the data module, recording and uploading components, Vite configuration, and the characterization suite.
+
+Prepare a detailed plan covering:
+
+1. Converting clips.ts to use the documented backend API while retaining all four existing exported function names.
+2. Updating callers to handle asynchronous network requests.
+3. Connecting S-1 recordings and S-7 uploads to persistent backend storage.
+4. Loading saved clips after a page refresh.
+5. Preserving audio playback, original audio bytes, upload validation, and existing UI behavior.
+6. Handling API failures, loading states, and failed uploads without losing an existing valid clip.
+7. Mapping all frontend calls to the documented API endpoints, request formats, response models, and error codes.
+8. Configuring frontend-to-backend communication without introducing unnecessary dependencies.
+9. Mapping all 38 characterization tests to retained behavior or intentional behavior changes, including the CH-01–CH-11 findings in FINAL.md.
+10. Maintaining all locked frontend and API acceptance tests without modifying or weakening them.
+11. Documenting every intentional behavioral and interface change in FINAL.md.
+12. Saving actual characterization results to evidence/final/characterization-after.txt.
+13. Recording provenance, verification results, and the intended atomic commit in LEDGER.md.
+
+List exact proposed files, changes, risks, test commands, and backend prerequisites.
+
+Identify any discrepancies between the existing API tests, backend design, and implementation plan that require team approval.
+
+Do not create, edit, delete, or commit any files. Do not implement the backend or frontend integration. Do not modify the API contract.
+
+This is read-only planning only. Stop after presenting the proposed implementation plan.
+
+==================================================================
+2. Revision request (produced Revision 2)
+Timestamp (UTC): 2026-12-05T18:02:36.574Z
+==================================================================
+
+Revise the Deliverable 5b plan with the following corrections. This remains read-only planning. Do not implement anything.
+
+1. Characterization tests must be updated in the same commit as the data module and its callers. The professor explicitly requires this when functions become asynchronous or change shape. Do not leave the 38 characterization tests unchanged and accept failures as the final result.
+
+2. Preserve the original characterization baseline through commit b9cd22438b29a788e8d78b764be765f2f0ddd32d. Git already preserves the original tests.
+
+3. Provide an explicit mapping for all 38 characterization tests individually:
+   - Retained behavior: preserve the assertion with asynchronous calls.
+   - Intentional change: update the assertion to verify the approved new behavior and explain why in FINAL.md.
+   - Legacy bug: verify that the new module no longer exhibits that bug, where the approved backend contract requires it.
+   - Inapplicable behavior: explain why and provide a meaningful replacement test where appropriate.
+
+4. Use real, valid audio fixtures for backend-backed characterization tests. Test invalid inputs independently so failures verify the intended validation rule, rather than failing solely because ownership confirmation is absent or audio bytes are undecodable.
+
+5. Configure the characterization suite to run against an isolated temporary database and dedicated backend/frontend test servers. Reset state between tests. Never reuse or delete the developer's persistent database.
+
+6. Run the updated characterization suite against the running backend and require it to pass. Save the actual output to evidence/final/characterization-after.txt. Unexpected differences must be investigated and fixed, not merely classified as intentional.
+
+7. Prevent recording save concurrency issues. Ignoring an outdated response in the UI does not prevent an older POST request from overwriting a newer recording in the database. Propose a minimal solution consistent with the approved API contract.
+
+8. Reconsider the upload audio fallback after a successful POST and failed audio GET. Matching byte size alone does not prove byte equality. Distinguish successful persistence from failed playback retrieval and explain the intended recovery behavior.
+
+9. Verify the actual collected backend test count rather than hardcoding 75. Require all applicable tests to pass.
+
+10. Keep test-only reset functionality isolated from normal application operation. Any required backend changes, contract amendments, or protected file changes must receive separate team approval.
+
+11. Record ChatGPT (GPT-6.2) assistance in reviewing the plan and preparing this revision request in the eventual provenance ledger.
+
+12. Correct the discrepancy list to acknowledge that updating characterization tests during 5b is an assignment requirement, not an optional new suite.
+
+Retain the remaining sound portions of the original plan. Update the proposed file list, verification commands, evidence requirements, behavior mapping, and atomic commit scope accordingly.
+
+Do not modify, create, delete, commit, or push any files. The backend is still unavailable and final-tests-locked has not been verified. Present the revised plan and stop.
+
+==================================================================
+3. Provisional acceptance of Revision 2
+Timestamp (UTC): 2026-12-05T18:07:34.046Z
+==================================================================
+
+Revision 2 is acceptable as a provisional implementation plan.
+
+Before implementation, ensure that:
+- The complete plan includes all verification commands, the six additional characterization tests, the discrepancy list, evidence requirements, and the atomic commit scope.
+- Network failures are distinguished from explicit server rejections. A network failure may occur after a successful database commit, so reconcile frontend state with the backend when possible.
+- Recording-save ordering guarantees are limited to the successfully serialized requests within one browser tab.
+- All backend prerequisites and team approvals are verified against the actual repository state before implementation.
+
+Do not implement anything yet. The backend is not available and final-tests-locked has not been verified.
+
+Retain this revised plan for future implementation. Stop without modifying any repository files.
+
+==================================================================
+4. Resume request after backend merge (produced Revision 3)
+Timestamp (UTC): 2026-12-07T14:53:48.060Z
+==================================================================
+
+Resume our previously prepared and provisionally accepted Deliverable 5b implementation plan.
+
+The backend has been implemented and merged into main.
+
+Verified repository and environment status as of December 7, 2026:
+
+- Backend implementation commit: a77573e.
+- Deliverable 5a baseline: b9cd22438b29a788e8d78b764be765f2f0ddd32d.
+- All eight API endpoints E1–E8 are implemented.
+- OQ-1–OQ-12 and AM-01–AM-11 were approved by the team on December 6.
+- The test-only reset endpoint was approved and implemented.
+- final-tests-locked exists.
+- git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance produced no output.
+- Python 3.13.2 is installed in backend/.venv.
+- Backend tests: 37 passed, 1 warning in 4.54s.
+- API acceptance tests: 75 passed, 1 warning in 11.77s.
+- The tracked working tree is clean.
+- LEDGER-conflict-backup.txt is an untracked personal backup. Do not modify or stage it.
+- The latest ledger entry was 65; verify the next available number before writing.
+
+Important environment finding:
+FFmpeg 8.0.1 produced an Opus packet header parsing error despite successfully decoding valid WebM audio. This caused 2 backend tests and 9 API acceptance tests to fail. Upgrading FFmpeg and FFprobe to 9.1 resolved all 11 failures without modifying backend code or tests. Record this finding in the eventual ledger entry and flag it for Deliverable 7's reproducibility documentation.
+
+Important instruction conflict:
+The updated AGENTS.md restricts changes to tests/characterization/. However, the professor explicitly requires characterization tests and callers to be updated in the same commit when the data module's function signatures change during 5b.
+
+Identify any tool-enforced permission restrictions and propose the minimum authorization needed to comply with Deliverable 5b. Preserve the historical characterization baseline at b9cd224. Do not weaken assertions or modify locked API or frontend acceptance tests.
+
+Perform the remaining Section 0 prerequisite checks from our saved plan. Re-read the actual backend implementation, updated AGENTS.md, ratified backend contract, backend reviewer report, FINAL.md, and latest ledger entries.
+
+Reconcile the saved plan with the actual implementation. Verify endpoint signatures, request bodies, response fields, error codes, test reset behavior, environment variables, and test harness configuration.
+
+Keep the scope limited to Deliverable 5b. Retain the individual characterization test mapping, intentional behavior differences, evidence requirements, network failure reconciliation, recording-save ordering, and atomic commit requirements.
+
+Record ChatGPT GPT-6.2 assistance with planning, debugging the FFmpeg compatibility issue, and preparing this prompt in the eventual provenance ledger.
+
+Present the final implementation-ready plan, emphasizing any changes from our previously accepted plan and any remaining blockers.
+
+Do not modify repository files, commit, or push anything until I explicitly approve implementation.
+
+We will complete 5b first, then 5c and 5d separately.
+
+==================================================================
+5. Approval of Revision 3 with authorizations B1-B2 and corrections C1-C7
+Timestamp (UTC): 2026-12-07T15:10:05.779Z
+==================================================================
+
+I approve Revision 3 of the Deliverable 5b implementation plan, subject to the following explicit authorization and minor corrections.
+
+Authorization B1:
+I explicitly authorize modification of tests/characterization/clips.characterization.spec.ts for Deliverable 5b only, as described in Section 7. This authorization is limited to adapting the existing 38 characterization tests to the approved backend behavior and adding CR-1 through CR-6. Do not weaken assertions, skip tests, or remove coverage without an equivalent or stronger replacement.
+
+Authorization B2:
+I acknowledge that final-tests-locked predates the characterization suite. The historical characterization baseline is commit b9cd22438b29a788e8d78b764be765f2f0ddd32d. Preserve that baseline and do not move, delete, or recreate any existing tag.
+
+Minor corrections:
+
+1. Isolate the Python backend and API test runs as well as Playwright. Set a temporary YAPPIFY_DB_PATH before importing app.main so that no automated test run touches the demo database. Record the database checksum and modification time before and after verification, handling the case where the demo database does not exist.
+
+2. Generate the characterization evidence header programmatically alongside the actual test output. Do not manually alter the test output. Ensure the captured command preserves and checks the actual test process exit code.
+
+3. During unknown-outcome reconciliation, an immediate unchanged backend state does not necessarily prove that an in-flight request cannot commit later. Do not report a definitive failure or release the recording-save queue based solely on an inconclusive observation. Report uncertainty where appropriate, and retain the documented one-tab ordering limitation.
+
+4. Record FFmpeg and FFprobe 9.1 as the verified working versions. We observed failures with 8.0.1, but have not established that every intermediate version fails.
+
+5. Record the existing frontend coverage scope limitation for Deliverable 6. Do not claim that newly introduced API integration code is covered by the existing coverage metric unless it is actually measured.
+
+6. Ensure the zero-byte audio characterization tests send an appropriate Content-Type so that they test the intended empty-body validation rather than an unrelated format rejection.
+
+7. Record the actual Claude model and version, rather than assuming the model identifier in the plan is correct.
+
+Do not change AGENTS.md, README.md, backend code, backend contract, permission files, locked API tests, locked frontend acceptance tests, lockfiles, or existing tags.
+
+Keep LEDGER-conflict-backup.txt untouched and unstaged.
+
+Proceed with Deliverable 5b only under manual approval mode. Implement the approved scope, run the full verification gates, save authentic test evidence, and update FINAL.md, LEDGER.md, and the prompt record.
+
+Stop if an unexpected contract discrepancy, failed prerequisite, or required scope expansion is discovered.
+
+Do not commit or push. Present the final diff summary, actual test results, characterization mapping, intentional behavior changes, and remaining risks for my review.
+
+Deliverables 5c and 5d will be handled separately after 5b is complete.
+
+==================================================================
+6. Continue after interruption
+Timestamp (UTC): 2026-12-07T15:55:49.755Z
+==================================================================
+
+continue
+
+==================================================================
+7. Continue with strict restrictions (sent twice verbatim after tool interruptions; recorded once)
+Timestamp (UTC): 2026-12-07T16:28:19.755Z
+==================================================================
+
+Continue implementing the approved Deliverable 5b plan, including authorizations B1–B2 and corrections C1–C7, without requesting individual approval for every in-scope file edit.
+
+Strict restrictions:
+- Do not modify backend/**.
+- Do not modify docs/** or the API contract.
+- Do not modify tests/api/**.
+- Do not modify frontend/tests/acceptance/**.
+- Do not modify AGENTS.md, README.md, or .gitignore.
+- Do not modify agent/**, permission settings, package.json, lockfiles, or environment files.
+- Do not modify, delete, or stage LEDGER-conflict-backup.txt.
+- Do not modify the demo database.
+- Do not move, delete, or recreate existing Git tags.
+- Do not commit or push.
+- Do not skip tests, weaken assertions, or reduce test coverage to achieve passing results.
+
+The only authorized protected-file exception is tests/characterization/clips.characterization.spec.ts, as previously approved for Deliverable 5b.
+
+You may create and modify all other files explicitly listed in the approved 5b plan, run the required verification commands, and resolve implementation errors within that scope.
+
+Review the "Continue without confirming" recording-save behavior against correction C3. Also ensure outstanding recording requests cannot contaminate subsequent tests after a database reset.
+
+Stop and request approval only if:
+- A change outside the approved scope is required.
+- An unexpected API contract discrepancy is discovered.
+- A protected file needs modification.
+- A test failure cannot be resolved without changing the approved behavior.
+
+Complete the implementation, run all verification gates, capture authentic evidence, and update FINAL.md, LEDGER.md, and the prompt record.
+
+Stop before committing or pushing and present the complete implementation summary, test results, changed files, and remaining risks for my review.
+
+Do not begin Deliverable 5c or 5d.
+
+==================================================================
+8. Ledger edit: ChatGPT attribution in Entry 66
+Timestamp (UTC): 2026-12-07T17:00:10.118Z
+==================================================================
+
+Remove the separate ChatGPT assistance subsection from LEDGER Entry 66. Retain only a brief attribution in the existing tool field for accurate provenance.
+
+Do not modify any other ledger entries, prompt records, application code, tests, or evidence. Do not commit or push.
+
+==================================================================
+9. Documentation edit: remove ChatGPT notes
+Timestamp (UTC): 2026-12-07T17:01:37.900Z
+==================================================================
+
+remove the chatgpt notes from hwat was added now
+
+==================================================================
+10. Documentation edit: ChatGPT mentions
+Timestamp (UTC): 2026-12-07T17:02:56.076Z
+==================================================================
+
+handle all chatgpt assistance that was made with you
+
+==================================================================
+11. Student's answer to the assistant's clarifying question about ChatGPT mentions (selected option label)
+Timestamp (UTC): 2026-12-07T17:06:47.123Z
+==================================================================
+
+Delete from prompts
+
+==================================================================
+12. Final read-only review request before commit
+Timestamp (UTC): 2026-12-07T17:15:20.294Z
+==================================================================
+
+Perform a final read-only review of Deliverable 5b before committing.
+
+Verify:
+- All 19 changed files are within the approved implementation scope.
+- All 38 original characterization tests are accounted for, plus the six new tests.
+- All 43 original frontend tests remain intact or appropriately adapted.
+- Locked API and frontend acceptance tests remain unchanged.
+- Ownership confirmation cannot be bypassed.
+- Recording-save ordering and unknown network outcomes are handled correctly.
+- The demo database remains unchanged.
+- characterization-after.txt contains authentic test output and a successful exit code.
+- FINAL.md accurately documents intentional behavior changes.
+- LEDGER Entry 66 accurately records the work, AI assistance, review decisions, verification results, and remaining risks.
+- The prompt record accurately reflects the prompts used.
+
+Run git status, git diff --stat, git diff --check, and the locked-test comparisons.
+
+Report each item as PASS, FAIL, or LIMITATION, with file and line references where applicable.
+
+Do not modify any files, stage anything, commit, or push. Stop after presenting the review.
+
+==================================================================
+13. Documentation fixes from the final review
+Timestamp (UTC): 2026-12-07T21:59:53.304Z
+==================================================================
+
+Address the documentation findings from the final 5b review.
+
+1. Correct the setUnpublishedClip signature in FINAL.md:232 to match the actual TypeScript implementation.
+2. Ensure LEDGER Entry 66 accurately describes the tools used and the prompt record.
+3. Preserve the actual prompts used and append the final review request.
+4. Document the minor recording confirmation UI limitation and the two-second database reset mitigation as remaining risks.
+
+Limit changes to FINAL.md, LEDGER.md, and prompts/final-5b-backend-swap.txt.
+
+Do not modify application code, tests, evidence, protected files, or existing tags.
+
+Run git diff --check and verify the locked acceptance tests remain unchanged.
+
+Show the resulting documentation changes. Do not commit or push yet.
+
+==================================================================
+14. Approval of section 6.8 with corrected FFmpeg wording
+Timestamp (UTC): 2026-12-07T22:05:01.244Z
+==================================================================
+
+The proposed §6.8 is approved except for the FFmpeg version statement. Replace it with:
+
+"FFmpeg/FFprobe 8.0.1 failed WebM/Opus validation on macOS; 9.1 passed all backend and API tests. Intermediate versions remain unverified (D21). Python versions differ across machines (D22)."
+
+Apply the corrected section and run the proposed Git verification checks. Do not commit or push.
+
+==================================================================
+15. Ledger FFmpeg wording, D21 check, complete prompt history
+Timestamp (UTC): 2026-12-07T22:07:41.565Z
+==================================================================
+
+Approved. Replace the inaccurate FFmpeg risk statement in LEDGER Entry 66 with the same verified wording used in FINAL.md §6.8.
+
+Also check the existing D21 description for the same unsupported generalization and correct it if necessary.
+
+Append the omitted documentation-related instructions to the prompt record to preserve the complete history.
+
+Run git diff --check and confirm that only the 19 approved deliverable files have changed. Do not stage, commit, or push yet.

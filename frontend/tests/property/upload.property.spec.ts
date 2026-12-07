@@ -163,7 +163,10 @@ test.describe("S-7 §6 property-based tests", () => {
   // - "An accepted file is displayed as a playable, unpublished clip."
   test("§6 Postconditions: rejected uploads never mutate or create a clip in clips.ts across arbitrary sequences", async ({
     page,
+    request,
   }) => {
+    // Final Milestone 5b: the clip store is the isolated test backend.
+    expect((await request.post("/api/test/reset")).status()).toBe(204);
     const rng = createRng(0x57_06_0002);
     const steps: GeneratedInput[] = [];
 
@@ -191,7 +194,29 @@ test.describe("S-7 §6 property-based tests", () => {
         const uploadMod = await import(uploadPath);
         const clipsMod = await import(clipsPath);
 
-        clipsMod.removeUnpublishedClip();
+        // 5b (AM-07): clips are re-read from the backend, so a clip is
+        // identified by id, metadata and exact stored bytes, not by reference.
+        const fingerprint = async (clip: {
+          id: string;
+          fileName: string;
+          status: string;
+          durationSeconds: number;
+          audio: Blob;
+        } | null) =>
+          clip === null
+            ? "none"
+            : JSON.stringify([
+                clip.id,
+                clip.fileName,
+                clip.status,
+                clip.durationSeconds,
+                Array.from(new Uint8Array(await clip.audio.arrayBuffer())),
+              ]);
+        const bytesEqual = async (a: Blob, b: Blob) =>
+          JSON.stringify(Array.from(new Uint8Array(await a.arrayBuffer()))) ===
+          JSON.stringify(Array.from(new Uint8Array(await b.arrayBuffer())));
+
+        await clipsMod.removeUnpublishedClip();
         let acceptedCount = 0;
         let rejectedCount = 0;
         const violations: string[] = [];
@@ -203,32 +228,34 @@ test.describe("S-7 §6 property-based tests", () => {
           for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
           const file = new File([bytes], item.name, { type: item.mimeType });
 
-          const beforeClip = clipsMod.getUnpublishedClip();
+          const beforeFingerprint = await fingerprint(await clipsMod.getUnpublishedClip());
 
           try {
             const result = await uploadMod.uploadAudio(file, {
               ownershipConfirmed: item.ownershipConfirmed,
             });
-            const stored = clipsMod.setUnpublishedClip(result, file.name);
+            const stored = await clipsMod.setUnpublishedClip(result, file.name, {
+              ownershipConfirmed: item.ownershipConfirmed,
+            });
             acceptedCount++;
 
-            const afterClip = clipsMod.getUnpublishedClip();
-            if (afterClip !== stored) {
+            const afterClip = await clipsMod.getUnpublishedClip();
+            if ((await fingerprint(afterClip)) !== (await fingerprint(stored))) {
               violations.push(`step ${i}: stored clip mismatch after acceptance`);
             }
-            if (!afterClip || afterClip.status !== "unpublished" || afterClip.audio !== file) {
-              violations.push(`step ${i}: accepted clip missing unpublished status or file ref`);
+            if (!afterClip || afterClip.status !== "unpublished" || !(await bytesEqual(afterClip.audio, file))) {
+              violations.push(`step ${i}: accepted clip missing unpublished status or file bytes`);
             }
           } catch {
             rejectedCount++;
-            const afterClip = clipsMod.getUnpublishedClip();
-            if (afterClip !== beforeClip) {
+            const afterFingerprint = await fingerprint(await clipsMod.getUnpublishedClip());
+            if (afterFingerprint !== beforeFingerprint) {
               violations.push(`step ${i}: rejected upload modified stored clip`);
             }
           }
         }
 
-        clipsMod.removeUnpublishedClip();
+        await clipsMod.removeUnpublishedClip();
         return { acceptedCount, rejectedCount, violations };
       },
       { uploadPath: UPLOAD_MODULE, clipsPath: CLIPS_MODULE, sequence: steps },
