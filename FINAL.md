@@ -4,7 +4,7 @@
 
 | Deliverable | Paths / Tags |
 |---|---|
-| 1. Follow-up and scope | `FINAL.md` §3 (§3.4: proposed backend design decisions) |
+| 1. Follow-up and scope | `FINAL.md` §3 (§3.4: team-approved backend design decisions, 2026-12-06; §3.5: team review record) |
 | 2. Backend design | `docs/backend-design.md` (2a: §3; 2b: §4–§5; 2c: §7–§8), `FINAL.md` §4, `docs/openapi.json` (pending implementation) |
 | 3. Backend design | `docs/architecture.md`|
 | 5a. Characterization tests | `tests/characterization/clips.characterization.spec.ts`, `frontend/playwright.characterization.config.ts`, `FINAL.md` §5 |
@@ -71,9 +71,9 @@ No additional stories are currently planned. The final milestone focuses on comp
 - Audio transcription.
 - Audio format conversion.
 
-### 3.4 Backend Design Decisions (Proposed — Pending Team Approval)
+### 3.4 Backend Design Decisions (Team-Approved 2026-12-06)
 
-These are new design proposals for the final milestone, separate from the unfinished Milestone 2 work in §3.2. They were drafted with AI assistance and revised by the student reviewer; **none has been approved by the team yet**. Full details are in `docs/backend-design.md` §1–§2.
+These are the design decisions for the final milestone, separate from the unfinished Milestone 2 work in §3.2. They were drafted with AI assistance, revised by the student reviewer, and **approved by the team on 2026-12-06**; ratification lines are in `docs/design/S-1.md` §5/§8 and `docs/design/S-7.md` §8. Full details are in `docs/backend-design.md` §1–§2.
 
 | ID | Proposed resolution |
 |---|---|
@@ -90,7 +90,7 @@ These are new design proposals for the final milestone, separate from the unfini
 | OQ-11 | Local recording playback is preserved if saving fails, with a separate "not saved" message. |
 | OQ-12 | The backend owns the mock current user. |
 
-Proposed amendments to earlier decisions (supersede only after team approval; `docs/design/S-1.md` and `docs/design/S-7.md` are not yet edited):
+Amendments to earlier decisions (team-approved 2026-12-06; now recorded in `docs/design/S-1.md` §5/§8 and `docs/design/S-7.md` §8):
 
 | ID | Amends | Summary |
 |---|---|---|
@@ -106,7 +106,15 @@ Proposed amendments to earlier decisions (supersede only after team approval; `d
 | AM-10 | S-1 (new) | Recordings persist and are validated server-side; MIME derived from content; 50 MiB cap; local playback kept on save failure. |
 | AM-11 | S-1 §5 | Duration finite and ≥ 0; recordings with no decodable samples are rejected. |
 
-Protected files that will need separate authorization before implementation: `AGENTS.md`, `README.md`, `.gitignore` (see `docs/backend-design.md` §2).
+Protected files that will need separate authorization before implementation: `AGENTS.md`, `README.md` (`.gitignore` was authorized and updated 2026-12-06; see commit `82a0abf`).
+
+### 3.5 Team Review of the Backend Plan (2026-12-06)
+
+The team approved OQ-1–OQ-12 and AM-01–AM-11 as written and confirmed `docs/plans/backend-plan.md`. Ratification is recorded in `docs/design/S-7.md` §8 (decisions 7, 8, 9, 10, 12, 13, 14, 16) and `docs/design/S-1.md` §5/§8.
+
+**One concrete plan change was requested:** API documentation must be verified, not assumed. Task 12 now requires `GET /docs` (Swagger UI) and `GET /openapi.json` to answer 200, a schema-completeness test at `backend/tests/unit/test_openapi_contract.py`, absence of the test-only reset route from the schema, and a deterministic `docs/openapi.json` (`sort_keys=True`, `indent=2`) export. Rationale: FastAPI generates Swagger automatically, so the risk is not missing documentation but claiming documentation the running app does not expose. An offline fresh clone also cannot render Swagger UI (its assets are CDN-hosted), so `/openapi.json` is the offline proof.
+
+Plan question 1 (requirements location) was answered yes: `requirements.txt` moves to `backend/requirements.txt`, matching `AGENTS.md`. Plan question 2 (two-step async sequence) was confirmed. The environment (`backend/.venv` with the pinned set) was built and verified on 2026-12-06.
 
 ## 4. Invariant Table
 
@@ -119,7 +127,7 @@ Protected files that will need separate authorization before implementation: `AG
 | INV-03 | At most one current recording per user; it coexists with the upload. | `UNIQUE(owner_id, source)` | `tests/api/test_ac01_recordings.py::test_ac01_new_recording_replaces_previous`; `tests/api/test_ac01_ac07_coexistence.py::test_ac01_ac07_recording_and_upload_coexist` | Planned — not implemented, not verified |
 | INV-04 | Uploads are MP3, WAV, or M4A with a normalized MIME type, and content matches the declared format. | VR-01 steps 2 and 5; DB CHECK; Pydantic `Literal` | `tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime`, `::test_ac07_unsupported_declared_format_415`, `::test_ac07_invalid_audio_422_reasons` | Planned — not implemented, not verified |
 | INV-05 | Upload duration is finite, greater than 0 and at most 60 s, measured from decoded samples, unrounded. | VR-01 step 6; DB CHECK; Pydantic constraints | `tests/api/test_ac07_uploads.py::test_ac07_duration_limit_422_boundaries`, `::test_ac07_misleading_header_duration_uses_decoded_audio` | Planned — not implemented, not verified |
-| INV-06 | Uploads ≤ 20,971,520 bytes; recordings ≤ 52,428,800 bytes (pending OQ-7). | Streaming byte limit; DB CHECK | `tests/api/test_ac07_uploads.py::test_ac07_file_too_large_413`, `::test_ac07_exact_size_limit_accepted`; `tests/api/test_ac01_recordings.py::test_ac01_recording_too_large_413` | Planned — not implemented, not verified |
+| INV-06 | Uploads ≤ 20,971,520 bytes; recordings ≤ 52,428,800 bytes (OQ-7, approved 2026-12-06). | Streaming byte limit; DB CHECK | `tests/api/test_ac07_uploads.py::test_ac07_file_too_large_413`, `::test_ac07_exact_size_limit_accepted`; `tests/api/test_ac01_recordings.py::test_ac01_recording_too_large_413` | Planned — not implemented, not verified |
 | INV-07 | Audio is a nonempty BLOB and `byte_size` equals its length. | Nonempty check; `STRICT`; CHECK | `backend/tests/db/test_constraints.py::test_inv07_blob_type_and_size` | Planned — not implemented, not verified |
 | INV-08 | Stored and served bytes are identical to the received bytes. | SHA-256 verified on read-back before commit and before serving | `tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_audio_bytes_roundtrip_identical`, `::test_ac01_ac07_stored_hash_mismatch_returns_500` | Planned — not implemented, not verified |
 | INV-09 | Every clip is `unpublished`. | CHECK; `Literal`; no status-changing endpoint | `backend/tests/db/test_constraints.py::test_inv09_status_check` | Planned — not implemented, not verified |

@@ -1,7 +1,7 @@
 # Yappify Backend Design — S-1 (AC-1) and S-7 (AC-7)
 
 > **Status: planned design — not implemented, not verified.**
-> No backend code, database, table, constraint, model, test, or fixture described here exists yet. Every enforcement location and test name below is a plan. Real enforcement locations and test results will be added only after test-first implementation. The resolutions in §1 and amendments in §2 are **proposals pending team approval**, not settled team decisions.
+> No backend code, database, table, constraint, model, test, or fixture described here exists yet. Every enforcement location and test name below is a plan. Real enforcement locations and test results will be added only after test-first implementation. The resolutions in §1 and amendments in §2 were **approved by the team on 2026-12-06** and are ratified in `docs/design/S-1.md` §5/§8 and `docs/design/S-7.md` §8; the design itself remains unimplemented and unverified.
 
 Final Milestone, Deliverable 2 (2a data model, 2b API contract, 2c typed models and invariant traceability). Stack: Python, FastAPI, Pydantic v2, SQLite (stdlib `sqlite3`, no ORM), audio stored as BLOBs, FFmpeg/FFprobe for server-side audio verification. The mock current user remains (no authentication).
 
@@ -9,7 +9,7 @@ Sources: `docs/design/S-1.md`, `docs/design/S-7.md` (§5 Data, §6 Rules, §8 De
 
 ---
 
-## 1. Proposed resolutions of open questions (pending team approval)
+## 1. Resolutions of open questions (team-approved 2026-12-06)
 
 | OQ | Question | Proposed resolution |
 |---|---|---|
@@ -19,16 +19,16 @@ Sources: `docs/design/S-1.md`, `docs/design/S-7.md` (§5 Data, §6 Rules, §8 De
 | OQ-4 | Ownership-confirmation record | Enforced on every upload request; never stored permanently. |
 | OQ-5 | Recording cardinality | One current recording and one current upload per user; both may coexist; both remain `unpublished`; recording deletion is out of scope. |
 | OQ-6 | Recording validation | The server independently validates recorded audio content and duration, including browser-generated WebM. S-7 format restrictions and the 60 s limit do not apply to S-1. |
-| OQ-7 | Recording size | Technical safeguard of 52,428,800 bytes (50 MiB) per recording request, subject to team approval. The S-7 limit stays 20,971,520 bytes. |
+| OQ-7 | Recording size | Technical safeguard of 52,428,800 bytes (50 MiB) per recording request, approved 2026-12-06. The S-7 limit stays 20,971,520 bytes. |
 | OQ-8 | Interrupted recordings (S-1 open question 2) | Only completed recordings are submitted. Recovery is out of scope. |
 | OQ-9 | Upload transport | Raw binary request bodies (no multipart). |
 | OQ-10 | HTTP Range | Deferred; playback uses Blob URLs built from the complete response. |
 | OQ-11 | Recording save failure | Local recording playback is preserved; a separate message states the recording was not saved. |
 | OQ-12 | Mock current user | The backend owns the mock current user (`GET /api/users/me`). |
 
-## 2. Proposed amendments to earlier design decisions
+## 2. Amendments to earlier design decisions (team-approved 2026-12-06)
 
-These supersede the listed decisions **only once the team approves them**. `docs/design/S-1.md` and `docs/design/S-7.md` are not edited by this document; ratifying the amendments there is a separate approved task.
+These supersede the listed decisions from 2026-12-06 and are ratified in `docs/design/S-1.md` §5/§8 and `docs/design/S-7.md` §8, where each amended decision carries an amendment line citing its AM ID and the approval date.
 
 | ID | Amends | Proposed superseding decision |
 |---|---|---|
@@ -207,6 +207,7 @@ No endpoint publishes a clip, changes its status, or deletes a recording.
 - **Binary response (E8):** returned with `Response(content=..., media_type=...)` and documented as `content: {"audio/*": {"schema": {"type": "string", "format": "binary"}}}`.
 - **Errors:** every status above listed in `responses={status: {"model": ErrorResponse, "description": ...}}`.
 - **Test-only route:** `POST /api/test/reset` (§9) exists only when `YAPPIFY_TEST_MODE=1` and is excluded from the published schema (`include_in_schema=False`).
+- **Served documentation (team review, 2026-12-06):** `GET /docs` (Swagger UI) and `GET /openapi.json` must answer 200 from a running app, the reset route must not appear in either, and the committed `docs/openapi.json` is exported deterministically (`sort_keys=True`, `indent=2`) so review diffs stay readable. Swagger UI loads its assets from a CDN, so `/openapi.json` is the offline proof.
 
 ---
 
@@ -217,7 +218,7 @@ Client-supplied extension, MIME type, and duration are treated as claims only.
 - **Original bytes unchanged.** The received bytes are held in memory exactly as received. FFprobe/FFmpeg read a temporary copy (`NamedTemporaryFile`, deleted in `finally`); a seekable file is needed because M4A often places `moov` at the end. No FFmpeg output is ever written to storage.
 - **Process safety.** Arguments are passed as a list with `shell=False`, plus `-nostdin -hide_banner -protocol_whitelist file` (prevents following external references). Timed-out processes are killed. Missing binaries → 503 `DECODER_UNAVAILABLE`.
 - **Probe** (timeout 10 s, matching the frontend `METADATA_TIMEOUT_MS`): `ffprobe -v error -show_format -show_streams -of json <tmp>` yields container family (`format_name`), audio streams, and the first audio stream's sample rate. Attached-picture (cover art) and data streams are ignored. There is no codec allow-list and no hand-written magic-byte check, so valid MP3s with ID3 tags, non-PCM WAVs, or ALAC M4As are not rejected. Upload container families: `.wav` ↔ `wav`; `.mp3` ↔ `mp3`; `.m4a` ↔ `mov,mp4,m4a,3gp,3g2,mj2`.
-- **Strict decode, which is also the duration measurement** (timeout 30 s for uploads; 120 s proposed for recordings, pending approval, because OQ-1 sets no duration cap):
+- **Strict decode, which is also the duration measurement** (timeout 30 s for uploads; 120 s for recordings, approved 2026-12-06, because OQ-1 sets no duration cap):
 
   ```
   ffmpeg -v error -xerror -nostdin -hide_banner -protocol_whitelist file \
@@ -414,7 +415,7 @@ Additional (does not replace characterization): `tests/characterization/test_upl
 A separate database per test run does not prevent interference between parallel tests within that run, because all tests share one upload slot and one recording slot. **Recommended: sequential execution with explicit state resets.**
 
 - `frontend/playwright.config.ts` (later implementation task): `fullyParallel: false`, `workers: 1`; a second `webServer` entry starts `uvicorn` with a fresh temporary `YAPPIFY_DB_PATH` and `YAPPIFY_TEST_MODE=1`; Vite proxies `/api` to it.
-- `YAPPIFY_TEST_MODE=1` registers `POST /api/test/reset` (deletes all clips, re-seeds the user). The route does not exist otherwise and is excluded from OpenAPI. This test hook requires approval.
+- `YAPPIFY_TEST_MODE=1` registers `POST /api/test/reset` (deletes all clips, re-seeds the user). The route does not exist otherwise and is excluded from OpenAPI. Approved by the team on 2026-12-06; it must fail closed (no route registered when the flag is absent).
 - The locked specs cannot change, so a setup project `reset` (`tests/e2e-setup/reset.setup.ts`) runs first and the `acceptance` project depends on it. AC-1 uses only the recording slot and AC-7 only the upload slot, and each locked file has one test, so one reset before that project suffices. Unlocked specs call the reset in `beforeEach` (approval needed when those files are edited).
 - Cost: serial execution is slower than the current ~13 s with 4 workers.
 - Rejected alternative: per-worker databases need one backend per worker and per-worker `/api` routing, which a single shared Vite proxy cannot provide.
@@ -423,7 +424,7 @@ A separate database per test run does not prevent interference between parallel 
 
 ## 10. Open items and risks
 
-**Open items (pending team approval):** OQ-1–OQ-12; AM-01–AM-11; the 50 MiB recording cap; the 120 s recording decode timeout; the `UNSUPPORTED_CONTAINER` rule; the test-mode reset endpoint; protected-file updates (§2); ratifying amendments in `S-1.md` and `S-7.md`.
+**Team-approved (2026-12-06):** OQ-1–OQ-12; AM-01–AM-11; the 50 MiB recording cap; the 120 s recording decode timeout; the `UNSUPPORTED_CONTAINER` rule; the test-mode reset endpoint; and the amendments ratified in `S-1.md` §5/§8 and `S-7.md` §8. **Still requiring separate authorization:** the protected-file updates listed in §2 (`AGENTS.md`, `README.md`, `.gitignore` — `.gitignore` was updated on 2026-12-06) and any future requirements lockfile.
 
 **Carried-forward Milestone 2 findings addressed by this design (still unresolved until implemented and tested):** TW-001 and TW-002 (planned API tests in §8a), TW-012 (network and persistence tests).
 

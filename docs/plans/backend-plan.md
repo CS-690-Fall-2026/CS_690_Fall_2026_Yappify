@@ -13,8 +13,8 @@ Currently:
 User Review Required
 
 │ Important
-│ Pending Team Decisions (OQ-1–OQ-12 and AM-01–AM-11)
-│ docs/backend-design.md §1–§2 and FINAL.md §3.4 mark the following as proposed — pending team approval:
+│ Team Decisions (approved 2026-12-06): OQ-1–OQ-12 and AM-01–AM-11
+│ docs/backend-design.md §1–§2 and FINAL.md §3.4 record the following as team-approved; ratification lines are in docs/design/S-1.md and docs/design/S-7.md:
 │
 │ • OQ-1 / AM-09: No max recording duration; only completed recordings submitted.
 │ • OQ-2 / AM-04: Server-measured duration from decoded samples (unrounded Fraction) is authoritative.
@@ -45,8 +45,14 @@ User Review Required
 Open Questions
 
 1. requirements.txt location: Currently requirements.txt sits at the repo root and backend/.venv/ is not present on disk, whereas AGENTS.md and docs/backend-design.md §6 reference backend/requirements.txt. Should Task 2 move/copy requirements.txt to backend/requirements.txt and recreate backend/.venv?
+
+Resolved (team review, 2026-12-06): yes. Task 2 moves `requirements.txt` to `backend/requirements.txt`; `backend/.venv` was created and verified with the pinned set on 2026-12-06.
 2. Existing synchronous frontend unit/integration/property tests: Making getCurrentUser, setUnpublishedClip, getUnpublishedClip, and removeUnpublishedClip in frontend/src/data/clips.ts asynchronous (Promise<...>) will break the unlocked synchronous callers in frontend/tests/unit/, frontend/tests/integration/, and frontend/tests/property/. Confirm proceeding with the planned two-step sequence: (a) add tests/characterization/clips.characterization.spec.ts green against synchronous clips.ts first, then (b) update clips.ts and those unlocked frontend test suites to async/await + backend/API-backed mocks or live test server.
+
+Resolved (team review, 2026-12-06): proceed with the two-step sequence as planned; 5a is complete and step (b) stays in Task 10–11 scope.
 3. Team-review correction for FINAL.md: Please share any corrections or adjustments you want applied to this plan as part of the team review so we can record the exact change(s) and rationale in FINAL.md before committing docs/plans/backend-plan.md.
+
+Resolved (team review, 2026-12-06): a team member required API documentation to be verified as part of this plan. Task 12 now requires `GET /docs` and `GET /openapi.json` to answer 200, a schema-completeness test (`backend/tests/unit/test_openapi_contract.py`), the absence of the reset route from the schema, and a deterministic `docs/openapi.json` export. Rationale and evidence are recorded in `FINAL.md` §3.5.
    ──────
 4. How
 
@@ -164,7 +170,8 @@ frontend/playwright.config.ts │ modify │ Task 11 │ Sequential execution (f
 frontend/tests/e2e-setup/reset.setup.ts │ create │ Task 11 │ Calls POST /api/test/reset before acceptance project
 frontend/tests/{rules,unit,integration,property}/_.spec.ts │ modify │ Task 11 │ Reset backend state in beforeEach where needed; update unlocked
 │ │ │ synchronous clips.ts calls to async/await
-docs/openapi.json │ create │ Task 12 │ Exported FastAPI OpenAPI spec (app.openapi())
+docs/openapi.json │ create │ Task 12 │ Exported FastAPI OpenAPI spec (app.openapi()), sort_keys=True, indent=2
+backend/tests/unit/test_openapi_contract.py │ create │ Task 12 │ E1–E8 documented, contract error statuses documented, binary request bodies, E8 string parameter, /api/test/reset absent under YAPPIFY_TEST_MODE=1
 AGENTS.md, README.md, LEDGER.md │ modify (approval) │ Task 12 │ Update protected docs if approved; append ledger entry per task
 ──────
 1.3 Data Shapes
@@ -397,6 +404,7 @@ Each task corresponds to one atomic commit (Task F.N (AC-01, AC-07): ...) and on
 12. Task 12 — OpenAPI Export, Protected Docs (if approved), FINAL.md Invariant Table & Final Gate (AC-1, AC-7; INV-01–INV-18, VR-01, VR-02)
     • Files: docs/openapi.json, FINAL.md, LEDGER.md, (and AGENTS.md / README.md only with explicit approval).
     • Work: Export docs/openapi.json, update FINAL.md §4 from "Planned" to verified enforcement locations and test results, verify all fresh-clone commands (backend/, frontend/, tests/api/, tests/characterization/).
+    • API docs verification (team review, 2026-12-06): `GET /docs` (Swagger UI) and `GET /openapi.json` answer 200 from a running app; `backend/tests/unit/test_openapi_contract.py` asserts E1–E8 are documented, every contract error status is documented, E3/E6 request bodies are `format: binary`, E8's parameter is documented as a string, and `/api/test/reset` is absent with `YAPPIFY_TEST_MODE=1`; `docs/openapi.json` is exported with `sort_keys=True, indent=2`; evidence goes to `evidence/final/`.
     • Makes pass: Full completion gate (AC-1, AC-7, INV-01–INV-18, VR-01, VR-02).
 
 ──────

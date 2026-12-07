@@ -1046,3 +1046,31 @@ risk: The characterization suite is not part of `npm test` or the AGENTS.md comp
 
 commit: The student reviewed and approved the completion summary and will commit and push manually. Intended commit message: `Task 5a (AC-01, AC-07): add characterization tests for clips.ts data module`.
 
+## Entry 54
+
+artifact: Final Milestone Task 4c — backend contract ratification and team-review record. Changed: `docs/backend-design.md` (§1/§2 titles and status, OQ-7, 120 s decode timeout, test-mode reset, served-documentation requirement, §10 open items), `docs/design/S-7.md` (amendment lines citing AM-01…AM-08 on decisions 7, 8, 9, 10, 12, 13, 14, 16), `docs/design/S-1.md` (§5 AM-10/AM-11 amendments; §8 decisions 4–5 and both open questions resolved), `docs/plans/backend-plan.md` (team-decision status, three plan questions resolved, Task 12 API-docs verification, `backend/tests/unit/test_openapi_contract.py` row), `FINAL.md` (§3.4 approved, new §3.5 team-review record, protected-file status, INV-06 wording, index row 1), `backend/requirements.txt` (moved from repo root with `git mv`), `LEDGER.md` (this entry). No application code, test file, or locked test was modified.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-06. Environment verified with `backend/.venv` (Python 3.14.10).
+
+prompts: User direction in this session: team confirmed the plans after a Discord call; a team member's requested change (require API documentation such as Swagger); "ok please do the .gitignore quick for me"; "Go ahead and commit at this state"; "Team has confirmed the plans"; "Ok, that works if it will get us past this blocker."
+
+review:
+- Ratification recorded from the student's report of a team decision; no written team record exists in the repository, and the entry states the date supplied (2026-12-06). The change was made only after the student confirmed the team had approved, following an earlier aborted attempt that was reverted on request.
+- The team correction was recorded as **API documentation verification**, not as new documentation work: FastAPI already serves `/docs` and `/openapi.json`, and the plan already exported `docs/openapi.json` at Task 12, so the change adds a schema-completeness test, a 200 check on both routes, exclusion of `/api/test/reset`, and a deterministic export.
+- Rejected: rewriting the OQ table or amending decisions in place. Amendment lines preserve the Milestone 2 decision text and record supersession, matching the precedent of S-7 decision 15.
+- Reviewed the plan's three open questions and recorded answers instead of deleting the questions, so the review trail survives.
+- Plan Task 12's evidence line now names `evidence/final/`; the README link to `/docs` stays pending the README authorization.
+
+checks (2026-12-06):
+- `grep -rn "pending team approval\|subject to team approval\|proposed — pending" docs/design/S-1.md docs/design/S-7.md docs/backend-design.md docs/plans/backend-plan.md FINAL.md` -> no matches.
+- `backend/.venv/bin/python -c "import fastapi,pydantic,uvicorn,httpx,pytest"` -> fastapi 0.165.2, pydantic 2.14.4, uvicorn 0.55.0, httpx 0.29.0, pytest 9.2.0.
+- `backend/.venv/bin/python -m pytest tests/api --collect-only -q` -> 75 tests collected, 0 errors.
+- `git mv requirements.txt backend/requirements.txt` -> `backend/requirements.txt` present; root file gone.
+- Not run: `python -m pytest tests/api` (expected red, `backend/app/` absent), `cd frontend && npm test` (no frontend change).
+
+evidence: S-1, AC-01; S-7, AC-07; `docs/backend-design.md` §1–§2; `FINAL.md` §3.4–§3.5; `docs/plans/backend-plan.md` Task 12.
+
+risk: The ratification rests on the student's account of the Discord call; if a teammate disputes a resolution, the amendment lines and `FINAL.md` §3.4 must be reverted, and any already-locked test that encodes the disputed behaviour would need a re-lock. Swagger UI needs network for its CDN assets, so `/openapi.json` is the only offline proof. Task 12's new test file does not exist yet; until it does, the docs claim in §3.5 is a plan, not evidence.
+
+commit: `Task 4c (AC-01, AC-07): ratify backend contract and record team review`.
+
