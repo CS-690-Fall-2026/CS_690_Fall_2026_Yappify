@@ -1289,3 +1289,34 @@ risk: E8 (`GET /api/clips/{clipId}/audio`) is not implemented until Task 8, leav
 
 commit: `Task 4d-7 (AC-01): add E6-E7 recording endpoints (VR-02)`.
 
+## Entry 63
+
+artifact: Final Milestone Task 4d-8 (AC-01, AC-07; INV-03, INV-08, INV-15): shared audio delivery endpoint E8 (`GET /api/clips/{clipId}/audio`), full backend API green gate (`75/75`), and recorded green-gate transcript (`evidence/final/green.txt`). New files: `backend/app/api/clips.py`, `evidence/final/green.txt`. Modified: `backend/app/main.py` (included `clips_router`), `LEDGER.md` (this entry). No changes to `tests/api/`, `tests/characterization/`, `frontend/tests/`, `uploads.py`, `recordings.py`, `db.py`, `audio_validation.py`, or `schemas.py`.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-06. Python 3.14.10 (`backend/.venv/bin/python`, `fastapi==0.165.2`, `pytest==9.2.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: Pre-approved Task 8 from `docs/plans/backend-plan.md` ("Task 4d-8 (AC-01, AC-07)" brief).
+
+review:
+- Implemented `backend/app/api/clips.py`:
+  - `GET /api/clips/{clipId}/audio` (E8) declares `clipId: str` as a plain string path parameter (no regex pattern or int converter, preventing FastAPI 422), parses with `db.parse_clip_id(clipId)` returning `404 CLIP_NOT_FOUND` on malformed/unknown/non-owned IDs, fetches via `db.get_clip_audio()` (re-hashing stored BLOB and surfacing mismatch as `500 STORAGE_FAILED`), and responds `200` with exact stored bytes, `Content-Type` = stored `mime_type`, `Content-Length` = `byte_size`, `Cache-Control: no-store` (ignoring `Range`; no `206`, `416`, or `ETag`).
+  - Declared OpenAPI `200` (`audio/*` binary), `404` (`ErrorResponse`), and `500` (`ErrorResponse`) responses on E8.
+- Included `clips_router` in `backend/app/main.py` and captured full gate transcript in `evidence/final/green.txt`.
+
+checks (2026-12-06):
+- `backend/.venv/bin/python -m pytest tests/api -q` -> exit 0:
+  `75 passed, 1 warning in 9.87s` (first green run: `75 passed, 1 warning in 10.12s`).
+- `backend/.venv/bin/python -m pytest backend/tests -q` -> exit 0:
+  `33 passed, 1 warning in 4.54s` (first run: `33 passed, 1 warning in 4.47s`).
+- `cd frontend && npm test` -> exit 0:
+  `43 passed (4.8s)` (first run: `43 passed (4.5s)`).
+- `git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance` -> exit 0 (empty).
+- Full transcript saved at `evidence/final/green.txt` (`Timestamp: 2026-12-06T20:54:09-05:00`).
+- Not run: `npm run test:coverage`.
+
+evidence: S-1, AC-01; S-7, AC-07; `docs/plans/backend-plan.md` Task 8; `docs/backend-design.md` §5 E8, §8; `evidence/final/green.txt`.
+
+risk: Frontend (`frontend/src/`) still uses legacy synchronous `clips.ts` until Task 10–11 integration; `cd frontend && npm run test:coverage` was not executed in this task.
+
+commit: `Task 4d-8 (AC-01, AC-07): add E8 clip audio delivery and achieve 75/75 API green`.
+

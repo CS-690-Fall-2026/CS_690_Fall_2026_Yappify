@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI, Request, Response
 
 from app import db
+from app.api.clips import router as clips_router
 from app.api.recordings import router as recordings_router
 from app.api.system import router as system_router
 from app.api.system import test_router as test_system_router
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(system_router)
     app.include_router(uploads_router)
     app.include_router(recordings_router)
+    app.include_router(clips_router)
 
     if resolved_settings.test_mode:
         _register_test_fault_middleware(app)

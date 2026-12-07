@@ -1,0 +1,83 @@
+# Yappify Final Milestone Backend Green Gate Transcript
+Timestamp: 2026-12-06T20:54:09-05:00
+
+$ backend/.venv/bin/python -m pytest tests/api -q
+........................................................................ [ 96%]
+...                                                                      [100%]
+=============================== warnings summary ===============================
+tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_audio_bytes_roundtrip_identical
+  /home/TacticalTaco/school/CS690/group-project/backend/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+75 passed, 1 warning in 9.87s
+exit_code: 0
+
+$ backend/.venv/bin/python -m pytest backend/tests -q
+.................................                                        [100%]
+=============================== warnings summary ===============================
+backend/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /home/TacticalTaco/school/CS690/group-project/backend/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+33 passed, 1 warning in 4.54s
+exit_code: 0
+
+$ cd frontend && npm test
+
+> test
+> playwright test
+
+
+Running 43 tests using 8 workers
+
+  ✓   7 [chromium] › tests/integration/upload.integration.spec.ts:26:3 › S-7 integration: uploadAudio + clips data module › valid upload passes uploadAudio, stores UnpublishedClip in clips.ts, and loads playable audio (433ms)
+  ✓   4 [chromium] › tests/integration/upload.integration.spec.ts:112:3 › S-7 integration: uploadAudio + clips data module › rejected upload preserves stored clip; second valid upload replaces it with new id; remove clears store (530ms)
+  ✓   6 [chromium] › tests/rules/upload-rules.spec.ts:66:3 › controls › unsupported .ogg is rejected (d4, d9) @controls (504ms)
+  ✓   3 [chromium] › tests/acceptance/ac-07-upload.spec.ts:30:1 › test_ac7_valid_audio_upload_displays_playback (626ms)
+  ✓   1 [chromium] › tests/acceptance/ac-01-record.spec.ts:39:1 › test_ac1_record_and_stop_displays_playback (639ms)
+  ✓   8 [chromium] › tests/property/upload.property.spec.ts:245:3 › S-7 §6 property-based tests › §6 Preconditions: unreadable, undecodable, or non-permitted-format inputs are never accepted (627ms)
+  ✓   2 [chromium] › tests/property/upload.property.spec.ts:75:3 › S-7 §6 property-based tests › §6 Invariant: every accepted upload has a permitted format and finite duration in (0, MAX_CLIP_DURATION] (1.0s)
+  ✓  10 [chromium] › tests/rules/upload-rules.spec.ts:100:3 › controls › 60.04 s WAV is rejected; duration is not rounded (d10) @controls (578ms)
+  ✓   5 [chromium] › tests/property/upload.property.spec.ts:164:3 › S-7 §6 property-based tests › §6 Postconditions: rejected uploads never mutate or create a clip in clips.ts across arbitrary sequences (1.4s)
+  ✓  11 [chromium] › tests/rules/upload-rules.spec.ts:105:3 › controls › valid file without ownership confirmation is rejected (d13) @controls (361ms)
+  ✓  16 [chromium] › tests/rules/upload-rules.spec.ts:110:3 › controls › confirmation unchecked on load and file input labelled (d13, d15) @controls (345ms)
+  ✓  12 [chromium] › tests/rules/upload-rules.spec.ts:71:3 › controls › audio-only .mp4 is rejected (d9) @controls (453ms)
+  ✓  13 [chromium] › tests/rules/upload-rules.spec.ts:76:3 › controls › .wav with conflicting MIME audio/mpeg is rejected (d9) @controls (408ms)
+  ✓  15 [chromium] › tests/rules/upload-rules.spec.ts:90:3 › controls › undecodable .wav is rejected as invalid audio (d3, d12) @controls (396ms)
+  ✓  17 [chromium] › tests/rules/upload-rules.spec.ts:117:3 › controls › controls are disabled while checking audio (d11) @controls (462ms)
+  ✓  14 [chromium] › tests/rules/upload-rules.spec.ts:95:3 › controls › 61 s WAV is rejected (d5, d10) @controls (604ms)
+  ✓  18 [chromium] › tests/rules/upload-rules.spec.ts:149:3 › display › 60.00 s WAV is accepted and shows 1:00 (d5, d10, d15) @display (544ms)
+  ✓  21 [chromium] › tests/rules/upload-rules.spec.ts:173:3 › display › cancelled selection leaves the clip unchanged (d11, §7 case 4) @display (431ms)
+  ✓  23 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:91:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d9): uploadAudio accepts valid .wav file when file.type is empty string (259ms)
+  ✓  19 [chromium] › tests/rules/upload-rules.spec.ts:155:3 › display › rejected file leaves the previous clip in place (d11, d12) @display (499ms)
+  ✓  20 [chromium] › tests/rules/upload-rules.spec.ts:164:3 › display › second valid upload replaces the first (d11) @display (527ms)
+  ✓  22 [chromium] › tests/rules/upload-rules.spec.ts:182:3 › display › Remove clears the clip and its audio element (d15) @display (491ms)
+  ✓  24 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:110:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d5, d10): uploadAudio accepts exact 60.00 s WAV boundary with unpublished status (359ms)
+  ✓  26 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:177:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d9, d12): uploadAudio rejects with InvalidAudioError when canPlayType returns empty string (283ms)
+  ✓  27 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:230:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d10, d12): uploadAudio rejects with InvalidAudioError on metadata timeout and cleans up URL and timer (283ms)
+  ✓  28 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:344:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d12): UploadError base class sets name to "UploadError" (292ms)
+  ✓  29 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:365:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d8, d11): getCurrentUser returns a copy and setUnpublishedClip generates strictly increasing clip IDs (305ms)
+  ✓  30 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:418:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d15): formatDuration formats 0, -5, NaN, Infinity as 0:00, 5 as 0:05, and 60 as 1:00 (290ms)
+  ✓  25 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:130:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d11): uploadAudio accepts exact MAX_UPLOAD_BYTES (20 MB) WAV file (643ms)
+  ✓  31 [chromium] › tests/unit/upload.unit.spec.ts:102:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, §4): uploadAudio rejects unsupported .ogg format with UnsupportedFormatError (318ms)
+  ✓  33 [chromium] › tests/unit/upload.unit.spec.ts:138:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, d9, §4): uploadAudio rejects file with no extension with UnsupportedFormatError (303ms)
+  ✓  32 [chromium] › tests/unit/upload.unit.spec.ts:120:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, d9, §4): uploadAudio rejects audio-only .mp4 extension with UnsupportedFormatError (357ms)
+  ✓  34 [chromium] › tests/unit/upload.unit.spec.ts:156:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, d9, §4): uploadAudio rejects conflicting MIME type for .wav extension (385ms)
+  ✓  35 [chromium] › tests/unit/upload.unit.spec.ts:174:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.2, d5, §4): uploadAudio rejects 61 s audio with DurationLimitError (464ms)
+  ✓  37 [chromium] › tests/unit/upload.unit.spec.ts:210:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.3, d3, d12, §4): uploadAudio rejects corrupted audio with InvalidAudioError (331ms)
+  ✓  38 [chromium] › tests/unit/upload.unit.spec.ts:228:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.3, d10, §4): uploadAudio rejects 0, NaN, and Infinity durations with InvalidAudioError (321ms)
+  ✓  36 [chromium] › tests/unit/upload.unit.spec.ts:192:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.2, d10, §4): uploadAudio rejects 60.04 s audio without rounding (432ms)
+  ✓  41 [chromium] › tests/unit/upload.unit.spec.ts:362:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (d11, §4): uploadAudio rejects file exceeding 20 MB with FileSizeLimitError (282ms)
+  ✓  39 [chromium] › tests/unit/upload.unit.spec.ts:284:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.4, d11): cancelled selection creates no clip when empty and preserves existing clip invariant (367ms)
+  ✓  40 [chromium] › tests/unit/upload.unit.spec.ts:343:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (d13, §4): uploadAudio rejects valid audio when ownershipConfirmed is false (366ms)
+  ✓  42 [chromium] › tests/unit/upload.unit.spec.ts:397:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (d12, §4): uploadAudio rejects unreadable file with UploadFailedError (222ms)
+  ✓  43 [chromium] › tests/unit/upload.unit.spec.ts:442:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§4, d14): uploadAudio accepts valid 5 s WAV and returns unpublished UploadResult (239ms)
+  ✓   9 [chromium] › tests/rules/upload-rules.spec.ts:81:3 › controls › file over 20 MB is rejected (d11) @controls (3.2s)
+
+  43 passed (4.8s)
+exit_code: 0
+
+$ git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance
+exit_code: 0
