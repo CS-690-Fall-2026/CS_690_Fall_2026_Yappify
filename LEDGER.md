@@ -1260,3 +1260,32 @@ risk: E8 (`GET /api/clips/{clipId}/audio`) is not implemented until Task 8, leav
 
 commit: `Task 4d-6 (AC-07): add E3-E5 upload endpoints (VR-01) and upload sequence property tests`.
 
+## Entry 62
+
+artifact: Final Milestone Task 4d-7 (AC-01; INV-03, INV-06, INV-07, INV-09, INV-13, INV-14, INV-18, VR-02): recording endpoints E6 (`POST /api/recordings`) and E7 (`GET /api/recordings/current`). New file: `backend/app/api/recordings.py`. Modified: `backend/app/main.py` (included `recordings_router`), `LEDGER.md` (this entry). No changes to `uploads.py`, `db.py`, `audio_validation.py`, `schemas.py`, locked tests, or frontend files.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-06. Python 3.14.10 (`backend/.venv/bin/python`, `fastapi==0.165.2`, `pytest==9.2.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: Pre-approved Task 7 from `docs/plans/backend-plan.md` ("Task 4d-7 (AC-01)" brief).
+
+review:
+- Implemented `backend/app/api/recordings.py` enforcing VR-02 precedence:
+  - Step 1 (`audio_validation.parse_recording_declared_mime`): absent or `application/octet-stream` -> `None` (no mismatch); `audio/<subtype>[;params]` normalized (`audio/webm;codecs=opus` -> `audio/webm`); non-audio or invalid syntax -> `415 UNSUPPORTED_FORMAT` (`{"reason": "DECLARED_TYPE_NOT_AUDIO"}`).
+  - Steps 2–3: bounded streaming body read (`52,428,800` B cap -> `413 FILE_TOO_LARGE` `{"limitBytes": 52428800}`, aborting read before full buffering; `ClientDisconnect` or empty body -> `400 UPLOAD_FAILED`).
+  - Steps 4–6 (`audio_validation.validate_recording_audio` in threadpool): container-to-MIME derivation (`UNSUPPORTED_CONTAINER`), `>= 1` audio stream (`NO_AUDIO_STREAM`), strict decode (`UNDECODABLE`, `DECODE_TIMEOUT`), declared-vs-derived mismatch (`CONTENT_FORMAT_MISMATCH`), duration `>= 0` with no 60 s cap; per-request `503 DECODER_UNAVAILABLE`.
+  - Step 7: `db.replace_clip(source="recording", original_filename=None, mime_type=derived, expected_sha256=validated.sha256)` returning `201 RecordingClipResponse` (no `fileName`) + `Location: /api/recordings/current`.
+  - `GET /api/recordings/current` (E7) returns `200 RecordingClipResponse` or `404 CLIP_NOT_FOUND`.
+
+checks (2026-12-06):
+- `backend/.venv/bin/python -m pytest tests/api/test_ac01_recordings.py -q` -> exit 1 (`7 failed, 12 passed, 1 warning in 4.06s`; only the 7 E8-dependent tests failed at `client.get(clip["audioUrl"])` returning `404`).
+- `backend/.venv/bin/python -m pytest tests/api -q --tb=no` -> exit 1 (`14 failed, 61 passed, 1 warning in 9.96s`; all 14 remaining failures are E8-dependent: `test_ac01_ac07_audio.py` × 2, `test_ac01_ac07_coexistence.py` × 1, `test_ac01_ac07_persistence.py` × 1, `test_ac01_recordings.py` × 7, `test_ac07_uploads.py` × 3).
+- `backend/.venv/bin/python -m pytest backend/tests -q` -> exit 0 (`33 passed, 1 warning in 4.01s`).
+- `cd frontend && npm test` -> exit 0 (**43 passed** in 5.2s).
+- Not run: `npm run test:coverage`.
+
+evidence: S-1, AC-01; `docs/plans/backend-plan.md` Task 7; `docs/backend-design.md` §4 VR-02, §5 E6–E7.
+
+risk: E8 (`GET /api/clips/{clipId}/audio`) is not implemented until Task 8, leaving 14 E8-dependent tests in `tests/api/` failing with `404` on audio retrieval.
+
+commit: `Task 4d-7 (AC-01): add E6-E7 recording endpoints (VR-02)`.
+
