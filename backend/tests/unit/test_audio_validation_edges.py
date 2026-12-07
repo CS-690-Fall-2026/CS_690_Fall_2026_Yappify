@@ -141,17 +141,27 @@ def test_decode_audio_file_edge_failures_and_timeouts(
         )
     assert neg_timeout_exc.value.details == {"reason": "DECODE_TIMEOUT"}
 
-    # BlockingIOError on first os.read call (lines 366-367)
+    # BlockingIOError on the first os.read of the decoder's pipes (lines 366-367).
+    # Only the decoder's stdout/stderr fds are affected: os is a shared module,
+    # and subprocess.Popen itself calls os.read on its internal exec-status pipe
+    # (observed on CPython 3.13.2), which would otherwise consume the injected error.
     real_read = os.read
+    decoder_fds: set[int] = set()
     raised_blocking = False
+
+    def recording_popen(*args, **kwargs):
+        proc = real_popen(*args, **kwargs)
+        decoder_fds.update({proc.stdout.fileno(), proc.stderr.fileno()})
+        return proc
 
     def flaky_read(fd: int, n: int) -> bytes:
         nonlocal raised_blocking
-        if not raised_blocking:
+        if fd in decoder_fds and not raised_blocking:
             raised_blocking = True
             raise BlockingIOError("would block")
         return real_read(fd, n)
 
+    monkeypatch.setattr(audio_validation.subprocess, "Popen", recording_popen)
     monkeypatch.setattr(audio_validation.os, "read", flaky_read)
     assert (
         audio_validation.decode_audio_file(
@@ -161,6 +171,7 @@ def test_decode_audio_file_edge_failures_and_timeouts(
     )
     assert raised_blocking
     monkeypatch.setattr(audio_validation.os, "read", real_read)
+    monkeypatch.setattr(audio_validation.subprocess, "Popen", real_popen)
 
     # Post-loop expired deadline (lines 380-381)
     ticks = iter([0.0, 0.1, 0.1, 10.0])

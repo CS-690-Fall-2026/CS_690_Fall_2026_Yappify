@@ -1,0 +1,77 @@
+Backend test compatibility fix - test_decode_audio_file_edge_failures_and_timeouts (AC-01, AC-07)
+Tool: Claude Code 2.1.337, model claude-opus-5-5. Below are the student's messages for this task, verbatim and in
+chronological order, extracted programmatically from the session transcript (paste wrappers removed).
+Context: prompt 2 ("B") selected option B from the assistant's investigation report: "Apply the test-only fix as a
+separate commit after 5b, re-run all gates, then push both." Assistant responses, tool output and system text are
+not included.
+
+==================================================================
+1. Investigation request (read-only)
+Timestamp (UTC): 2026-12-07T22:43:12.526Z
+==================================================================
+
+Hold the push temporarily.
+
+Investigate the backend test failures without modifying any repository files.
+
+1. Check the Python version requirements in backend/pyproject.toml and the project's setup documentation.
+2. Check whether Python 3.14 or Python 3.14.10 is already installed locally.
+3. Determine whether the os.read monkeypatch is interfering with subprocess.Popen in Python 3.13.2.
+4. If Python 3.14.10 is available, propose an isolated temporary virtual environment to reproduce the failing test using the same Python version as upstream.
+5. Do not replace or modify the existing backend/.venv.
+6. If the issue persists, propose a minimal test-only compatibility fix, explaining why it preserves the original test's intent.
+
+Do not modify application code, tests, evidence, documentation, or Git tags. Do not commit or push. Report your findings first.
+
+==================================================================
+2. Option selected after investigation report
+Timestamp (UTC): 2026-12-07T22:46:12.925Z
+==================================================================
+
+B
+
+==================================================================
+3. Approval of the test-only fix and verification requirements
+Timestamp (UTC): 2026-12-07T22:46:34.460Z
+==================================================================
+
+Proceed with option B as a separate backend test compatibility task.
+
+I approve the minimal test-only fix in backend/tests/unit/test_audio_validation_edges.py.
+
+Requirements:
+
+1. Apply the verified file-descriptor-scoped BlockingIOError monkeypatch.
+2. Preserve all existing assertions and ensure the intended decoder error-handling branch remains exercised.
+3. Do not modify backend application code, locked acceptance tests, dependencies, or Git tags.
+4. Keep the existing Python 3.13.2 virtual environment unchanged.
+5. Rerun the failing test, the entire affected test file, the full backend suite including the coverage-threshold test, API acceptance tests, frontend tests, and characterization tests.
+6. Verify the demo database remains unchanged.
+7. Verify locked acceptance tests remain identical to their respective tags.
+8. Save authentic verification output in a separate evidence file.
+9. Save the investigation and implementation prompts in a separate prompt record.
+10. Add a separate provenance entry to LEDGER.md documenting the root cause, original failure, proposed fix, student approval, AI assistance, verification results, and remaining uncertainties.
+11. Record the rebased 5b commit SHA in Entry 72.
+12. Present the complete diff and test results for review.
+
+Keep this fix separate from the existing 5b commit. Do not amend 5b, modify unrelated files, or touch LEDGER-conflict-backup.txt.
+
+Do not commit or push until I review the results.
+
+==================================================================
+4. Correction of the verification capture script
+Timestamp (UTC): 2026-12-07T22:50:07.771Z
+==================================================================
+
+The verification plan is approved, but correct the capture script before running it.
+
+1. Use subshells for commands that change directories, so the recorded exit code reflects the test command rather than a subsequent cd command.
+2. Enable pipefail for pipelines used to capture test results.
+3. Quote temporary-directory variables and validate their paths before recursive deletion.
+4. Ensure the capture script returns a nonzero exit code if any verification gate fails.
+5. Preserve authentic command output in evidence/final/backend-test-compat.txt.
+6. Retain all previously approved verification requirements.
+
+Do not make further changes to the test implementation unless verification identifies a problem.
+
+Do not commit or push. Present the verification results for review.

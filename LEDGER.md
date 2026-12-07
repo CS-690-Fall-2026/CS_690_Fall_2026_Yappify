@@ -1623,5 +1623,36 @@ risk:
 - Ledger numbering (for team review): upstream LEDGER.md contains two entries numbered `## Entry 69`. They were preserved unchanged when this entry was rebased; renumbering them is left to the team.
 - Test reset mitigation: the 2 s quiet window in `frontend/tests/e2e-setup/reset.setup.ts` (lines 19–40) is a timing heuristic. It runs before the locked AC-01 and AC-07 specs and before the remaining group. A stray request that commits more than 2 s after the last write (for example, a slow FFmpeg decode under heavy load) could still land in the next spec. If writes keep arriving, the setup fails after an overall 30 s deadline instead of continuing silently. Unlocked specs and characterization tests reset once in `beforeEach` without a quiet window; they are currently green, but a stray background save from an earlier test is not guarded against there.
 
-commit: originally numbered Entry 66 and committed as `a3059ce`; renumbered to Entry 72 and FINAL.md section references moved from §6 to §8 when rebased onto upstream `7268361` (which added Entries 66–71 and FINAL.md §6–§7). Message: `Task 5b (AC-01, AC-07): swap clips.ts data module to backend API and update characterization tests`.
+commit: originally numbered Entry 66 and committed as `a3059ce`; renumbered to Entry 72 and FINAL.md section references moved from §6 to §8 when rebased onto upstream `7268361` (which added Entries 66–71 and FINAL.md §6–§7). Rebased commit: `fd36e0b061177c53296958e52d75109dfa181d5b`. Message: `Task 5b (AC-01, AC-07): swap clips.ts data module to backend API and update characterization tests`. (SHA recorded afterwards by the Entry 73 commit, since a commit cannot contain its own SHA.)
 
+
+## Entry 73
+
+artifact: Backend test compatibility fix (AC-01, AC-07), separate from 5b. Modified `backend/tests/unit/test_audio_validation_edges.py` (one test-only block). New: `evidence/final/backend-test-compat.txt`, `prompts/backend-test-compat.txt`. `LEDGER.md`: this entry, and the rebased 5b SHA recorded in Entry 72. No application code, dependencies, `backend/.venv`, locked tests or tags changed.
+
+tool: Claude Code 2.1.337, model `claude-opus-5-5` (Claude Opus 5.5), 2026-12-07: investigation, implementation and verification. External AI assistance, used by the student, for review. Python 3.13.2 (`backend/.venv`, unchanged), FFmpeg/FFprobe 9.1, Node v25.1.0, Playwright 1.65.0.
+
+prompts: `prompts/backend-test-compat.txt` (4 student messages, verbatim).
+
+review:
+- Failure: after the 5b rebase onto `7268361`, `test_decode_audio_file_edge_failures_and_timeouts` (added upstream in `9999759`) failed every time (3/3 runs), and `test_coverage_threshold.py` failed through its inner run. `backend/` was identical to upstream, so 5b did not cause it.
+- Root cause (confirmed on Python 3.13.2 with a standalone script):
+  - The test patched the shared `os.read`.
+  - `subprocess.Popen._execute_child` reads its exec-status pipe with `os.read(errpipe_read, 50000)`, so it used up the injected `BlockingIOError`.
+  - `decode_audio_file` therefore raised `DECODER_UNAVAILABLE` (`app/audio_validation.py:329`), and the target branch (lines 365–367) was never reached.
+- Fix: the `BlockingIOError` now fires only on the decoder's own stdout/stderr file descriptors, which a transparent `Popen` wrapper records. `Popen` and `os.read` are restored afterwards. Every assertion is unchanged.
+- Student decisions: chose option B (a separate commit after 5b); approved the test-only fix; required the capture script to use subshells, pipefail, validated temp-dir deletion, and a nonzero exit on failure.
+- Verification correction: the first capture exited 1 only because a single-test diagnostic coverage run failed the project-wide `fail_under = 80`. `--cov-fail-under=0` was added to that diagnostic only, and the capture was re-run. The full-suite coverage gate was not overridden.
+
+checks (2026-12-07, `evidence/final/backend-test-compat.txt`, temporary `YAPPIFY_DB_PATH`, script exit 0, `failed_gates=0`):
+- Failing test: 1 passed. Lines 365–367 are covered. The affected file: 4 passed.
+- `cd backend && python -m pytest`: 63/63 passed. Coverage: 100 % (773 statements).
+- `pytest tests/api`: 75/75 passed. `npm test`: 60 passed. Characterization: 44 passed.
+- Locked tests: no diff against `final-tests-locked` or `m2-tests-locked`. Demo DB unchanged.
+
+risk:
+- Not run on Python 3.14.10 (not installed). Why the original test passed upstream remains unverified; the fix is expected to be independent of the Python version.
+- The test's author should be told.
+- The evidence contains local absolute paths in pytest warnings, unaltered.
+
+commit: `Task 6-fix (AC-01, AC-07): scope decoder BlockingIOError injection to decoder pipes in audio validation edge test`.
