@@ -1374,3 +1374,30 @@ risk: None identified; all 75 locked API tests and 43 frontend tests remain gree
 
 commit: `Task 4d-8b (AC-01, AC-07): close backend reviewer findings and add regression tests`.
 
+## Entry 66
+
+artifact: `evidence/final/green.txt` regenerated from the current HEAD. The previous transcript was captured at `86ed6be` and therefore predated the Task 8b fixes in `backend/app/audio_validation.py`; this run records the green gate at `a77573e`. Changed: `evidence/final/green.txt`, `LEDGER.md` (this entry). No code or test changed.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-07. Python 3.14.10 via `backend/.venv`, Playwright `npm test` in `frontend/`.
+
+prompts: User request "Ok can you please handle 1 for me?", referring to the two loose ends identified for deliverable 4f, item 1 being "regenerate green.txt at the final HEAD right before v1.0".
+
+review:
+- Regenerated rather than hand-edited: the transcript is the raw stdout/stderr of four commands plus their exit codes, written by the shell in one pass, with a header naming the HEAD SHA, its subject and the `final-tests-locked` target.
+- Kept the same four gates as the handout: `tests/api`, `backend/tests`, `npm test` (which includes the two locked acceptance specs), and the `final-tests-locked` diff check.
+- Rejected adding any narrative or trimming the warning text; evidence files must be the tools' own output.
+- Did not re-run the lock check against the handout's shorthand path `tests/acceptance`; the repository path is `frontend/tests/acceptance`, which is what the earlier transcript used and what the tag covers.
+
+checks (2026-12-07, HEAD `a77573e`):
+- `backend/.venv/bin/python -m pytest tests/api -q` -> exit 0, **75 passed**, 1 warning (10.52 s).
+- `backend/.venv/bin/python -m pytest backend/tests -q` -> exit 0, **37 passed**, 1 warning (5.74 s).
+- `cd frontend && npm test` -> exit 0, **43 passed** (7.5 s).
+- `git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance` -> exit 0, no output.
+- Transcript written to `evidence/final/green.txt`, 111 lines.
+
+evidence: S-1, AC-01; S-7, AC-07; Deliverable 4f; `evidence/final/green.txt`.
+
+risk: `npm test` still runs the acceptance specs against the pre-swap frontend (in-memory `clips.ts`), because the page is not yet connected to the backend. This transcript therefore proves the backend green plus the Milestone 2 acceptance behaviour, not end-to-end persistence; green.txt must be regenerated once more at `v1.0`, after 5b–5d, when those same specs run against the live FastAPI server.
+
+commit: `Task 4f (AC-01, AC-07): regenerate green gate transcript at a77573e`.
+
