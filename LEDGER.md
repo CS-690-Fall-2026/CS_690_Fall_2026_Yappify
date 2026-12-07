@@ -1504,6 +1504,34 @@ risk: Module-level fixture generation uses `ffmpeg` on `PATH` once at import tim
 
 commit: Not committed (working tree).
 
+## Entry 70
+
+artifact: Final Milestone Deliverable 6c (AC-01, AC-07): backend mutation testing configuration, survivor-killing tests, verbatim results report, and survivor triage. Modified: `backend/pyproject.toml` (added `[tool.mutmut]`), `FINAL.md` (added Deliverable Index entry and §6), `LEDGER.md` (this entry). New files: `backend/tests/unit/test_mutation_kills.py` (8 tests), `evidence/final/mutation-backend.txt`. No changes to `backend/app/`, `tests/api/`, `tests/characterization/`, `frontend/`, or protected files.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-07. Python 3.14.10 (`mutmut==3.10.0`, `pytest==9.2.0`, `pytest-cov==7.1.0`, `coverage==7.18.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: User request ("6c. Mutation score. Run your mutation tool on the backend's logic, not on generated code or configuration, and commit its configuration. Save the results as evidence/final/mutation-backend.txt. In FINAL.md, give the mutation score (killed mutants divided by all mutants the tool tested), and triage up to ten survivors in a table: the mutant, what it changed, and either the test that now kills it, with its commit SHA, or a one-line reason. There is no target score. Update the ledger when done") followed by explicit plan approval ("ok").
+
+review:
+- Configured `[tool.mutmut]` in `backend/pyproject.toml` targeting `source_paths = ["app"]`, excluding configuration, declarative schemas, app wiring, and package markers (`app/__init__.py`, `app/api/__init__.py`, `app/config.py`, `app/main.py`, `app/schemas.py`), and selecting `tests/unit` and `tests/db` per mutant (avoiding slow Hypothesis `tests/property` and the recursive `test_coverage_threshold.py` subprocess). Note that `mutmut` 3.10.0 only mutates non-decorated functions/methods, so `clips.py` and `system.py` yielded 0 mutants; all 1,619 mutants come from the remaining 5 logic modules.
+- Initial `mutmut` run produced `1224 / 1619 = 75.60%` (`395` survived, `0` timeout/suspicious/no_tests/skipped).
+- Triaged 10 survivors across `audio_validation.py`, `db.py`, `errors.py`, `api/uploads.py`, and `api/recordings.py`: added 8 targeted unit/DB tests in `backend/tests/unit/test_mutation_kills.py` (committed at `8cdbdc6` along with `backend/pyproject.toml`) covering multi-dot filename `rfind(".")`, 255-char filename boundary, partial non-executable decoder checks (`ffmpeg` only), recording MIME alias normalization, `replace_clip` SHA-256 mismatch HTTP status `500`, `StarletteHTTPException(500)` -> `INTERNAL_ERROR`, missing `fileName` structured field error detail, and oversized `Content-Length` `413` on recordings; documented 2 equivalent survivors (`row["audio"]` -> `row["AUDIO"]`, `_parse_bool_query` invalid-bool second tuple element) with one-line reasons in `FINAL.md` §6.
+- Re-ran `mutmut` at `8cdbdc6`: `1256 / 1619 = 77.58%` (`1,256` killed, `363` survived; `+32` killed mutants including all `8/8` targeted survivors). Saved verbatim output to `evidence/final/mutation-backend.txt` and cleaned temporary `backend/mutants/` directory.
+
+checks (2026-12-07):
+- `cd backend && python -m mutmut run` (at `8cdbdc6`) -> exit 0 (`7 files mutated, 5 ignored, 0 unmodified`; `Tested: 1619 | Killed: 1256 | Survived: 363 | Timeout: 0 | Suspicious: 0 | No tests: 0 | Skipped: 0`; `1256/1619 = 77.58%`), saved to `evidence/final/mutation-backend.txt`.
+- `cd backend && python -m pytest --cov=app --cov-report=term-missing` -> exit 0 (`63 passed, 1 warning in 40.90s`; `TOTAL 773 stmts, 0 miss, 100%`; `Required test coverage of 80.0% reached. Total coverage: 100.00%`).
+- `python -m pytest tests/api -q` -> exit 0 (`75 passed, 1 warning in 20.06s`).
+- `cd frontend && npm test` -> exit 0 (`43 passed (4.9s)`).
+- `git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance` -> exit 0 (empty).
+- Not run: `cd frontend && npm run test:coverage` (no frontend changes).
+
+evidence: S-1, AC-01; S-7, AC-07; Deliverable 6c; `backend/pyproject.toml`; `backend/tests/unit/test_mutation_kills.py`; `evidence/final/mutation-backend.txt`; `FINAL.md` §6.
+
+risk: `mutmut` 3.10.0 does not mutate `@router`-decorated FastAPI handlers (`clips.py`, `system.py`, and the outer handler functions in `uploads.py`/`recordings.py`), and `mutmut` ran against `tests/unit` + `tests/db` rather than `tests/api` or `tests/property` for per-mutant runtime efficiency; contract behavior of decorated routes remains covered by the 75 locked tests in `tests/api/`.
+
+commit: `8cdbdc6` (config and killing tests); `Task 6c (AC-01, AC-07): record backend mutation score, triage, and ledger` (evidence, `FINAL.md`, and `LEDGER.md`).
+
 
 
 

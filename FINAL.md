@@ -8,6 +8,7 @@
 | 2. Backend design | `docs/backend-design.md` (2a: §3; 2b: §4–§5; 2c: §7–§8), `FINAL.md` §4, `docs/openapi.json` (pending implementation) |
 | 3. Backend design | `docs/architecture.md`|
 | 5a. Characterization tests | `tests/characterization/clips.characterization.spec.ts`, `frontend/playwright.characterization.config.ts`, `FINAL.md` §5 |
+| 6c. Backend mutation score | `backend/pyproject.toml` (`[tool.mutmut]`), `backend/tests/unit/test_mutation_kills.py`, `evidence/final/mutation-backend.txt`, `FINAL.md` §6 |
 
 
 ## 2. Team Roles
@@ -218,3 +219,25 @@ The intended divergences after replacement are listed in `docs/backend-design.md
 **Not executed in 5a:** `python -m pytest tests/api`, `cd backend && python -m pytest`, `npm run test:coverage`, and the backend coverage command. The 75 API acceptance tests were **previously reported red in LEDGER Entry 52** (75 failed, because `backend/app/` does not exist). They were not re-run here, and this deliverable makes no claim about them. They cannot pass until the backend exists.
 
 **No legacy application code was changed.** Deliverable 5a added only the characterization spec, its Playwright config, this section, the prompt record, and LEDGER Entry 53.
+
+## 6. Deliverable 6c — Backend Mutation Score
+
+- **Tool and configuration:** `mutmut` `3.10.0`, configured in `backend/pyproject.toml` (`[tool.mutmut]`). Targets the backend's logic (`app/audio_validation.py`, `app/db.py`, `app/errors.py`, `app/api/uploads.py`, `app/api/recordings.py`, `app/api/clips.py`, `app/api/system.py`) and excludes configuration, declarative schemas, app wiring, and package markers (`app/config.py`, `app/schemas.py`, `app/main.py`, `app/__init__.py`, `app/api/__init__.py`). Per-mutant test selection runs `tests/unit` and `tests/db` (excluding `tests/property` and the recursive `test_coverage_threshold.py` subprocess). Note that `mutmut` 3.10.0 only mutates non-decorated functions/methods, so `clips.py` and `system.py` (whose logic lives directly inside `@router`-decorated handlers) yielded 0 mutants; all 1,619 mutants come from the remaining 5 logic modules.
+- **Mutation score (final, at `8cdbdc6`):** **`1256 / 1619 = 77.58%`** (`1,256` killed, `363` survived, `0` timeout, `0` suspicious, `0` no tests, `0` skipped; saved in `evidence/final/mutation-backend.txt`).
+  - Initial run before `8cdbdc6`: `1224 / 1619 = 75.60%` (`395` survived). Adding 8 targeted tests in `backend/tests/unit/test_mutation_kills.py` (`8cdbdc6`) killed 32 additional mutants (`+1.98` percentage points).
+  - Final breakdown by module: `app.api.recordings` `69/77` (`89.61%`), `app.audio_validation` `701/855` (`81.99%`), `app.db` `252/318` (`79.25%`), `app.errors` `111/145` (`76.55%`), `app.api.uploads` `123/224` (`54.91%`).
+
+### Survivor Triage (10 Survivors)
+
+| Mutant | What it changed | Resolution (killing test + commit SHA / reason) |
+|---|---|---|
+| `app.audio_validation.x_validate_upload_declared_format__mutmut_3` | `file_name.rfind(".")` -> `file_name.find(".")` | Killed by `backend/tests/unit/test_mutation_kills.py::test_validate_upload_declared_format_uses_last_dot` (`8cdbdc6`) |
+| `app.audio_validation.x_sanitize_filename__mutmut_25` | `if len(name) > 255:` -> `if len(name) >= 255:` | Killed by `backend/tests/unit/test_mutation_kills.py::test_sanitize_filename_255_char_boundary` (`8cdbdc6`) |
+| `app.audio_validation.x_check_decoders_available__mutmut_9` | `or not os.access(ffmpeg_path, os.X_OK)` -> `and not os.access(ffmpeg_path, os.X_OK)` | Killed by `backend/tests/unit/test_mutation_kills.py::test_check_decoders_available_rejects_when_only_ffmpeg_not_executable` (`8cdbdc6`) |
+| `app.audio_validation.x_parse_recording_declared_mime__mutmut_28` | `_RECORDING_MIME_ALIASES.get(essence, essence)` -> `_RECORDING_MIME_ALIASES.get(None, essence)` | Killed by `backend/tests/unit/test_mutation_kills.py::test_parse_recording_declared_mime_normalizes_aliases` (`8cdbdc6`) |
+| `app.db.x_replace_clip__mutmut_12` | `raise ApiError("STORAGE_FAILED", 500)` -> `501` | Killed by `backend/tests/unit/test_mutation_kills.py::test_replace_clip_sha256_mismatch_raises_500_storage_failed` (`8cdbdc6`) |
+| `app.errors.x_http_exception_handler__mutmut_4` | `elif status >= 500:` -> `elif status > 500:` | Killed by `backend/tests/unit/test_mutation_kills.py::test_http_exception_500_maps_to_internal_error` (`8cdbdc6`) |
+| `app.api.uploads.x__parse_upload_query_vr01_step0__mutmut_9` | Missing-`fileName` field error dict replaced with `None` | Killed by `backend/tests/unit/test_mutation_kills.py::test_upload_missing_filename_reports_query_field_detail` (`8cdbdc6`) |
+| `app.api.recordings.x__read_bounded_body__mutmut_20` | `ApiError("FILE_TOO_LARGE", 413, ...)` -> `414` on oversized `Content-Length` | Killed by `backend/tests/unit/test_mutation_kills.py::test_recording_content_length_exceeding_limit_returns_413` (`8cdbdc6`) |
+| `app.db.x_get_clip_audio__mutmut_11` | `row["audio"]` -> `row["AUDIO"]` | Equivalent: `sqlite3.Row` column-name lookups are case-insensitive. |
+| `app.api.uploads.x__parse_bool_query__mutmut_13` | `return False, False` -> `return False, True` on invalid bool | Equivalent: callers discard the second tuple element and raise `VALIDATION_ERROR` whenever `valid_bool` is `False`. |
