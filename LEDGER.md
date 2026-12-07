@@ -1426,7 +1426,7 @@ evidence: S-1, AC-01; S-7, AC-07; `docs/backend-design.md` §3–§8; `evidence/
 
 risk: Defensive error/timeout/disconnect branches (`Popen` `OSError`, `ClientDisconnect`, `BlockingIOError`, `lastrowid is None`, `sqlite3.Error` rollbacks) rely on monkeypatching or synthetic ASGI requests in unit tests rather than kernel/disk fault injection; live contract behavior continues to be protected by the 75 locked tests in `tests/api/`. Commands ran with system `python` (Python 3.14.10) because `backend/.venv/` does not currently exist on disk.
 
-commit: Not committed (working tree).
+commit: `9999759` (backend unit/edge tests, coverage configuration, and coverage evidence).
 
 ## Entry 68
 
@@ -1454,7 +1454,7 @@ evidence: S-1, AC-01; S-7, AC-07; `backend/pyproject.toml`; `backend/tests/test_
 
 risk: Running the full `cd backend && python -m pytest` suite executes `backend/tests/` a second time inside the isolated coverage subprocess (~10 s overhead) unless `YAPPIFY_COVERAGE_GATE_ACTIVE=1` is set or `-k "not test_backend_coverage_meets_80_percent_minimum"` is passed; running a partial suite *with* `--cov=app` will fail `fail_under = 80`.
 
-commit: Not committed (working tree).
+commit: `9999759` (`backend/pyproject.toml` coverage keys and `backend/tests/test_coverage_threshold.py`).
 
 ## Entry 69
 
@@ -1476,9 +1476,9 @@ evidence: S-1, AC-01; S-7, AC-07; `evidence/final/coverage-backend.txt`; `eviden
 
 risk: None beyond existing scope notes: `frontend/scripts/coverage.mjs` measures the four S-7 modules (`constants.ts`, `upload.ts`, `clips.ts`, `formatDuration.ts`) rather than UI components, and `backend` coverage reports statement coverage (`pytest-cov` default).
 
-commit: Not committed (working tree).
+commit: `9999759` (both evidence transcripts were added with the coverage tests and configuration).
 
-## Entry 69
+## Entry 70
 
 artifact: Property-based API sequence test for recordings and slot coexistence (AC-01, AC-07; INV-03, INV-08, INV-09, INV-13, INV-14, INV-18). New file: `backend/tests/property/test_recording_sequences.py` (`test_recording_sequence_invariants`, `@settings(max_examples=15, deadline=None)`). Changed: `LEDGER.md` (this entry). No changes to `backend/app/`, `tests/api/`, `tests/characterization/`, `frontend/`, or protected files.
 
@@ -1502,9 +1502,9 @@ evidence: S-1, AC-01; S-7, AC-07; `docs/backend-design.md` §3–§8; `backend/t
 
 risk: Module-level fixture generation uses `ffmpeg` on `PATH` once at import time; running `backend/tests/property/` under the outer `test_backend_coverage_meets_80_percent_minimum` gate runs Hypothesis examples twice (~53 s total for `cd backend && python -m pytest`).
 
-commit: Not committed (working tree).
+commit: `87ac22a` (property-based recording sequence tests).
 
-## Entry 70
+## Entry 71
 
 artifact: Final Milestone Deliverable 6c (AC-01, AC-07): backend mutation testing configuration, survivor-killing tests, verbatim results report, and survivor triage. Modified: `backend/pyproject.toml` (added `[tool.mutmut]`), `FINAL.md` (added Deliverable Index entry and §6), `LEDGER.md` (this entry). New files: `backend/tests/unit/test_mutation_kills.py` (8 tests), `evidence/final/mutation-backend.txt`. No changes to `backend/app/`, `tests/api/`, `tests/characterization/`, `frontend/`, or protected files.
 
@@ -1532,7 +1532,7 @@ risk: `mutmut` 3.10.0 does not mutate `@router`-decorated FastAPI handlers (`cli
 
 commit: `8cdbdc6` (config and killing tests); `Task 6c (AC-01, AC-07): record backend mutation score, triage, and ledger` (evidence, `FINAL.md`, and `LEDGER.md`).
 
-## Entry 71
+## Entry 72
 
 artifact: Final Milestone Traceability Matrix update (AC-01, AC-07): added `FINAL.md` §7 (and Deliverable Index row in `FINAL.md` §1) mapping `S-1` (`AC-1`) and `S-7` (`AC-7`) across evidence IDs, acceptance tests, API tests, and passing commits, plus `LEDGER.md` (this entry). No changes to application code, tests, or protected files.
 
@@ -1557,9 +1557,9 @@ evidence: S-1, AC-01; S-7, AC-07; `docs/backlog.md`; `docs/traceability.md`; `FI
 
 risk: Once Tasks 10–11 wire `frontend/src/` to FastAPI, `FINAL.md` §7 must be updated with the end-to-end passing commit SHA and re-verified against the live full-stack server.
 
-commit: `Task 7 (AC-01, AC-07): update traceability matrix in FINAL.md and ledger`.
+commit: `7268361` — `Task 7 (AC-01, AC-07): update traceability matrix in FINAL.md and ledger`.
 
-## Entry 72
+## Entry 73
 
 artifact: Final Milestone Deliverable 5b (S-1 / AC-01, S-7 / AC-07): `frontend/src/data/clips.ts` switched from browser memory to the FastAPI backend.
 - New: `frontend/src/data/api.ts`, `frontend/scripts/test-backend.mjs`, `frontend/tests/e2e-setup/reset.setup.ts`, `frontend/tests/integration/persistence.integration.spec.ts`, `evidence/final/characterization-after.txt`, `prompts/final-5b-backend-swap.txt`.
@@ -1623,12 +1623,12 @@ risk:
 - Ledger numbering (for team review): upstream LEDGER.md contains two entries numbered `## Entry 69`. They were preserved unchanged when this entry was rebased; renumbering them is left to the team.
 - Test reset mitigation: the 2 s quiet window in `frontend/tests/e2e-setup/reset.setup.ts` (lines 19–40) is a timing heuristic. It runs before the locked AC-01 and AC-07 specs and before the remaining group. A stray request that commits more than 2 s after the last write (for example, a slow FFmpeg decode under heavy load) could still land in the next spec. If writes keep arriving, the setup fails after an overall 30 s deadline instead of continuing silently. Unlocked specs and characterization tests reset once in `beforeEach` without a quiet window; they are currently green, but a stray background save from an earlier test is not guarded against there.
 
-commit: originally numbered Entry 66 and committed as `a3059ce`; renumbered to Entry 72 and FINAL.md section references moved from §6 to §8 when rebased onto upstream `7268361` (which added Entries 66–71 and FINAL.md §6–§7). Rebased commit: `fd36e0b061177c53296958e52d75109dfa181d5b`. Message: `Task 5b (AC-01, AC-07): swap clips.ts data module to backend API and update characterization tests`. (SHA recorded afterwards by the Entry 73 commit, since a commit cannot contain its own SHA.)
+commit: originally numbered Entry 66 and committed as `a3059ce`; renumbered to Entry 72 in the 5b rebase and then to Entry 73 by the ledger repair commit on 2026-12-08, with FINAL.md section references moved from §6 to §8 when rebased onto upstream `7268361` (which added Entries 66–71 and FINAL.md §6–§7). Rebased commit: `fd36e0b061177c53296958e52d75109dfa181d5b`. Message: `Task 5b (AC-01, AC-07): swap clips.ts data module to backend API and update characterization tests`. (SHA recorded afterwards by the Entry 73 commit, since a commit cannot contain its own SHA.)
 
 
-## Entry 73
+## Entry 74
 
-artifact: Backend test compatibility fix (AC-01, AC-07), separate from 5b. Modified `backend/tests/unit/test_audio_validation_edges.py` (one test-only block). New: `evidence/final/backend-test-compat.txt`, `prompts/backend-test-compat.txt`. `LEDGER.md`: this entry, and the rebased 5b SHA recorded in Entry 72. No application code, dependencies, `backend/.venv`, locked tests or tags changed.
+artifact: Backend test compatibility fix (AC-01, AC-07), separate from 5b. Modified `backend/tests/unit/test_audio_validation_edges.py` (one test-only block). New: `evidence/final/backend-test-compat.txt`, `prompts/backend-test-compat.txt`. `LEDGER.md`: this entry, and the rebased 5b SHA recorded in Entry 73. No application code, dependencies, `backend/.venv`, locked tests or tags changed.
 
 tool: Claude Code 2.1.337, model `claude-opus-5-5` (Claude Opus 5.5), 2026-12-07: investigation, implementation and verification. External AI assistance, used by the student, for review. Python 3.13.2 (`backend/.venv`, unchanged), FFmpeg/FFprobe 9.1, Node v25.1.0, Playwright 1.65.0.
 
@@ -1657,7 +1657,7 @@ risk:
 
 commit: `Task 6-fix (AC-01, AC-07): scope decoder BlockingIOError injection to decoder pipes in audio validation edge test`.
 
-## Entry 74
+## Entry 75
 
 artifact: Final Milestone Deliverable 5c (AC-01, AC-07), contract check. New: `evidence/final/contract-check.md` (the contract-checker's stdout, byte-for-byte; sha256 `6b1a98695d1e679c0d691a1221bb20af0d2cfcb222659fb32c6de8b6f7f8597e`) and `prompts/final-5c-contract-check.txt`. Modified: `FINAL.md` (5c index row, new §9) and `LEDGER.md` (this entry). No application code, tests, contract, agent definitions, permission files or other evidence changed.
 
@@ -1710,11 +1710,11 @@ risk:
 
 commit: `724649fd198e3b43fbfcbce2164090990461df82`, `Task 5c (AC-01, AC-07): record contract-checker report and answer findings` (pushed to origin/main). The SHA was recorded afterwards by the 5d commit, since a commit cannot contain its own SHA.
 
-## Entry 75
+## Entry 76
 
 artifact: Final Milestone Deliverable 5d (AC-01, AC-07): both stories tried end to end in a real browser, with persistence across a backend restart.
 - New: `evidence/final/persistence-check.txt`, `evidence/final/screens/01-after-restart-page.png`, `02-ac1-recording-after-restart.png`, `03-ac7-upload-after-restart.png`, `prompts/final-5d-try-the-story.txt`.
-- Modified: `README.md` (Prerequisites, Installation, Run, Try the story, Run tests; authorized by the student), `FINAL.md` (5d index row, new §10), `LEDGER.md` (Entry 74: the 5c SHA and the ChatGPT disclosure; this entry).
+- Modified: `README.md` (Prerequisites, Installation, Run, Try the story, Run tests; authorized by the student), `FINAL.md` (5d index row, new §10), `LEDGER.md` (Entry 75: the 5c SHA and the ChatGPT disclosure; this entry).
 - No application code, tests, contract, agent definitions, tags, existing evidence or the original demo database changed.
 
 tool:
@@ -1781,4 +1781,30 @@ risk and limitations:
 - One manual run on one machine and one browser. M4A uploads and real error states in the browser were not run.
 - The reason for the first recording's 422 rejection is unknown.
 
-commit: not yet committed (awaiting student review). Proposed message: `Task 5d (AC-01, AC-07): run both stories end to end with backend persistence and update README`.
+commit: `8ecd927` — `Task 5d (AC-01, AC-07): run both stories end to end with backend persistence and update README`.
+
+## Entry 77
+
+artifact: `LEDGER.md` numbering and commit-field repair, rebased onto `origin/main` after the 5b/5c/5d commits. Renumbered the duplicated `## Entry 69` (property-based recording sequences) to `Entry 70` and shifted every later heading by one, so the ledger now runs `65`–`76` without duplicates (`69` = coverage evidence, `70` = property suite, `71` = mutation, `72` = traceability, `73` = 5b, `74` = backend test compatibility, `75` = 5c, `76` = 5d). Backfilled five commit fields that read "Not committed (working tree)" or a bare message with the SHAs that contain the work (`9999759` for coverage tests/configuration/transcripts, `87ac22a` for the property suite, `7268361` for traceability, `8ecd927` for 5d). Corrected three prose cross-references that pointed at the old numbers (5b's self-reference, the 6-fix entry's reference to 5b, the 5d entry's reference to 5c). Changed: `LEDGER.md` only.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-08, during a rebase of the earlier repair commit onto `origin/main`.
+
+prompts: User request "please pull the recent additions" after the team pushed 5b–5d; the pull was not a fast-forward because the local ledger-repair commit (`52d06ff`) touched the same file, so the repair was rebased and re-applied to the new tail.
+
+review:
+- Kept the teammates' entry content untouched apart from heading numbers and the commit fields; all their artifacts, reviews, checks and risks remain as written.
+- Resolved the conflict by taking `origin/main`'s `LEDGER.md` whole and re-applying the repair, rather than merging two copies of the same small fixes.
+- Updated prose references that would otherwise point at the wrong entry after the shift; a stale reference is worse than a stale number in a heading because it reads as a claim.
+- Left the 5b entry's note that renumbering was "left to the team" as historical text; the renumbering it mentions is what this entry performs.
+
+checks (2026-12-08):
+- `grep -n "^## Entry" LEDGER.md | tail -13` -> `65`–`77`, all unique.
+- `grep -n "commit: Not committed" LEDGER.md` -> only Entries 15 and 20 (Milestone 1 design work, uncommitted at authoring time).
+- `git show --stat` on the backfilled SHAs -> file sets match the entries.
+- Rebase completed with `git rebase --continue`; working tree clean afterwards.
+
+evidence: S-1, AC-01; S-7, AC-07; Deliverable 8 (ledger accounting).
+
+risk: This reconciles numbering and SHA attribution only. It does not re-verify the 5b–5d behaviour, and it does not address the 5b entry's own finding that `AGENTS.md` is now inaccurate about the characterization suite. The frontend coverage transcript still reflects the pre-swap `clips.ts`.
+
+commit: `Task 6 (AC-01, AC-07): renumber ledger entries and backfill their commit SHAs`.
