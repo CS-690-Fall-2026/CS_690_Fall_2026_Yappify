@@ -1120,3 +1120,31 @@ risk: The rules are inert until merged into `~/.gemini/antigravity-cli/settings.
 
 commit: `Task 4d prep (AC-01, AC-07): add agy permission rules for the backend build`.
 
+## Entry 57
+
+artifact: Final Milestone Task 4d-2 (AC-01, AC-07; INV-04, INV-05, INV-06, INV-09, INV-18): backend scaffolding, configuration, Pydantic v2 schemas, uniform error envelope, and FastAPI app factory. New files: `backend/app/__init__.py`, `backend/app/config.py`, `backend/app/schemas.py`, `backend/app/errors.py`, `backend/app/main.py`. Changed: `LEDGER.md` (this entry). No locked test files, frontend files, `.gitignore`, `backend/requirements.txt`, or database files were created or modified.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-06. Python 3.14.10 (`backend/.venv/bin/python`, `fastapi==0.165.2`, `pydantic==2.14.4`, `uvicorn==0.55.0`, `pytest==9.2.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: Pre-approved Task 2 from `docs/plans/backend-plan.md` ("Task 4d-2 (AC-01, AC-07)" brief).
+
+review:
+- Implemented `config.py` with contract size/duration/timeout constants (`20,971,520` upload bytes, `52,428,800` recording bytes, `60` s upload duration cap, `10` s probe / `30` s upload decode / `120` s recording decode timeouts) and dynamic environment readers (`YAPPIFY_DB_PATH`, `YAPPIFY_TEST_MODE`, `YAPPIFY_PROBE_TIMEOUT_SECONDS`, `YAPPIFY_DECODE_TIMEOUT_SECONDS`) via `load_settings()` so per-test `monkeypatch.setenv` overrides take effect cleanly.
+- Implemented `schemas.py` matching `docs/backend-design.md` §7 (`CamelModel` with `to_camel`, `populate_by_name=True`, `extra="forbid"`, `ErrorCode`, `ErrorBody`, `ErrorResponse`, `HealthResponse`, `CurrentUserResponse`, `UploadQuery`, `ClipBase`, `UploadClipResponse`, `RecordingClipResponse`).
+- Implemented `errors.py` with `ERROR_MESSAGES` matching `frontend/src/audio/upload.ts` and `docs/backend-design.md` §5, `ApiError`, `error_response()`, and uniform handlers for `ApiError`, `RequestValidationError` (`422 VALIDATION_ERROR` with `details.fields`), `StarletteHTTPException`, `sqlite3.Error` (`500 STORAGE_FAILED`), and unhandled `Exception` (`500 INTERNAL_ERROR`).
+- Implemented `main.py` with `create_app()` reading `YAPPIFY_DB_PATH` and `YAPPIFY_TEST_MODE`, wiring exception handlers, and installing `X-Test-Fault` (`storage_failed` | `internal_error`) middleware only when `YAPPIFY_TEST_MODE=1`. The middleware returns `error_response(...)` directly so faults do not escape Starlette's `ExceptionMiddleware` when `TestClient` runs with `raise_server_exceptions=True`.
+
+checks (2026-12-06):
+- `cd backend && .venv/bin/python -c "from app.main import app; print(app.title)"` -> exit 0 (`Yappify API`).
+- Inline Python `TestClient` verification of `CamelModel`, `ErrorResponse`, `ApiError`/HTTP/validation/`sqlite3.Error`/`Exception` handlers, `YAPPIFY_DB_PATH`, and `X-Test-Fault` gating (`YAPPIFY_TEST_MODE=1` vs unset) -> exit 0 (`ALL_CHECKS_PASSED`).
+- `backend/.venv/bin/python -m pytest tests/api --collect-only -q` -> exit 0 (`75 tests collected in 0.31s`).
+- `backend/.venv/bin/python -m pytest tests/api -q` -> exit 1 (`66 failed, 9 passed, 1 warning in 19.27s`; 66 expected failures because endpoints E1–E8 are not implemented yet; 9 existing 404 tests passed due to the uniform `StarletteHTTPException` -> `CLIP_NOT_FOUND` handler).
+- `cd frontend && npm test` -> exit 0 (**43 passed** in 7.5s).
+- Not run: `backend/tests/` (`cd backend && python -m pytest` — directory does not exist until Task 3), `npm run test:coverage`.
+
+evidence: S-1, AC-01; S-7, AC-07; `docs/plans/backend-plan.md` Task 2; `docs/backend-design.md` §5, §7.
+
+risk: Endpoints E1–E8 and SQLite repository (`db.py`) are not yet implemented, so 66 of 75 tests in `tests/api/` remain red until Tasks 3–8. Under Starlette's default `TestClient(app)` (`raise_server_exceptions=True`), unexpected non-HTTP exceptions raised inside route handlers are re-raised by `ServerErrorMiddleware` rather than returning the 500 `INTERNAL_ERROR` response (confirmed returning 500 JSON when `raise_server_exceptions=False` or under `uvicorn`).
+
+commit: `Task 4d-2 (AC-01, AC-07): add backend scaffolding, config, schemas, and error envelope`.
+
