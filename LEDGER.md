@@ -1173,3 +1173,33 @@ risk: `init_db()` is not yet wired into `app.main` lifespan (scheduled for Task 
 
 commit: `Task 4d-3 (AC-01, AC-07): add SQLite STRICT schema, seed, and atomic clip repository`.
 
+## Entry 59
+
+artifact: Final Milestone Task 4d-4 (AC-01, AC-07; INV-04, INV-05, INV-14, INV-18, VR-01, VR-02): server-side FFprobe/FFmpeg audio verification, sample-derived `Fraction` duration math, filename sanitization, MIME normalization/derivation, and unit tests. New files: `backend/app/audio_validation.py`, `backend/tests/unit/__init__.py`, `backend/tests/unit/test_audio_validation.py`. Changed: `LEDGER.md` (this entry). No endpoints, `db.py`, locked tests, or frontend files were modified.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-06. Python 3.14.10 (`backend/.venv/bin/python`, `pytest==9.2.0`), system `ffprobe`/`ffmpeg`, Playwright (`npm test` in `frontend/`).
+
+prompts: Pre-approved Task 4 from `docs/plans/backend-plan.md` ("Task 4d-4 (AC-01, AC-07)" brief).
+
+review:
+- Implemented `backend/app/audio_validation.py` per `docs/backend-design.md` §4 and §6:
+  - Per-call `shutil.which` + executable permission check (`check_decoders_available()`) returning `503 DECODER_UNAVAILABLE` when `ffprobe` or `ffmpeg` is missing/non-executable.
+  - Temporary seekable file (`NamedTemporaryFile` unlinked in `finally:`) for `ffprobe -v error -hide_banner -protocol_whitelist file -show_format -show_streams -of json` (`10` s timeout; note `ffprobe` rejects `-nostdin`, verified live on `/usr/bin/ffprobe`, so `stdin=subprocess.DEVNULL` is passed instead). Ignores `attached_pic` and non-audio streams; rejects audio streams missing a positive `sample_rate` as `UNDECODABLE`.
+  - Streaming `ffmpeg -v error -xerror -nostdin -hide_banner -protocol_whitelist file -i <tmp> -map 0:a:0 -vn -sn -dn -ac 1 -ar <probed_rate> -f s16le pipe:1` using non-blocking `selectors` to count decoded bytes in memory, enforce `30` s upload / `120` s recording defaults (overridable via `YAPPIFY_DECODE_TIMEOUT_SECONDS`), reap timed-out processes (`DECODE_TIMEOUT`), and reject nonzero exit codes, any error-level stderr line, or zero samples (`UNDECODABLE`).
+  - Exact `Fraction(decoded_bytes // 2, sample_rate)` duration comparison (`(0, 60]` for uploads; `>= 0` with `>= 1` sample for recordings) and container-vs-decoded duration logging (warning when differing by `> 1` s).
+  - Filename sanitizer (`sanitize_filename`), upload declared-format validator (`validate_upload_declared_format`), and recording declared-MIME parser (`parse_recording_declared_mime`).
+- Implemented `backend/tests/unit/test_audio_validation.py` (8 tests) covering valid WAV/MP3/M4A, exact `60.000` s `Fraction` and `60.04` s rejection, corrupt bytes (`UNDECODABLE`), video-only M4A (`NO_AUDIO_STREAM`), spoofed extension/MIME (`CONTENT_FORMAT_MISMATCH`), zero-sample WAV, recording container derivation (`UNSUPPORTED_CONTAINER`, `CONTENT_FORMAT_MISMATCH`), missing `sample_rate`, stderr-with-exit-0 rejection, `30` s / `120` s defaults + env timeout overrides + timeout reap, per-call `PATH` decoder unavailability (`503`), duration mismatch warning log, and filename sanitization.
+
+checks (2026-12-06):
+- `backend/.venv/bin/python -m pytest backend/tests/unit -q` -> exit 0 (`8 passed in 3.27s`).
+- `cd backend && .venv/bin/python -m pytest -q` -> exit 0 (`32 passed in 3.26s` across `db` + `unit`).
+- `backend/.venv/bin/python -m pytest tests/api -q` -> exit 1 (`66 failed, 9 passed, 1 warning in 19.50s`, unchanged baseline).
+- `cd frontend && npm test` -> exit 0 (**43 passed** in 6.3s).
+- Not run: `npm run test:coverage`.
+
+evidence: S-1, AC-01; S-7, AC-07; `docs/plans/backend-plan.md` Task 4; `docs/backend-design.md` §4, §6, §7.
+
+risk: Endpoints E1–E8 are not mounted yet (Tasks 5–8), so live HTTP integration of `audio_validation.py` remains unexercised by `tests/api/` until Tasks 6–7.
+
+commit: `Task 4d-4 (AC-01, AC-07): add FFprobe/FFmpeg audio validation and sample-derived duration`.
+
