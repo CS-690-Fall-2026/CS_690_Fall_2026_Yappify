@@ -1203,3 +1203,32 @@ risk: Endpoints E1–E8 are not mounted yet (Tasks 5–8), so live HTTP integrat
 
 commit: `Task 4d-4 (AC-01, AC-07): add FFprobe/FFmpeg audio validation and sample-derived duration`.
 
+## Entry 60
+
+artifact: Final Milestone Task 4d-5 (AC-01, AC-07; INV-01, INV-16): system endpoints E1 (`GET /api/health`), E2 (`GET /api/users/me`), test-only `POST /api/test/reset` (`YAPPIFY_TEST_MODE=1`, `include_in_schema=False`), and per-app-instance `init_db()` wiring in `create_app()`. New files: `backend/app/api/__init__.py`, `backend/app/api/system.py`. Modified: `backend/app/main.py`, `LEDGER.md` (this entry). No changes to `db.py`, `audio_validation.py`, `schemas.py`, locked tests, or frontend files.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-06. Python 3.14.10 (`backend/.venv/bin/python`, `fastapi==0.165.2`, `pytest==9.2.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: Pre-approved Task 5 from `docs/plans/backend-plan.md` ("Task 4d-5 (AC-01, AC-07)" brief).
+
+review:
+- Implemented `backend/app/api/system.py`:
+  - `GET /api/health` (E1) checks SQLite connectivity (`db.check_health`) and per-request `ffprobe`/`ffmpeg` availability (`audio_validation.check_decoders_available`), returning `200 {"status": "ok"}`, `503 DECODER_UNAVAILABLE` if decoders are missing/non-executable, or `500 STORAGE_FAILED` on DB failure.
+  - `GET /api/users/me` (E2) returns `CurrentUserResponse` (`{"id": "user-1", "displayName": "Demo User"}`) via `db.get_user()`, raising `500 STORAGE_FAILED` if the seed row is missing.
+  - `POST /api/test/reset` (`test_router`, `include_in_schema=False`) clears `clips` and re-seeds `'user-1'` returning `204`, registered only when `settings.test_mode` (`YAPPIFY_TEST_MODE=1`) is true at `create_app()` time.
+- Updated `backend/app/main.py` to call `db.init_db(resolved_settings.db_path)` inside `create_app()` and include `system_router` (plus `test_system_router` only when `resolved_settings.test_mode` is true).
+
+checks (2026-12-06):
+- `backend/.venv/bin/python -m pytest tests/api -q -k "health or current_user"` -> exit 0 (`1 passed, 74 deselected, 1 warning in 0.70s` — `test_ac01_ac07_health_and_current_user`).
+- `backend/.venv/bin/python -m pytest tests/api -q` -> exit 1 (`65 failed, 10 passed, 1 warning in 22.86s` — the 9 existing 404 passes plus `test_ac01_ac07_health_and_current_user`; E3–E8 not mounted yet).
+- `backend/.venv/bin/python -m pytest backend/tests -q` -> exit 0 (`32 passed in 3.16s`).
+- `cd frontend && npm test` -> exit 0 (**43 passed** in 7.7s).
+- Inline `TestClient` check on temp DB confirming `POST /api/test/reset` returns `404` when `YAPPIFY_TEST_MODE` is unset, `204` when `YAPPIFY_TEST_MODE=1`, and is absent from `app.openapi()["paths"]`; verified `backend/data` was not created.
+- Not run: `npm run test:coverage`.
+
+evidence: S-1, AC-01; S-7, AC-07; `docs/plans/backend-plan.md` Task 5; `docs/backend-design.md` §5 E1/E2, §9.
+
+risk: Endpoints E3–E8 are not yet implemented, so 65 of 75 tests in `tests/api/` remain red until Tasks 6–8.
+
+commit: `Task 4d-5 (AC-01, AC-07): add E1 health, E2 current user, and test-mode reset endpoints`.
+
