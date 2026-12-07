@@ -3,3 +3,15 @@ source = ["app"]
 
 [tool.coverage.report]
 fail_under = 80
+
+[tool.mutmut]
+source_paths = ["app"]
+do_not_mutate = [
+    "app/__init__.py",
+    "app/api/__init__.py",
+    "app/config.py",
+    "app/main.py",
+    "app/schemas.py",
+]
+pytest_add_cli_args_test_selection = ["tests/unit", "tests/db"]
+
