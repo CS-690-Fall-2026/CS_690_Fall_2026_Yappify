@@ -1074,3 +1074,26 @@ risk: The ratification rests on the student's account of the Discord call; if a 
 
 commit: `Task 4c (AC-01, AC-07): ratify backend contract and record team review`.
 
+## Entry 55
+
+artifact: Final Milestone 4d preparation — backend rules in `AGENTS.md` and the agent brief. Changed: `AGENTS.md` (layout now shows `backend/app/`, `backend/requirements.txt`, `backend/tests/` and root `tests/api/`, `tests/characterization/`; the backend-command note records the 2026-12-06 partial verification instead of claiming `backend/` does not exist; acceptance-test immutability extended to `tests/api/` and `tests/characterization/` with tag `final-tests-locked`; a per-task gate added; the protected-paths list extended), `LEDGER.md` (this entry). New: `prompts/final-4d-brief.txt` (wrapper prompt, per-task blocks and gates for plan Tasks 2–8, stop conditions, permission notes). No application code, test file, or locked suite changed.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-06.
+
+prompts: User request "Tell me what to give agy to operate 4d. Is the agents.md ready?" followed by "ok, go ahead and make the edits to AGENTS.md and save the brief".
+
+review:
+- Audited `AGENTS.md` against what an unattended backend agent needs and fixed four gaps: immutability did not cover the locked root suites, the layout was stale, the backend note still claimed `backend/` did not exist, and there was no per-task gate. Nothing unrelated was rewritten.
+- Recorded the environment as partially verified: venv, pinned imports and the 75-test collection were run on 2026-12-06; run/test/coverage on a fresh clone remain unverified, and the note says so rather than claiming the commands work.
+- Rejected starting a second convention: the per-task gate extends the existing completion-gate bullet rather than adding a new testing section.
+- The brief is a prompt artifact, not a specification; authority stays with `docs/plans/backend-plan.md` and `docs/backend-design.md`, and the brief restates the locked-test freeze.
+
+checks (2026-12-06):
+- `grep -n "final-tests-locked\|Per-task gate\|partially verified" AGENTS.md` -> the new lines present.
+- `wc -l prompts/final-4d-brief.txt` -> 11166 bytes saved; Task 2–8 blocks and stop conditions present.
+- Not run: any test (documentation and prompt only; no code changed).
+
+risk: The brief names `backend/.venv` explicitly, so a fresh clone must create it before any gate runs. `agent/agy-permissions.json` still lacks deny rules for `AGENTS.md`, `README.md`, `.gitignore`, `tests/characterization/` and `backend/data/`; the brief tells the operator to add them, but nothing enforces that yet.
+
+commit: `Task 4d prep (AC-01, AC-07): harden AGENTS.md backend rules and add the 4d agent brief`.
+

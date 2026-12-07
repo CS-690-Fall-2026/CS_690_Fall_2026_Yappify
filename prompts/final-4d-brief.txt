@@ -1,0 +1,150 @@
+Yappify final milestone, deliverable 4d — brief for an agy agent session
+Prepared 2026-12-06. One task per invocation. Paste the wrapper, then ONE task block.
+
+Environment (already done, do not redo)
+- backend/.venv exists with the pinned set: fastapi 0.165.2, pydantic 2.14.4,
+  uvicorn 0.55.0, httpx 0.29.0, pytest 9.2.0. requirements.txt lives at
+  backend/requirements.txt. ffmpeg and ffprobe are on PATH. SQLite 3.54.1.
+- tests/api collects 75 tests and fails, because backend/app/ does not exist.
+- Tests are frozen at tag final-tests-locked.
+
+Before the first run, agent/agy-permissions.json should deny writes to:
+  AGENTS.md, README.md, .gitignore, tests/characterization/, backend/data/
+and allow:
+  command(backend/.venv/bin/python -m pytest)
+
+────────────────────────────────────────────────────────────────────────────
+WRAPPER (paste first, then the task block)
+────────────────────────────────────────────────────────────────────────────
+You are implementing part of the Yappify final milestone (deliverable 4d).
+Repo: /home/TacticalTaco/school/CS690/group-project. Read AGENTS.md first.
+
+AUTHORITY: docs/plans/backend-plan.md is committed and team-approved. The task
+below is pre-approved; treat its Files and Work lines as the approved plan. Do
+not re-plan it, do not expand scope, do not edit the API contract.
+
+SOURCE OF TRUTH: docs/backend-design.md (contract, §3 schema, §4 VR-01/VR-02,
+§5 endpoints E1–E8, §6 audio verification, §7 models). The locked tests in
+tests/api/ encode it; they are frozen at tag final-tests-locked.
+
+HARD RULES
+- Never create, edit, delete, rename or skip anything under tests/api/,
+  tests/characterization/, frontend/tests/, AGENTS.md, README.md, .gitignore.
+  If a locked test looks wrong, STOP and report; do not "fix" it.
+- Python only via backend/.venv/bin/python. Project code goes in backend/app/,
+  tests you are allowed to add in backend/tests/{unit,db,property}/.
+- One task = one commit + one LEDGER.md entry (task number, AC IDs, files,
+  exact commands, results, risks, commit hash/message). Message format:
+  "Task 4d-<n> (AC-01, AC-07): <summary>".
+- Never git push. Never touch backend/data/ or any .db file.
+
+REQUIRED PRACTICES (pinned by the locked tests)
+- Every error response uses {"error":{"code","message","details"}}; install
+  handlers for HTTPException, RequestValidationError, and unhandled exceptions.
+- Parse ownershipConfirmed/fileName inside the handler in VR-01 order; do not
+  let FastAPI validation answer first (it reorders and returns its own body).
+- Check ffprobe/ffmpeg availability per request (shutil.which), never cached at
+  import: the 503 DECODER_UNAVAILABLE tests shadow PATH per test.
+- Enforce byte limits while streaming and abort before buffering the whole body.
+- All writes for one request in a single transaction; SQLite errors map to
+  500 STORAGE_FAILED (tests use RAISE(ABORT) triggers and a corrupted sha256).
+- Filename: basename only (sub/dir/clip.wav → clip.wav), case and extension
+  preserved, 1–255 chars, blank rejected.
+
+GATE (run before committing; paste the actual output in the ledger entry)
+  cd <repo> && backend/.venv/bin/python -m pytest tests/api -q <selector>
+  cd frontend && npm test          # completion gate, must stay 43 passed
+Report: files changed, gate output, anything not run, any contract ambiguity.
+
+────────────────────────────────────────────────────────────────────────────
+TASK 2 — scaffolding, config, schemas, error envelope
+────────────────────────────────────────────────────────────────────────────
+Files: backend/app/__init__.py, backend/app/config.py, backend/app/schemas.py,
+backend/app/errors.py, backend/app/main.py.
+Work: CamelModel base (camelCase JSON), response models (HealthResponse,
+CurrentUserResponse, UploadClipResponse, RecordingClipResponse) and
+ErrorResponse, uniform error handlers, X-Test-Fault middleware gated on
+YAPPIFY_TEST_MODE=1, app factory reading YAPPIFY_DB_PATH.
+Gate:
+  cd backend && .venv/bin/python -c "from app.main import app"
+  cd <repo> && backend/.venv/bin/python -m pytest tests/api --collect-only -q
+    → 75 collected, 0 errors
+  backend/.venv/bin/python -m pytest tests/api -q → still 75 failed (expected)
+
+────────────────────────────────────────────────────────────────────────────
+TASK 3 — SQLite schema, constraints, seed, atomic repository
+────────────────────────────────────────────────────────────────────────────
+Files: backend/app/db.py, backend/tests/db/test_constraints.py.
+Work: STRICT tables per design §3 (users, clips), PRAGMA foreign_keys=ON and
+journal_mode=WAL per connection, refuse sqlite < 3.37, idempotent seed of
+user-1/Demo User, SHA-256 on read-back, atomic replace for one upload slot and
+one recording slot, parse_clip_id.
+Gate:
+  backend/.venv/bin/python -m pytest backend/tests/db -q → green
+  backend/.venv/bin/python -m pytest tests/api -q -k "basics or persistence"
+    → still red (endpoints absent)
+
+────────────────────────────────────────────────────────────────────────────
+TASK 4 — FFprobe/FFmpeg validation and sample-derived duration
+────────────────────────────────────────────────────────────────────────────
+Files: backend/app/audio_validation.py, backend/tests/unit/test_audio_validation.py.
+Work: ffprobe container family; strict decode with -xerror, streamed byte count,
+30 s upload / 120 s recording timeouts (env-overridable for tests); derive
+duration from decoded sample count, unrounded; reasons CONTENT_FORMAT_MISMATCH,
+NO_AUDIO_STREAM, UNDECODABLE, DECODE_TIMEOUT, UNSUPPORTED_CONTAINER,
+INVALID_DURATION; missing binaries → 503 DECODER_UNAVAILABLE.
+Gate:
+  backend/.venv/bin/python -m pytest backend/tests/unit -q → green
+
+────────────────────────────────────────────────────────────────────────────
+TASK 5 — E1 health, E2 current user, test-only reset
+────────────────────────────────────────────────────────────────────────────
+Files: backend/app/api/system.py.
+Work: GET /api/health (DB check + ffprobe lookup), GET /api/users/me,
+POST /api/test/reset registered only when YAPPIFY_TEST_MODE=1 and
+include_in_schema=False.
+Gate:
+  backend/.venv/bin/python -m pytest tests/api -q -k "basics or health"
+    → 1 passed (test_ac01_ac07_basics)
+
+────────────────────────────────────────────────────────────────────────────
+TASK 6 — E3 upload, E4 current upload, E5 delete (VR-01)
+────────────────────────────────────────────────────────────────────────────
+Files: backend/app/api/uploads.py, backend/tests/property/test_upload_sequences.py.
+Work: 201 + Location on success; ordered checks ownership → declared format →
+size → readable → actual format/decodability → duration → persist; 415 on
+declared-format failure, 413 above 20,971,520 bytes, 422 INVALID_AUDIO reasons,
+422 DURATION_LIMIT > 60 s, idempotent 204 delete.
+Gate:
+  backend/.venv/bin/python -m pytest tests/api/test_ac07_uploads.py -q → green
+
+────────────────────────────────────────────────────────────────────────────
+TASK 7 — E6 recording, E7 current recording (VR-02)
+────────────────────────────────────────────────────────────────────────────
+Files: backend/app/api/recordings.py.
+Work: POST /api/recordings accepts WebM/Ogg/MP4/WAV/MP3 containers, no 60 s cap,
+50 MiB cap (52,428,800 bytes), MIME derived from content, ≥ 0 s with at least
+one decodable sample, one current recording per user coexisting with the upload.
+Gate:
+  backend/.venv/bin/python -m pytest tests/api/test_ac01_recordings.py -q → green
+
+────────────────────────────────────────────────────────────────────────────
+TASK 8 — E8 audio delivery, coexistence, persistence, full suite green
+────────────────────────────────────────────────────────────────────────────
+Files: backend/app/api/clips.py.
+Work: GET /api/clips/{clipId}/audio returns the stored bytes with stored
+mime_type, exact Content-Length, Cache-Control: no-store; 404 for malformed,
+unknown or non-owned ids; SHA-256 verified on read (mismatch → 500
+STORAGE_FAILED); no Range support.
+Gate:
+  backend/.venv/bin/python -m pytest tests/api -q → 75 passed
+  cd frontend && npm test → 43 passed
+  git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance
+    → empty
+  Save the run to evidence/final/green.txt.
+
+────────────────────────────────────────────────────────────────────────────
+STOP CONDITIONS (report, do not work around)
+- Any locked test appears to contradict docs/backend-design.md.
+- A change would need a contract edit, a new dependency, or a protected file.
+- A gate fails twice for the same reason; report the exact error and stop.
