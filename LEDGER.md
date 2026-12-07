@@ -1148,3 +1148,28 @@ risk: Endpoints E1–E8 and SQLite repository (`db.py`) are not yet implemented,
 
 commit: `Task 4d-2 (AC-01, AC-07): add backend scaffolding, config, schemas, and error envelope`.
 
+## Entry 58
+
+artifact: Final Milestone Task 4d-3 (AC-01, AC-07; INV-01..03, INV-07..11, INV-13, INV-16..18): SQLite STRICT schema, connection PRAGMA setup, idempotent user seed, `parse_clip_id`, atomic clip repository with SHA-256 read-back verification, and database constraint tests. New files: `backend/app/db.py`, `backend/tests/__init__.py`, `backend/tests/db/__init__.py`, `backend/tests/db/test_constraints.py`. Changed: `LEDGER.md` (this entry). No locked test files, frontend files, `main.py`, or `backend/data/*.db` files were created or modified.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-06. Python 3.14.10 (`backend/.venv/bin/python`, `sqlite3`, `pytest==9.2.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: Pre-approved Task 3 from `docs/plans/backend-plan.md` ("Task 4d-3 (AC-01, AC-07)" brief).
+
+review:
+- Implemented `backend/app/db.py` with `ensure_sqlite_version()` (`>= (3, 37, 0)`), `connect()` (`isolation_level=None`, `PRAGMA busy_timeout = 5000`, `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`), `init_db()` (exact `users` and `clips` STRICT DDL from `docs/backend-design.md` §3 and idempotent `'user-1'` / `'Demo User'` seed), `parse_clip_id()` (`^clip-[1-9][0-9]{0,18}$` bounded to signed 64-bit positive integers), `replace_clip()` (`BEGIN IMMEDIATE` delete + insert + pre-commit BLOB read-back and SHA-256 verification), `get_current_clip()`, `delete_current_clip()`, `get_clip_audio()` (re-hashes BLOB and raises `500 STORAGE_FAILED` on mismatch), `get_user()`, `check_health()`, and `reset_db()`.
+- Implemented `backend/tests/db/test_constraints.py` (24 tests) covering SQLite version guard and PRAGMAs, idempotent seed and user CHECKs (INV-16), FK + ON DELETE CASCADE (INV-01), one-slot UNIQUE and strictly increasing AUTOINCREMENT replacement (INV-02, INV-03, INV-11), BLOB type/length and source byte caps (INV-06, INV-07), status CHECK (INV-09), filename-by-source CHECK (INV-13), source/sha256/duration/STRICT type checks (INV-17), MIME checks by source (INV-04, INV-18), SHA-256 read-back rollback and read corruption detection (INV-08, INV-10), and `parse_clip_id` edge cases.
+- Initial `test_inv17` draft used `"8"` in an `INTEGER` column, which SQLite `STRICT` affinity-coerces to `8`; updated the test to assert non-coercible values (`"eight"` in `INTEGER`, `b"audio/wav"` in `TEXT`), confirming `STRICT` rejection.
+
+checks (2026-12-06):
+- `backend/.venv/bin/python -m pytest backend/tests/db -q` -> exit 0 (`24 passed in 0.53s`).
+- `backend/.venv/bin/python -m pytest tests/api -q` -> exit 1 (`66 failed, 9 passed, 1 warning in 19.47s`; unchanged from Task 4d-2 baseline; `test_ac01_ac07_persistence.py` failed as expected).
+- `cd frontend && npm test` -> exit 0 (**43 passed** in 7.1s).
+- Not run: `npm run test:coverage`.
+
+evidence: S-1, AC-01; S-7, AC-07; `docs/plans/backend-plan.md` Task 3; `docs/backend-design.md` §3, §5, §8.
+
+risk: `init_db()` is not yet wired into `app.main` lifespan (scheduled for Task 5), so `tests/api/` endpoints remain unmounted (66 failed, 9 passed).
+
+commit: `Task 4d-3 (AC-01, AC-07): add SQLite STRICT schema, seed, and atomic clip repository`.
+
