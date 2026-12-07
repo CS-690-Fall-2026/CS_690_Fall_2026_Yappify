@@ -1478,6 +1478,33 @@ risk: None beyond existing scope notes: `frontend/scripts/coverage.mjs` measures
 
 commit: Not committed (working tree).
 
+## Entry 69
+
+artifact: Property-based API sequence test for recordings and slot coexistence (AC-01, AC-07; INV-03, INV-08, INV-09, INV-13, INV-14, INV-18). New file: `backend/tests/property/test_recording_sequences.py` (`test_recording_sequence_invariants`, `@settings(max_examples=15, deadline=None)`). Changed: `LEDGER.md` (this entry). No changes to `backend/app/`, `tests/api/`, `tests/characterization/`, `frontend/`, or protected files.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-07. Python 3.14.10 (`hypothesis==6.170.28`, `pytest==9.2.0`, `pytest-cov==7.1.0`), `ffmpeg`, Playwright (`npm test` in `frontend/`).
+
+prompts: User request ("Write at least one property-based test that sends a random sequence of valid and invalid requests to your API, against a fresh test database, and checks one INV rule after every request. Name the rule's INV ID in a comment.") followed by explicit plan approval ("ok").
+
+review:
+- Added `backend/tests/property/test_recording_sequences.py` generating random sequences (`1`–`10` steps) across 10 valid and invalid actions (`rec_valid_webm`, `rec_valid_wav`, `rec_valid_wav_octet`, `rec_non_audio_415`, `rec_empty_400`, `rec_corrupt_422`, `rec_unsupported_container_422`, `rec_mime_mismatch_422`, `upload_valid_wav`, `upload_delete`), each run against a fresh temporary SQLite database via `create_app(Settings(db_path=...))`.
+- Checked explicitly commented invariant assertions after every request: `# INV-03` (at most one current recording and one current upload row in SQLite, `GET /api/recordings/current` and `GET /api/uploads/current` parity, rejected recording preservation, and recording/upload slot isolation), `# INV-08` (exact byte round-trip via `GET /api/clips/{clipId}/audio`), `# INV-09` (`status == "unpublished"`), `# INV-13` (`original_filename is None` / `"fileName" not in body`), `# INV-14` (finite `durationSeconds >= 0`), and `# INV-18` (content-derived recording `mimeType` in allowed set).
+
+checks (2026-12-07):
+- `cd backend && python -m pytest tests/property -v` -> exit 0 (`2 passed, 1 warning in 16.83s`).
+- `cd backend && python -m pytest --cov=app --cov-report=term-missing` -> exit 0 (`55 passed, 1 warning in 53.04s`; `TOTAL 773 stmts, 0 miss, 100%`; `Required test coverage of 80.0% reached. Total coverage: 100.00%`).
+- `python -m pytest tests/api -q` -> exit 0 (`75 passed, 1 warning in 22.74s`).
+- `cd frontend && npm test` -> exit 0 (`43 passed (5.3s)`).
+- `git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance` -> exit 0 (empty).
+- Not run: `cd frontend && npm run test:coverage` (no frontend changes).
+
+evidence: S-1, AC-01; S-7, AC-07; `docs/backend-design.md` §3–§8; `backend/tests/property/test_recording_sequences.py`.
+
+risk: Module-level fixture generation uses `ffmpeg` on `PATH` once at import time; running `backend/tests/property/` under the outer `test_backend_coverage_meets_80_percent_minimum` gate runs Hypothesis examples twice (~53 s total for `cd backend && python -m pytest`).
+
+commit: Not committed (working tree).
+
+
 
 
 
