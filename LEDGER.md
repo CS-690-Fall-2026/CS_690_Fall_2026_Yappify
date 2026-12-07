@@ -1232,3 +1232,31 @@ risk: Endpoints E3–E8 are not yet implemented, so 65 of 75 tests in `tests/api
 
 commit: `Task 4d-5 (AC-01, AC-07): add E1 health, E2 current user, and test-mode reset endpoints`.
 
+## Entry 61
+
+artifact: Final Milestone Task 4d-6 (AC-07; INV-02, INV-04..13, VR-01): upload endpoints E3 (`POST /api/uploads`), E4 (`GET /api/uploads/current`), E5 (`DELETE /api/uploads/current`), and Hypothesis property tests for random upload/delete sequences. New files: `backend/app/api/uploads.py`, `backend/tests/property/__init__.py`, `backend/tests/property/test_upload_sequences.py`. Modified: `backend/app/main.py` (included `uploads_router`), `LEDGER.md` (this entry). No changes to `db.py`, `audio_validation.py`, `schemas.py`, locked tests, or frontend files.
+
+tool: Antigravity (Gemini 4 Hydrogen High), 2026-12-06. Python 3.14.10 (`backend/.venv/bin/python`, `fastapi==0.165.2`, `hypothesis==6.170.28`, `pytest==9.2.0`), Playwright (`npm test` in `frontend/`).
+
+prompts: Pre-approved Task 6 from `docs/plans/backend-plan.md` ("Task 4d-6 (AC-07)" brief).
+
+review:
+- Implemented `backend/app/api/uploads.py`:
+  - `POST /api/uploads` (E3) parses `fileName` and `ownershipConfirmed` inside the handler in exact VR-01 order (step 0 `VALIDATION_ERROR` with `details.fields` before step 1 `OWNERSHIP_NOT_CONFIRMED`, before body read; step 2 declared format via `validate_upload_declared_format` -> `415 UNSUPPORTED_FORMAT`; step 3 `Content-Length` + streaming `request.stream()` limit `20,971,520` B aborting before full buffering -> `413 FILE_TOO_LARGE`; step 4 empty/disconnected body -> `400 UPLOAD_FAILED`; steps 5–6 `validate_upload_audio` in threadpool -> `422 INVALID_AUDIO` / `DURATION_LIMIT`; step 7 `db.replace_clip` atomic SHA-256-verified replace -> `201 UploadClipResponse` + `Location: /api/uploads/current`). OpenAPI parameters and binary `requestBody` are declared via `openapi_extra` so FastAPI does not reorder VR-01.
+  - `GET /api/uploads/current` (E4) returns `200 UploadClipResponse` or `404 CLIP_NOT_FOUND`.
+  - `DELETE /api/uploads/current` (E5) idempotently deletes only `source='upload'` and returns `204`.
+- Implemented `backend/tests/property/test_upload_sequences.py` using `hypothesis` (`max_examples=12`) over random sequences of valid, unconfirmed, unsupported-format, empty, corrupt, over-duration, and delete requests against a fresh SQLite DB with a pre-seeded recording, asserting `INV-02`, `INV-03`, `INV-04`, `INV-05`, `INV-07`, `INV-09`, `INV-10`, `INV-11`, `INV-12`, and `INV-13`.
+
+checks (2026-12-06):
+- `backend/.venv/bin/python -m pytest tests/api/test_ac07_uploads.py -q` -> exit 1 (`3 failed, 36 passed, 1 warning in 10.82s`; the 3 failures — `test_ac07_valid_upload_saved_and_playable_unpublished`, `test_ac07_rejection_preserves_current_upload`, and `test_ac07_second_upload_replaces_with_new_id` — failed exclusively on the `GET /api/clips/{id}/audio` 404 from not-yet-implemented E8).
+- `backend/.venv/bin/python -m pytest tests/api -q` -> exit 1 (`28 failed, 47 passed, 1 warning in 18.03s`; all remaining 28 failures are E6 recording and E8 audio-fetch tests).
+- `backend/.venv/bin/python -m pytest backend/tests -q` -> exit 0 (`33 passed, 1 warning in 8.38s` across `db`, `unit`, and `property`).
+- `cd frontend && npm test` -> exit 0 (**43 passed** in 7.4s).
+- Not run: `npm run test:coverage`.
+
+evidence: S-7, AC-07; `docs/plans/backend-plan.md` Task 6; `docs/backend-design.md` §4 VR-01, §5 E3–E5.
+
+risk: E8 (`GET /api/clips/{clipId}/audio`) is not implemented until Task 8, leaving 3 upload-suite tests failing at the E8 audio-fetch step.
+
+commit: `Task 4d-6 (AC-07): add E3-E5 upload endpoints (VR-01) and upload sequence property tests`.
+

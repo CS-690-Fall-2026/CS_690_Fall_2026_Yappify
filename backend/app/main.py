@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request, Response
 from app import db
 from app.api.system import router as system_router
 from app.api.system import test_router as test_system_router
+from app.api.uploads import router as uploads_router
 from app.config import Settings, load_settings
 from app.errors import error_response, register_exception_handlers
 
@@ -45,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     db.init_db(resolved_settings.db_path)
     register_exception_handlers(app)
     app.include_router(system_router)
+    app.include_router(uploads_router)
 
     if resolved_settings.test_mode:
         _register_test_fault_middleware(app)
