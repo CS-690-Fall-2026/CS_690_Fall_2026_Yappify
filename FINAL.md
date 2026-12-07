@@ -11,6 +11,7 @@
 | 6c. Backend mutation score | `backend/pyproject.toml` (`[tool.mutmut]`), `backend/tests/unit/test_mutation_kills.py`, `evidence/final/mutation-backend.txt`, `FINAL.md` §6 |
 | Traceability matrix | `FINAL.md` §7 (`S-1`/`AC-1`, `S-7`/`AC-7`) |
 | 5b. Backend swap | `frontend/src/data/clips.ts`, `frontend/src/data/api.ts`, `frontend/src/components/{UploadClip,AudioRecorder}.tsx`, `tests/characterization/clips.characterization.spec.ts`, `evidence/final/characterization-after.txt`, `FINAL.md` §8 |
+| 5c. Contract check | `evidence/final/contract-check.md` (unaltered contract-checker report), `FINAL.md` §9 |
 
 
 ## 2. Team Roles
@@ -436,3 +437,43 @@ The 1 warning in both pytest runs is the existing `StarletteDeprecationWarning` 
 | Toolchain | FFmpeg/FFprobe 8.0.1 failed WebM/Opus validation on macOS; 9.1 passed all backend and API tests. Intermediate versions remain unverified (D21). Python versions differ across machines (D22). |
 | Coverage scope | `api.ts` and the two components are exercised but not measured (C5). |
 | AGENTS.md | Still describes the characterization suite as frozen; a team-approved follow-up is recommended (§8.5, D17). |
+
+## 9. Deliverable 5c — Contract Check (S-1 / AC-01, S-7 / AC-07)
+
+The existing contract-checker agent compared the connected page and the backend with the API contract, `docs/backend-design.md`. Its report is saved unaltered as `evidence/final/contract-check.md`.
+
+### 9.1 How the check was run
+
+| Item | Value |
+|---|---|
+| Agent | `.agents/agents/contract-checker/agent.md` (Task 4a; unchanged). Read-only tools only (`view_file`, `list_dir`, `find_by_name`, `grep_search`), `permissionMode: plan`. |
+| Tool | Antigravity CLI (`agy`), invoked by Claude Code (`claude-opus-5-5`) with the student's approval |
+| Command | `agy --agent contract-checker --mode plan --print-timeout 540s --output-format text -p "<brief>"`, from the repository root |
+| Brief | Neutral scope only: the reviewed commit, S-1/AC-01 and S-7/AC-07, the page files (`App.tsx`, `AudioRecorder.tsx`, `UploadClip.tsx`, `UploadedClipView.tsx`, `clips.ts`, `api.ts`, `vite.config.ts`), `backend/app/`, and the contract. Known discrepancies were not mentioned. The verbatim brief is in `prompts/final-5c-contract-check.txt`. |
+| Reviewed commit | `4f662835098cad3b3e87e92ff3849cc1eddcb717` |
+| Result | Attempt 3, 2026-12-07T23:21:29Z: exit 0, empty stderr. Model not reported in the output. Attempts 1 and 2 failed Antigravity's account eligibility check before the agent started; the student then switched the CLI to a personal Google account. No substitute agent was used. |
+| Evidence | `evidence/final/contract-check.md`, byte-identical to the agent's stdout (sha256 `6b1a98695d1e679c0d691a1221bb20af0d2cfcb222659fb32c6de8b6f7f8597e`) |
+
+### 9.2 Verdict and findings
+
+**Verdict: PASS. Findings: none (`"findings": []`).**
+
+No finding needed a fixed or rejected response, so there are no fix commits and no rejection reasons.
+
+### 9.3 Checking the PASS against known discrepancies
+
+A pass from a model can miss things. We therefore compared the verdict with the backend/contract discrepancies already recorded as open in §8.7. This was a targeted check, not a second full contract review, and **none of the items below is an agent finding**.
+
+| Item | Assessment | Resolution |
+|---|---|---|
+| **D2: `X-Test-Fault` middleware** | **A real discrepancy the checker missed.** `backend/app/main.py:18-22` installs a fault-injection middleware for the `X-Test-Fault` request header when `YAPPIFY_TEST_MODE=1`. `docs/backend-design.md` does not mention it, although it does document the other test-only addition, `POST /api/test/reset` (lines 209 and 418). It affects test mode only, and the page never sends the header. | **Flagged for team resolution** (not rejected). Either the team amends the contract to document the header next to the test reset route, or it records a decision that test-only middleware stays outside the contract. No backend or frontend code change is needed. The contract is changed only after the team decides (AGENTS.md). |
+| D5: 415 `details` for uploads | Not a mismatch: the contract makes `details.reason` optional (`{ "reason"?: … }`, line 175), so `null` for uploads matches. | No action. |
+| D6–D7: probe-failure reason, zero-sample rule | Wording or clarity items in the contract. Page, backend and contract do not disagree, and the page maps every `INVALID_AUDIO` the same way. | Stay open as documentation items (§8.7). |
+| D8: recording 413 message | Not a mismatch. A recording over 50 MiB receives "Audio files must be 20 MB or smaller.", but this follows the contract's own rule that `message` reuses the frontend's text (§5). Page, backend and contract agree, and the recorder shows its own text. | Stays open as a contract-clarity item (§8.7). |
+
+### 9.4 Limitations
+
+- **The review was static.** The agent stated that it only read files: it ran no commands or tests, and did not verify runtime behavior, OpenAPI generation (`/openapi.json`, `docs/openapi.json`), Vite proxy forwarding, FFmpeg/FFprobe execution, or Git metadata.
+- **What the static review does not cover:** runtime behavior, persistence after a backend restart, and real-browser recording. Runtime contract behavior is covered separately by the 75 API acceptance tests and the 5b frontend suites (§8.6). The manual backend-restart and real-microphone checks listed in §8.6 remain **not executed**.
+- **Scope:** the agent read some frontend files beyond the brief (`frontend/src/audio/*`, `frontend/src/utils/formatDuration.ts`). One run is recorded; repeated runs of a model may give different results.
+- **Local paths in the evidence:** the report contains `file:///` links with local absolute paths. They were left unaltered.

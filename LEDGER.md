@@ -1656,3 +1656,55 @@ risk:
 - The evidence contains local absolute paths in pytest warnings, unaltered.
 
 commit: `Task 6-fix (AC-01, AC-07): scope decoder BlockingIOError injection to decoder pipes in audio validation edge test`.
+
+## Entry 74
+
+artifact: Final Milestone Deliverable 5c (AC-01, AC-07), contract check. New: `evidence/final/contract-check.md` (the contract-checker's stdout, byte-for-byte; sha256 `6b1a98695d1e679c0d691a1221bb20af0d2cfcb222659fb32c6de8b6f7f8597e`) and `prompts/final-5c-contract-check.txt`. Modified: `FINAL.md` (5c index row, new §9) and `LEDGER.md` (this entry). No application code, tests, contract, agent definitions, permission files or other evidence changed.
+
+tool:
+- Review: the Antigravity CLI (`agy`) running the existing agent `.agents/agents/contract-checker/agent.md` (Task 4a; unchanged; read-only tools, `permissionMode: plan`). The model was not reported in the agent's output.
+- Invocation, evaluation and documentation: Claude Code 2.1.337, model `claude-opus-5-5` (Claude Opus 5.5), 2026-12-07, with the student's approval of option A.
+- Reviewed commit: `4f662835098cad3b3e87e92ff3849cc1eddcb717` (main).
+
+invocation (repository root; the brief is recorded verbatim in Part B of the prompt record):
+`agy --agent contract-checker --mode plan --print-timeout 540s --output-format text -p "<brief>"`
+- The brief was neutral: commit, stories, page files, `backend/app/` and the contract only. Known discrepancies were not mentioned.
+
+attempts:
+- Attempt 1, 2026-12-07T23:13:46Z–23:13:52Z: exit 1, empty stdout. stderr: "error: Eligibility check failed: This Google Workspace account can't use Antigravity for individuals. Sign in with a personal Google Account, or sign in with a business account and a Google Cloud project. For details, see https://antigravity.google/docs/workspace."
+- Attempt 2, after the student reported signing in with a personal Google account, 2026-12-07T23:16:09Z–23:16:11Z: exit 1, empty stdout, identical stderr. The CLI was still using the Workspace account.
+- Attempt 3, after the student switched the Antigravity CLI to a personal Google account, 2026-12-07T23:21:29Z–23:22:33Z: exit 0, empty stderr, 2,996 bytes of stdout. `git status` was unchanged by the run.
+- No substitute agent was used at any point.
+
+prompts: `prompts/final-5c-contract-check.txt`. Part A holds all 10 of the student's messages for 5c, verbatim, including the commit approval and commit conditions. Part B holds the exact delegation brief, which is byte-identical to the one passed with `-p`.
+
+review:
+- Agent result: verdict PASS, zero findings. No fixed or rejected responses were required, so there are no fix commits.
+- Agent's stated limitations: static, read-only file inspection; no commands, runtime behavior, OpenAPI generation, proxy forwarding, FFmpeg execution or Git metadata verified. It also read `frontend/src/audio/*` and `frontend/src/utils/formatDuration.ts`, beyond the brief.
+- Checking the PASS (Claude Code, a targeted check against the open discrepancies in FINAL.md §8.7, not a second full review):
+  - D2 (`X-Test-Fault` test-mode middleware at `backend/app/main.py:18-22`, absent from `docs/backend-design.md`) is a real discrepancy the checker missed.
+  - D5 is not a mismatch: `details.reason` is optional in the contract.
+  - D6–D8 are contract-clarity items on which page, backend and contract agree.
+  - None of these is presented as an agent finding.
+- Student decisions: chose option A, with one commit per accepted fix (none were needed); required a neutral brief and no substitute agent; switched the CLI account after attempts 1–2; approved flagging D2 for team resolution (contract amendment, or a recorded decision that test-only middleware stays outside the contract) rather than rejecting it; approved the FINAL.md §9 outline and a documentation-only completion.
+
+checks (2026-12-07):
+- `cmp` of the agent's stdout against `evidence/final/contract-check.md`: identical. The brief in the prompt record is identical to the delegated brief.
+- `git diff --check`: exit 0.
+- `git diff --exit-code final-tests-locked -- tests/api frontend/tests/acceptance`: exit 0.
+- `git diff --exit-code m2-tests-locked -- frontend/tests/acceptance`: exit 0.
+- `git diff --exit-code HEAD -- docs backend frontend tests .agents agent AGENTS.md README.md .gitignore`: exit 0 (contract, code, tests and agent definitions unchanged).
+- `cd frontend && npm test`: exit 0, 60 passed (51.3 s).
+- Demo DB `backend/data/yappify.db` before and after: sha256 `08ff520b60295297e42e4d3dffdd4eaf880226fffcbba3cbe8750b88a4a49693`, mtime 1796651594, 24576 bytes. Unchanged.
+- Changed files: exactly `FINAL.md`, `LEDGER.md`, `evidence/final/contract-check.md`, `prompts/final-5c-contract-check.txt`.
+- Not run (documentation-only change): backend, API and characterization suites.
+
+evidence: S-1, AC-01; S-7, AC-07; `evidence/final/contract-check.md`; FINAL.md §9; `docs/backend-design.md` §4, §5, §7 (unchanged).
+
+risk:
+- A single static model review; a PASS does not prove the absence of contract drift. D2 shows it can miss items.
+- Runtime behavior, persistence after a backend restart, and real-microphone recording were not verified by this check.
+- D2 stays open until the team decides.
+- The evidence contains local absolute paths (`file:///` links), left unaltered.
+
+commit: not yet committed (awaiting student review). Proposed message: `Task 5c (AC-01, AC-07): record contract-checker report and answer findings`.

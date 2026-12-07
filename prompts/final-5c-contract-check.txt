@@ -1,0 +1,211 @@
+Final Milestone Deliverable 5c - Check the contract (S-1 / AC-01, S-7 / AC-07)
+Tool: Claude Code 2.1.337, model claude-opus-5-5, which invoked the Antigravity contract-checker agent.
+Part A: all of the student's messages for 5c (10), verbatim and in chronological order, extracted programmatically from the
+session transcript (paste wrappers removed). Assistant responses and tool output are not included.
+Part B: the exact brief passed to the contract-checker with -p (identical in all three attempts).
+
+#################### PART A - STUDENT PROMPTS ####################
+
+==================================================================
+1. 5c planning request (read-only)
+Timestamp (UTC): 2026-12-07T23:06:47.752Z
+==================================================================
+
+Prepare a read-only plan for Deliverable 5c — Check the contract.
+
+Assignment requirements:
+
+"Have contract-checker compare the connected page with the backend and the contract, and save its report as evidence/final/contract-check.md. In FINAL.md, answer every finding: fixed, with the commit SHA, or rejected, with a one-line reason. The checker is a model and some findings will be wrong; rejecting a wrong one with a reason is the right call."
+
+Deliverable 5b is complete and pushed. All 242 tests pass following the separate backend test compatibility fix.
+
+For the plan:
+
+1. Read AGENTS.md and locate the existing contract-checker agent definition.
+2. Determine how to invoke the contract-checker agent in Claude Code.
+3. Identify the frontend API calls, backend implementation, and authoritative API contract for S-1 / AC-01 and S-7 / AC-07.
+4. Propose how to delegate the independent contract review.
+5. Explain how the actual agent report will be saved to evidence/final/contract-check.md.
+6. Explain how each finding will be evaluated and answered in FINAL.md.
+7. Identify the required provenance ledger entry, prompt record, verification commands, and proposed commits.
+
+Keep the scope strictly limited to 5c. Do not assume every finding requires a fix. Do not modify code or repository files, stage, commit, or push until I approve the plan.
+
+Leave LEDGER-conflict-backup.txt untouched.
+
+==================================================================
+2. Choice of option A (run the existing Antigravity contract-checker)
+Timestamp (UTC): 2026-12-07T23:11:58.497Z
+==================================================================
+
+A
+
+==================================================================
+3. Approval of option A with conditions
+Timestamp (UTC): 2026-12-07T23:12:13.462Z
+==================================================================
+
+I approve option A, using the existing Antigravity contract-checker agent, with one separate commit per accepted fix.
+
+Proceed with the following conditions:
+
+1. Invoke the existing contract-checker in read-only plan mode. Do not modify agent definitions or permissions.
+2. Give the agent a neutral review brief without revealing known discrepancies or anticipated findings.
+3. Preserve the actual agent output unaltered in evidence/final/contract-check.md.
+4. Record the exact invocation, prompt, tool, model if available, reviewed commit SHA, and execution result.
+5. If authentication fails or the output is incomplete, stop and report the blocker. Do not automatically substitute another agent.
+6. Evaluate every finding independently and present a triage table for my approval.
+7. Do not reject a legitimate finding solely because it requires team approval or a contract amendment. Flag it for resolution.
+8. Do not implement fixes until I approve the individual findings.
+9. Preserve locked acceptance tests, existing evidence, Git tags, and all unrelated files.
+10. Record accurate AI provenance and preserve the actual prompts.
+
+Keep the scope limited to Deliverable 5c.
+
+Do not stage, commit, or push until I review the actual contract-checker report and proposed responses.
+
+Leave LEDGER-conflict-backup.txt untouched.
+
+==================================================================
+4. Message sent after the first failed attempt
+Timestamp (UTC): 2026-12-07T23:14:32.874Z
+==================================================================
+
+agy
+
+==================================================================
+5. Retry after reported personal-account sign-in
+Timestamp (UTC): 2026-12-07T23:15:09.909Z
+==================================================================
+
+I have signed in to Antigravity using a personal Google account.
+
+Retry the original contract-checker invocation using the same neutral brief, reviewed commit SHA, and read-only plan mode.
+
+Record the previous failed authentication attempt in the provenance ledger.
+
+If successful, preserve the actual agent report unaltered and present the findings for review.
+
+Do not implement fixes, stage, commit, or push.
+
+==================================================================
+6. Investigation of Antigravity CLI account switching
+Timestamp (UTC): 2026-12-07T23:16:58.314Z
+==================================================================
+
+Investigate how to switch the authenticated Google account specifically within the Antigravity CLI.
+
+Inspect the available agy authentication, login, logout, and account-switching commands using its help documentation.
+
+Do not delete credentials, modify authentication configuration, or expose authentication tokens.
+
+Provide the exact steps I need to perform manually to authenticate with my personal Google account.
+
+Do not retry the contract-checker until authentication is confirmed. Do not commit or push.
+
+==================================================================
+7. Retry after switching the Antigravity CLI account
+Timestamp (UTC): 2026-12-07T23:20:55.249Z
+==================================================================
+
+I have successfully switched the Antigravity CLI to my personal Google account. Retry the original contract-checker invocation using the same neutral brief and read-only plan mode.
+
+==================================================================
+8. Approval of D2 handling and FINAL.md section 9; documentation-only completion
+Timestamp (UTC): 2026-12-07T23:27:38.946Z
+==================================================================
+
+I approve the proposed handling of D2 and the FINAL.md §9 outline.
+
+Proceed with the documentation-only completion of Deliverable 5c.
+
+1. Preserve evidence/final/contract-check.md byte-for-byte.
+2. Add the 5c index row and FINAL.md §9.
+3. Record the actual PASS verdict and zero findings. State that no fixed or rejected responses were required.
+4. Document D2 separately as a known discrepancy missed by the checker and flagged for team resolution.
+5. Record the assessment of D5–D8 without presenting them as agent findings.
+6. Document the agent's inspection limitations. Do not claim that the static review verified runtime behavior or backend-restart persistence.
+7. Complete LEDGER Entry 74 with accurate provenance, all three invocation attempts, verification results, and student decisions.
+8. Create prompts/final-5c-contract-check.txt with the actual prompts and exact delegation brief.
+9. Run the approved verification checks and frontend sanity test.
+
+Only these four files may change:
+
+- evidence/final/contract-check.md
+- FINAL.md
+- LEDGER.md
+- prompts/final-5c-contract-check.txt
+
+Present the final diff and verification results for review.
+
+Do not stage, commit, push, modify application code, change the contract, or begin Deliverable 5d.
+
+==================================================================
+9. Commit approval for Deliverable 5c
+Timestamp (UTC): 2026-12-07T23:45:45.018Z
+==================================================================
+
+Approved. Commit Deliverable 5c with the proposed label.
+
+Ensure Entry 74 accurately records all AI assistance and that the prompt record is complete.
+
+Stage exactly these four files by their explicit paths:
+
+- FINAL.md
+- LEDGER.md
+- evidence/final/contract-check.md
+- prompts/final-5c-contract-check.txt
+
+Run git diff --cached --check and verify exactly four files are staged.
+
+Commit with the message:
+
+Task 5c (AC-01, AC-07): record contract-checker report and answer findings
+
+Report the commit SHA, git status, and git log --oneline -3.
+
+Do not push yet, modify tags, amend previous commits, or touch LEDGER-conflict-backup.txt.
+
+==================================================================
+10. Commit conditions for Deliverable 5c
+Timestamp (UTC): 2026-12-07T23:50:22.763Z
+==================================================================
+
+Proceed with the approved commit, but ensure the commit executes only if:
+
+- The original report remains byte-identical.
+- Exactly four approved files are staged.
+- git diff --cached --check exits 0.
+- No protected files or backup files are staged.
+
+Stop if any verification fails.
+
+Use the proposed commit message and report the commit SHA, Git status, and latest three commits.
+
+Do not push.
+
+#################### PART B - CONTRACT-CHECKER DELEGATION BRIEF ####################
+
+Command (repository root): agy --agent contract-checker --mode plan --print-timeout 540s --output-format text -p "<brief below>"
+Attempts: 2026-12-07T23:13:46Z (exit 1), 23:16:09Z (exit 1), 23:21:29Z (exit 0; saved as evidence/final/contract-check.md)
+
+----- begin brief -----
+Run your contract check on this repository at commit 4f662835098cad3b3e87e92ff3849cc1eddcb717 (branch main).
+
+Stories in scope: S-1 / AC-01 (record audio) and S-7 / AC-07 (upload audio).
+
+Connected page (frontend):
+- frontend/src/App.tsx
+- frontend/src/components/AudioRecorder.tsx
+- frontend/src/components/UploadClip.tsx
+- frontend/src/components/UploadedClipView.tsx
+- frontend/src/data/clips.ts
+- frontend/src/data/api.ts
+- frontend/vite.config.ts
+
+Backend: backend/app/ (main.py, api/*.py, schemas.py, errors.py, audio_validation.py, db.py, config.py).
+
+Contract: docs/backend-design.md.
+
+Follow your verification scope, review procedure, and finding requirements exactly. Stay read-only. Return your JSON report, followed by any inspection limitations.
+----- end brief -----
