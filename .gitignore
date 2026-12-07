@@ -1,1 +1,19 @@
+# Python
 __pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+backend/.venv/
+.venv/
+
+# SQLite database and WAL side files
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+
+# macOS metadata
+.DS_Store
