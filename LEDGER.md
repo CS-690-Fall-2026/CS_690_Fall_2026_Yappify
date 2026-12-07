@@ -1320,3 +1320,31 @@ risk: Frontend (`frontend/src/`) still uses legacy synchronous `clips.ts` until 
 
 commit: `Task 4d-8 (AC-01, AC-07): add E8 clip audio delivery and achieve 75/75 API green`.
 
+## Entry 64
+
+artifact: Final Milestone 4d reviewer evidence — `evidence/final/review-backend.md` (10 KB, 51 lines: JSON verdict block plus an area-by-area summary). Reviewer run by the student with `agy --agent reviewer`; output captured with `tee` because the subagent is read-only (`permissionMode: plan`). Changed: `LEDGER.md` (this entry). No application code or test changed.
+
+tool: Antigravity reviewer subagent (`name: reviewer`, plan mode), 2026-12-06; captured by the student. Reviewed range: the backend as committed at `86ed6be` (`backend/app/**`, `backend/tests/**`) against `docs/backend-design.md` §3–§7.
+
+prompts: The 4d reviewer brief supplied in this session: review the committed backend against the contract, report only pointable defects with severity/file:line/contract/code/smallest fix, and say explicitly where nothing material was found.
+
+review:
+- Reviewer verdict: **pass**, no blocking defects; validation order (VR-01, VR-02) and full-decode-before-duration confirmed correct.
+- Four minor findings, all adjudicated accepted:
+  1. `_extract_mime_essence` returns `None` for a non-empty malformed `Content-Type` (`;codecs=opus`, whitespace), so VR-02 step 1 / VR-01 step 2 answer as if the header were absent instead of 415 `DECLARED_TYPE_NOT_AUDIO`.
+  2. `_write_temp_audio` creates the temp file with `delete=False` and writes before returning the path; an `OSError` there leaks the file because the caller's `finally` never runs.
+  3. `test_inv08_sha256_readback_and_rollback_preserves_existing` passes a wrong `expected_sha256`, which fails before `BEGIN IMMEDIATE`, so the post-insert read-back and in-transaction rollback are never exercised by that test.
+  4. Missing coverage: VR-02 multi-failure precedence, recording-slot preservation on rejection, and `probe_audio_file` timeout → `DECODE_TIMEOUT`.
+- Rejected none. Findings 1–2 are code fixes, 3–4 are test additions; all are scheduled as Task 8b.
+
+checks (2026-12-06):
+- `wc -l evidence/final/review-backend.md` → 51 lines; `jq`-style structure is a single fenced JSON block with `"verdict": "pass"` and four findings, followed by prose sections.
+- `git status --short` before commit → only `?? evidence/final/review-backend.md` (HEAD `86ed6be`, clean otherwise).
+- Not run: the reviewer itself (executed by the student), and no test rerun (evidence-only change).
+
+evidence: S-1, AC-01; S-7, AC-07; 4d reviewer artifact; `docs/backend-design.md` §4, §6, §8.
+
+risk: The reviewer sees files, not a diff, so it cannot distinguish code written in this milestone from earlier code; its findings therefore have to be checked against the contract by hand. Finding 3 depends on `replace_clip`'s pre-transaction digest check staying where it is; if that check moves, the new test may stop exercising the intended path.
+
+commit: `Task 4d (AC-01, AC-07): record backend reviewer evidence and dispositions`.
+
