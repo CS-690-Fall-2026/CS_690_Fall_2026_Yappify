@@ -1911,3 +1911,28 @@ evidence: Deliverable 7; Deliverable 6a; Deliverable 4f; `evidence/final/fresh-c
 risk: The fresh-clone check ran on the same machine as the development checkout, so a machine-level dependency that the README omits (a globally installed FFmpeg, Chromium cache, or Python build tool) could still hide; a teammate's machine is the real test. The clone ran before the `v1.0` tag, so the tag points at this same commit but the transcript names its SHA, not the tag.
 
 commit: `Task 7 (AC-01, AC-07): record fresh-clone verification and regenerate coverage and green evidence`.
+
+## Entry 82
+
+artifact: Deliverable 3 correction — `docs/architecture.png` replaced (the old image still said the API and database were "Planned", storage "in-memory", uploads "multipart"), new `docs/architecture-slide.png` and `docs/architecture-slide.svg` for the deck, and `docs/architecture.md` rewritten for the implemented system: the S-7 request now runs page → `/api` proxy → FastAPI VR-01 → one SQLite transaction → Blob playback, the quality attributes describe SQLite-backed persistence, and the dead `../src/...` links are corrected to `../frontend/src/...`. Changed: those four files plus `LEDGER.md` (this entry).
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-08. Diagram authored as SVG and rasterised with `rsvg-convert` (2× for slide crispness).
+
+prompts: User: "I think we need an architecture diagram" and "Make sure to actually add pictures of diagrams when they're needed though."
+
+review:
+- Replaced rather than supplemented the old diagram: it asserted four things that are false after 4d–5d, so keeping it as the deliverable-3 image would misstate the system.
+- Checked every claim in the new diagram against code: ports 5173/8000, the VR-01/VR-02 order, the E1–E8 paths, `UNIQUE(owner_id, source)`, the BLOB row with `sha256`, and the `8ecd927` end-to-end verification.
+- Fixed the architecture.md links while there (`../src/...` resolved outside `frontend/`); the paragraph now describes the backend path rather than the M2 in-memory store.
+- Attempted to fill the deck directly; stopped because teammates were inserting slides live (12 → 18 while editing) and the edit target moved under the cursor. The slide asset is committed for a drag-and-drop insert instead.
+
+checks:
+- `rsvg-convert -w 3200 -h 1720` -> PNG rendered; inspected at full size, no clipped labels after two overflow fixes.
+- `grep -c "\.\./src/" docs/architecture.md` -> 0.
+- Not run: the test suites (documentation and image only).
+
+evidence: Deliverable 3 (architecture + diagram); Deliverable 11 (slide asset).
+
+risk: The diagram is hand-authored SVG, not generated from code, so it can drift again if routes or limits change; nothing tests it. The deck still carries the old image on the architecture slide until someone replaces it with `docs/architecture-slide.png`.
+
+commit: `Task 3 (AC-01, AC-07): replace the stale architecture diagram and update architecture.md`.

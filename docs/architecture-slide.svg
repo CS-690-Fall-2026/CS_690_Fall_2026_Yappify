@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="860" viewBox="0 0 1600 860" font-family="Inter, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#15803d"/></marker>
+  </defs>
+  <rect width="1600" height="860" fill="#ffffff"/>
+
+  <!-- Browser -->
+  <rect x="48" y="150" width="360" height="500" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="72" y="196" font-size="30" font-weight="700" fill="#1e3a8a">Browser — React page</text>
+  <text x="72" y="232" font-size="22" fill="#334155">Vite dev server · :5173</text>
+  <rect x="72" y="256" width="312" height="66" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
+  <text x="90" y="284" font-size="24" font-weight="600" fill="#1e3a8a">AudioRecorder</text>
+  <text x="90" y="310" font-size="20" fill="#334155">S-1 · record + local playback</text>
+  <rect x="72" y="334" width="312" height="66" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
+  <text x="90" y="362" font-size="24" font-weight="600" fill="#1e3a8a">UploadClip</text>
+  <text x="90" y="388" font-size="20" fill="#334155">S-7 · pick file, confirm ownership</text>
+  <rect x="72" y="412" width="312" height="86" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
+  <text x="90" y="440" font-size="24" font-weight="600" fill="#1e3a8a">data/api.ts → clips.ts</text>
+  <text x="90" y="466" font-size="20" fill="#334155">one module, named functions,</text>
+  <text x="90" y="490" font-size="20" fill="#334155">fetch('/api/...') + audio Blob</text>
+  <text x="72" y="540" font-size="20" fill="#475569">Playback: Blob URL from E8</text>
+  <text x="72" y="572" font-size="20" fill="#475569">Errors: UploadError subclasses</text>
+  <text x="72" y="604" font-size="20" fill="#475569">Status: unpublished only</text>
+
+  <!-- proxy arrow -->
+  <line x1="408" y1="400" x2="548" y2="400" stroke="#475569" stroke-width="3" marker-end="url(#a)"/>
+  <text x="402" y="346" font-size="19" font-weight="600" fill="#334155">/api · Vite proxy</text>
+  <text x="414" y="432" font-size="17" fill="#475569">raw binary bodies</text>
+
+  <!-- FastAPI -->
+  <rect x="556" y="96" width="600" height="600" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="582" y="142" font-size="30" font-weight="700" fill="#14532d">FastAPI backend · :8000</text>
+  <text x="582" y="176" font-size="20" fill="#334155">one error envelope: {"error": {code, message, details}}</text>
+
+  <rect x="582" y="196" width="548" height="58" rx="8" fill="#dcfce7" stroke="#4ade80"/>
+  <text x="600" y="221" font-size="22" font-weight="600" fill="#14532d">system  E1 /api/health · E2 /api/users/me</text>
+  <text x="600" y="244" font-size="18" fill="#334155">health checks SQLite + ffprobe per request</text>
+
+  <rect x="582" y="262" width="548" height="70" rx="8" fill="#dcfce7" stroke="#4ade80"/>
+  <text x="600" y="288" font-size="22" font-weight="600" fill="#14532d">uploads  E3 POST · E4 GET · E5 DELETE</text>
+  <text x="600" y="314" font-size="17" fill="#334155">VR-01: ownership → format → size → body → decode → duration</text>
+
+  <rect x="582" y="340" width="548" height="70" rx="8" fill="#dcfce7" stroke="#4ade80"/>
+  <text x="600" y="366" font-size="22" font-weight="600" fill="#14532d">recordings  E6 POST · E7 GET</text>
+  <text x="600" y="392" font-size="17" fill="#334155">VR-02: MIME → size → body → container/decode → duration</text>
+
+  <rect x="582" y="418" width="548" height="58" rx="8" fill="#dcfce7" stroke="#4ade80"/>
+  <text x="600" y="443" font-size="22" font-weight="600" fill="#14532d">clips  E8 GET /api/clips/{id}/audio</text>
+  <text x="600" y="466" font-size="18" fill="#334155">404 for malformed/unknown · SHA-256 verified before serving</text>
+
+  <rect x="582" y="494" width="548" height="104" rx="8" fill="#ecfdf5" stroke="#34d399" stroke-dasharray="6,4"/>
+  <text x="600" y="522" font-size="21" font-weight="600" fill="#065f46">FFprobe / FFmpeg subprocess</text>
+  <text x="600" y="548" font-size="19" fill="#334155">probe container + sample rate · strict decode, bytes counted</text>
+  <text x="600" y="574" font-size="19" fill="#334155">duration = decoded samples ÷ rate (exact fraction, unrounded)</text>
+
+  <text x="582" y="644" font-size="20" fill="#475569">Pydantic v2 models · contract errors from a single table</text>
+  <text x="582" y="672" font-size="20" fill="#475569">one transaction per write: delete slot, insert, re-hash, commit</text>
+
+  <!-- backend to db -->
+  <line x1="1156" y1="400" x2="1236" y2="400" stroke="#15803d" stroke-width="3" marker-end="url(#ag)"/>
+  <text x="1162" y="376" font-size="20" font-weight="600" fill="#14532d">SQL</text>
+  <text x="1162" y="430" font-size="18" fill="#475569">1 txn</text>
+
+  <!-- SQLite -->
+  <rect x="1244" y="150" width="308" height="524" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.5"/>
+  <text x="1268" y="196" font-size="30" font-weight="700" fill="#4c1d95">SQLite</text>
+  <text x="1268" y="228" font-size="20" fill="#334155">backend/data/yappify.db</text>
+  <text x="1268" y="252" font-size="18" fill="#475569">STRICT tables · WAL · FK ON</text>
+
+  <rect x="1268" y="272" width="260" height="92" rx="8" fill="#ede9fe" stroke="#a78bfa"/>
+  <text x="1284" y="300" font-size="23" font-weight="600" fill="#4c1d95">users</text>
+  <text x="1284" y="326" font-size="18" fill="#334155">id (PK) · display_name</text>
+  <text x="1284" y="350" font-size="18" fill="#334155">seeded: user-1 / Demo User</text>
+
+  <rect x="1268" y="376" width="260" height="222" rx="8" fill="#ede9fe" stroke="#a78bfa"/>
+  <text x="1284" y="404" font-size="23" font-weight="600" fill="#4c1d95">clips</text>
+  <text x="1284" y="428" font-size="18" fill="#334155">id (AUTOINCREMENT)</text>
+  <text x="1284" y="450" font-size="18" fill="#334155">owner_id → users.id (FK)</text>
+  <text x="1284" y="472" font-size="18" fill="#334155">source: recording | upload</text>
+  <text x="1284" y="494" font-size="18" fill="#334155">status: unpublished</text>
+  <text x="1284" y="516" font-size="18" fill="#334155">mime_type · duration_seconds</text>
+  <text x="1284" y="538" font-size="18" fill="#334155">byte_size · sha256 · created_at</text>
+  <text x="1284" y="560" font-size="18" font-weight="600" fill="#4c1d95">audio BLOB (exact bytes)</text>
+  <text x="1284" y="586" font-size="17" fill="#475569">UNIQUE(owner_id, source)</text>
+
+  <text x="1268" y="624" font-size="18" fill="#475569">INV-01 owner always exists;</text>
+  <text x="1268" y="648" font-size="18" fill="#475569">INV-02 one upload slot per user</text>
+
+  <!-- bottom flow labels -->
+  <text x="48" y="726" font-size="21" fill="#334155">Record: click Record → POST /api/recordings → validation → one transaction → 201 + Location</text>
+  <text x="48" y="762" font-size="21" fill="#334155">Play: GET /api/clips/{id}/audio → exact stored bytes → Blob URL (survives backend restart)</text>
+  <text x="48" y="798" font-size="19" fill="#64748b">Verified end to end at 8ecd927 (5d): data survives a backend restart, evidence/final/persistence-check.txt</text>
+</svg>
