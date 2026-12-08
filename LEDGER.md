@@ -1862,3 +1862,26 @@ evidence: Deliverable 2b (`docs/openapi.json`), Deliverable 2c (schema test); `d
 risk: The schema wrapper is code: if E8's path or method changes, the wrapper silently stops matching and the 422 returns; the contract test pins the committed file, so that drift would surface as a failing `test_committed_openapi_json_matches_the_app`. `evidence/final/green.txt` is now stale again (backend 75, frontend 60 vs the recorded 37/43) and must be regenerated at `v1.0`.
 
 commit: `Task 12 (AC-01, AC-07): export docs/openapi.json and pin the schema with a contract test`.
+
+## Entry 80
+
+artifact: Deliverable 7 preparation — one-command install/run/test/demo plus the environment template. New: `.env.example` (every setting the code reads: `YAPPIFY_DB_PATH`, `YAPPIFY_TEST_MODE`, `YAPPIFY_PROBE_TIMEOUT_SECONDS`, `YAPPIFY_DECODE_TIMEOUT_SECONDS`, `YAPPIFY_API_URL`, `YAPPIFY_COVERAGE_GATE_ACTIVE`, with a comment that `.env` is never committed), `Makefile` (`install`, `run`, `test`, `demo`), `scripts/run.sh` (backend + Vite together, both stopped on Ctrl-C), `scripts/test.sh` (backend, API, frontend, characterization in sequence), `scripts/demo.sh` (generates a 2 s WAV and uploads it to a running backend). Modified: `README.md` (Installation, Run the application locally, Run tests now lead with the single `make` command and keep the per-step detail). No application code, test, or contract changed.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-08.
+
+prompts: User: "go ahead and push this commit. Then regenerate green.txt, coverage-frontend.txt, .env.example, fresh-clone evidence, v1.0 + release."
+
+review:
+- Read the actual configuration before writing `.env.example`: the proxy variable is `YAPPIFY_API_URL` (not the `VITE_API_TARGET` name used in an earlier draft), so the template matches `frontend/vite.config.ts` and the README.
+- Kept the README's existing per-step instructions rather than replacing them, because a fresh clone must also work when a step fails and a reader needs the long form.
+- Made `demo.sh` depend only on the backend venv Python and `curl`, so it adds no new prerequisite; it uploads a real WAV through the public API rather than writing the database directly.
+- Did not add `YAPPIFY_API_URL` to the backend section: it is a frontend proxy setting only, and mixing the two invites a misconfiguration.
+
+checks:
+- `shellcheck` not available; `bash -n scripts/{run,test,demo}.sh` -> syntax OK.
+- `make -n install run test demo` -> prints the four expected command sequences.
+- Not run yet: the fresh-clone transcript (next task) and full `make test` (run in the clone).
+
+risk: `make test` requires the backend venv and Chromium to exist, so it fails before `make install`; that ordering is stated in the README but not enforced by the Makefile. `scripts/run.sh` leaves the backend child running only if the shell is killed with SIGKILL rather than Ctrl-C.
+
+commit: `Task 7 prep (AC-01, AC-07): add one-command install/run/test/demo and .env.example`.

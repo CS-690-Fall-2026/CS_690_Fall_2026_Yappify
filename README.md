@@ -26,7 +26,13 @@
 
 ## Installation
 
-From the repository root:
+One command from the repository root installs everything (frontend packages, Chromium, backend virtual environment, pinned Python dependencies):
+
+```bash
+make install
+```
+
+The equivalent steps, if you prefer them separately:
 
 ```bash
 # Frontend
@@ -44,7 +50,13 @@ cd ..
 
 ## Run the application locally
 
-Use two terminals, both starting from the repository root.
+One command starts both servers and stops both on Ctrl-C:
+
+```bash
+make run
+```
+
+Then open `http://localhost:5173`. To run them in separate terminals instead:
 
 **Terminal 1: backend** (FastAPI on port 8000):
 
@@ -119,7 +131,19 @@ The nine screenshots under `evidence/screens/` are kept as Milestone 2 evidence.
 
 ## Run tests
 
-Run backend tests with `YAPPIFY_DB_PATH` pointing to a temporary file, so they never touch `backend/data/yappify.db`:
+One command runs every suite (backend unit/db/property, API acceptance, frontend acceptance/unit/integration/property/persistence, characterization):
+
+```bash
+make test
+```
+
+To load demo data into a running app (one 2-second WAV upload), from another terminal:
+
+```bash
+make demo
+```
+
+Run backend tests individually with `YAPPIFY_DB_PATH` pointing to a temporary file, so they never touch `backend/data/yappify.db`:
 
 ```bash
 export YAPPIFY_DB_PATH="$(mktemp -d)/pytest.db"
