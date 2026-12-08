@@ -5,7 +5,7 @@
 | Deliverable | Paths / Tags |
 |---|---|
 | 1. Follow-up and scope | `FINAL.md` §3 (§3.4 decisions, §3.5 review record; §5 plan changes) |
-| 2. Backend design | `docs/backend-design.md` (2a: §3; 2b: §4–§5; 2c: §7–§8), `FINAL.md` §4, `docs/openapi.json` (pending export) |
+| 2. Backend design | `docs/backend-design.md` (2a: §3; 2b: §4–§5; 2c: §7–§8), `FINAL.md` §4, `docs/openapi.json` (exported from `app.openapi()`, pinned by `backend/tests/unit/test_openapi_contract.py`) |
 | 3. Architecture and ADRs | `docs/architecture.md`, `docs/architecture.png`, `docs/adr/0001-*.md`, `docs/adr/0002-*.md` |
 | 4b. API acceptance tests | `tests/api/` (75 tests), `evidence/final/api-red.txt`, `FINAL.md` §5, tag `final-tests-locked` |
 | 4c/4d. Plan and backend build | `docs/plans/backend-plan.md`, `prompts/final-4d-brief.txt`, `backend/app/`, `evidence/final/green.txt`, `evidence/final/review-backend.md` |

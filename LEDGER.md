@@ -1834,3 +1834,31 @@ evidence: Deliverable 9; Deliverable 1 (index); Deliverable 6d (traceability); D
 risk: The traceability and invariant claims cite teammate evidence that I did not re-execute; they are only as true as the committed runs at `a77573e`/`8ecd927`. `docs/openapi.json` is still absent (Task 12), and no backup demo video exists, so Deliverables 2 and 11 remain incomplete regardless of this document's order.
 
 commit: `Task 9 (AC-01, AC-07): restructure FINAL.md to the handout order and update traceability`.
+
+## Entry 79
+
+artifact: Deliverable 2b/2c — committed OpenAPI export and its contract test (part of plan Task 12). New: `docs/openapi.json` (773 lines, generated from `app.openapi()` with `sort_keys=True, indent=2`), `backend/tests/unit/test_openapi_contract.py` (12 tests: every contract operation present, required status codes documented, E3/E6 binary request bodies, E8 binary response, committed file identical to the app's schema, reset route absent and `/docs` + `/openapi.json` served with `YAPPIFY_TEST_MODE=1`). Modified: `backend/app/main.py` (removes FastAPI's auto-generated 422 from E8's schema, because the contract documents 404 and not 422 for that path), `FINAL.md` (index row no longer "pending export"), `LEDGER.md` (this entry). No route behaviour, locked test, or frontend file changed.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-08. Python 3.14.10 via `backend/.venv`.
+
+prompts: User: "What is 1? do we have it in a previous commit?" then "Ok gog ahead", after the history check showed `docs/openapi.json` had never existed in any commit while `docs/backend-design.md` §5 and the plan's Task 12 required it.
+
+review:
+- Confirmed the framework really generates a schema before writing anything: `app.openapi()` yields OpenAPI 3.1.0, 7 paths, `/docs` and `/openapi.json` routes present, binary bodies documented.
+- Found one real mismatch: FastAPI adds an automatic 422 to E8 because `clipId` is declared with `Path(description=...)`, while the contract says E8 lists 404 and not 422 (the only validator, `parse_clip_id`, answers 404). Removed that unreachable entry in `create_app` with an explicit, documented wrapper rather than editing the contract at the deadline.
+- Rejected hand-writing or editing `docs/openapi.json`: the file is generated in one pass and a test now fails if it drifts from the app.
+- Kept the wrapper narrow (one path, one method) so its blast radius is one response entry.
+
+checks (2026-12-08):
+- Export: `YAPPIFY_DB_PATH=$(mktemp -d)/x.db backend/.venv/bin/python -c '…json.dumps(app.openapi(), sort_keys=True, indent=2)…' > docs/openapi.json` -> 773 lines.
+- `backend/.venv/bin/python -m pytest backend/tests/unit/test_openapi_contract.py -q` -> **12 passed**.
+- `backend/.venv/bin/python -m pytest backend/tests -q` -> **75 passed** (collect-only count 75).
+- `backend/.venv/bin/python -m pytest tests/api -q` -> **75 passed**.
+- `cd frontend && npm test` -> **60 passed** (38.6 s).
+- E8 responses in the generated schema: `['200', '404', '500']`; reset route absent; `/docs` and `/openapi.json` both 200 in test mode.
+
+evidence: Deliverable 2b (`docs/openapi.json`), Deliverable 2c (schema test); `docs/backend-design.md` §5; `docs/plans/backend-plan.md` Task 12.
+
+risk: The schema wrapper is code: if E8's path or method changes, the wrapper silently stops matching and the 422 returns; the contract test pins the committed file, so that drift would surface as a failing `test_committed_openapi_json_matches_the_app`. `evidence/final/green.txt` is now stale again (backend 75, frontend 60 vs the recorded 37/43) and must be regenerated at `v1.0`.
+
+commit: `Task 12 (AC-01, AC-07): export docs/openapi.json and pin the schema with a contract test`.

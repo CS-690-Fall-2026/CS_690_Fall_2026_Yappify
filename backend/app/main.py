@@ -34,6 +34,29 @@ def _register_test_fault_middleware(app: FastAPI) -> None:
         return await call_next(request)
 
 
+def _document_contract_exceptions(app: FastAPI) -> None:
+    """Align the generated schema with docs/backend-design.md §5 where FastAPI over-declares.
+
+    E8's `clipId` is documented through `Path(description=...)`, which makes FastAPI add a
+    generic 422 validation response. `parse_clip_id` is the only validator and it answers
+    404 CLIP_NOT_FOUND, so the contract lists 404 and not 422. Remove the unreachable entry.
+    """
+    generated = app.openapi
+
+    def openapi_without_unreachable_422() -> dict[str, object]:
+        schema = generated()
+        responses = (
+            schema.get("paths", {})
+            .get("/api/clips/{clipId}/audio", {})
+            .get("get", {})
+            .get("responses", {})
+        )
+        responses.pop("422", None)
+        return schema
+
+    app.openapi = openapi_without_unreachable_422  # type: ignore[method-assign]
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure a FastAPI application instance."""
     resolved_settings = settings if settings is not None else load_settings()
@@ -56,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _register_test_fault_middleware(app)
         app.include_router(test_system_router)
 
+    _document_contract_exceptions(app)
     return app
 
 
