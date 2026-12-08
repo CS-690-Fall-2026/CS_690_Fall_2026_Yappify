@@ -18,57 +18,97 @@
 
 ## Prerequisites
 
-- Node.js and npm (a current Node.js LTS version is recommended)
+- Node.js and npm (verified with Node.js v25.1.0)
+- Python 3 for the backend (`backend/requirements.txt` targets Python 3.14.10; also verified on Python 3.13.2)
+- FFmpeg and FFprobe on your `PATH`. Version 9.1 is verified. 8.0.1 failed WebM/Opus validation on macOS, and versions in between have not been tested.
 - git
+- Chrome (or another Chromium browser), and a microphone for S-1
 
 ## Installation
 
 From the repository root:
 
 ```bash
-# Install frontend packages
+# Frontend
 cd frontend
-npm install
-npx playwright install
+npm ci
+npx playwright install chromium
+cd ..
+
+# Backend
+cd backend
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 cd ..
 ```
 
 ## Run the application locally
 
-The app is frontend-only for now; there is no backend to start. Start the frontend:
+Use two terminals, both starting from the repository root.
+
+**Terminal 1: backend** (FastAPI on port 8000):
+
+```bash
+cd backend
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+- Clips are stored in SQLite at `backend/data/yappify.db`, which is created on first start. To use a different database file, set `YAPPIFY_DB_PATH`, for example `YAPPIFY_DB_PATH="$HOME/yappify-demo/yappify.db" .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+- Do not set `YAPPIFY_TEST_MODE`. It enables a test-only route that deletes every clip.
+- Check that it is running: `curl http://127.0.0.1:8000/api/health` should print `{"status":"ok"}`.
+
+**Terminal 2: frontend** (Vite on port 5173):
 
 ```bash
 cd frontend
 npm run dev
 ```
 
-Vite serves the app at `http://localhost:5173`.
+Open `http://localhost:5173`. Vite forwards every `/api` request to the backend at `http://127.0.0.1:8000`. Set `YAPPIFY_API_URL` before `npm run dev` to use a different backend address.
 
 ## Try the story
 
-Start the app with `cd frontend && npm run dev`, then open `http://localhost:5173` in Chrome or another Chromium browser. The page has two sections: **Record an Audio Clip** (S-1, AC-1) and **Upload an Audio Clip** (S-7, AC-7). Nothing is saved: reloading the page clears every clip.
+Start both servers as described above, then open `http://localhost:5173` in Chrome. The page has two sections: **Record an Audio Clip** (S-1, AC-1) and **Upload an Audio Clip** (S-7, AC-7).
 
-On first load, no clip is shown, Stop is disabled, and the ownership box is unchecked ([01-empty-state.png](evidence/screens/01-empty-state.png)).
+The backend saves clips, so they stay after a page reload and after a backend restart. There is one current recording and one current unpublished upload; a new one replaces the previous one.
 
 ### AC-1: record a clip (S-1)
 
-1. Click **Record** and allow microphone access when the browser asks. "Recording in progress..." appears and Stop becomes enabled ([02-ac1-recording.png](evidence/screens/02-ac1-recording.png)).
-2. Speak for a few seconds, then click **Stop**. A **Playback** section appears with a Play button, an audio player and the clip duration ([03-ac1-playback.png](evidence/screens/03-ac1-playback.png)). Click **Play** to hear the clip.
-3. Error state: block microphone access for the site (or decline the prompt) and click **Record**. The page shows "Microphone access is denied." and no recording starts ([04-ac1-mic-denied.png](evidence/screens/04-ac1-mic-denied.png)).
+1. Click **Record** and allow microphone access when Chrome asks. "Recording in progress..." appears and **Stop** becomes enabled.
+2. Speak for a few seconds, then click **Stop**. A **Playback** section appears with a Play button, an audio player and the duration. Below it, "Saving recording…" changes to **"Recording saved."**
+3. Click **Play** to hear the clip.
+4. If the save fails, the page shows "Recording not saved. You can still play it here." and the clip stays playable in the page. If the page could not tell whether the save succeeded, it shows "We couldn't confirm whether a recording was saved. Newer recordings are not saved until it is confirmed." with a **Check again** button.
+5. Error state: block microphone access for the site and click **Record**. The page shows "Microphone access is denied." and no recording starts.
 
 ### AC-7: upload an existing audio file (S-7)
 
 1. Tick **I confirm that I own this audio or have permission to upload it**.
-2. Click **Choose File** and pick an MP3, WAV or M4A file that is 60 seconds or shorter and 20 MB or smaller. "Checking audio…" appears briefly and the controls are disabled while the file is checked ([05-ac7-checking.png](evidence/screens/05-ac7-checking.png)).
-3. The file name, its duration in `m:ss`, a playable audio player, an **Unpublished** label and a **Remove** button appear ([06-ac7-uploaded.png](evidence/screens/06-ac7-uploaded.png)). Press play on the player to hear the clip. Publishing is out of scope for S-7.
-4. Error states (each one shows a message and adds no clip):
-   - Leave the ownership box unticked and choose a valid file: "Please confirm that you own this audio or have permission to upload it." ([07-ac7-no-ownership.png](evidence/screens/07-ac7-no-ownership.png)).
-   - Choose an unsupported file such as `.ogg`: "Unsupported audio format. Please select MP3, WAV, or M4A." ([08-ac7-unsupported-format.png](evidence/screens/08-ac7-unsupported-format.png)).
-   - Choose a file longer than 60 seconds: "Audio clips must be 60 seconds or shorter." ([09-ac7-too-long.png](evidence/screens/09-ac7-too-long.png)).
+2. Click **Choose File** and pick an MP3, WAV or M4A file that is 60 seconds or shorter and 20 MB or smaller. "Checking audio…" appears while the file is checked.
+3. The file name, its duration as `m:ss`, a playable audio player, an **Unpublished** label and a **Remove** button appear. Press play to hear the clip. **Remove** deletes the clip from the server. Publishing is out of scope for S-7.
+4. Error states. Each shows a message and keeps any clip that is already saved:
+   - Ownership box not ticked: "Please confirm that you own this audio or have permission to upload it."
+   - Unsupported file such as `.ogg`: "Unsupported audio format. Please select MP3, WAV, or M4A."
+   - File longer than 60 seconds: "Audio clips must be 60 seconds or shorter."
 
-### How the screenshots were made
+**Known limitation:** Chrome records in WebM, and the upload feature does not accept WebM. To upload a recording, first convert it, for example `ffmpeg -i recording.webm recording.mp3`.
 
-All nine screenshots under `evidence/screens/` were captured from the running app with Playwright by `frontend/scripts/capture-screens.mjs` (`cd frontend && npm run dev`, then `node scripts/capture-screens.mjs` in a second terminal). The script checks the page shows the claimed state before each capture. No real microphone or person was involved:
+### Check that the clips persist
+
+1. After recording and uploading, reload the page. Both clips are still shown.
+2. Stop the backend (Ctrl-C in terminal 1) and start it again with the same command and the same database. Reload the page. Both clips are still shown and play.
+3. Optional API check: `curl http://127.0.0.1:8000/api/recordings/current` and `curl http://127.0.0.1:8000/api/uploads/current` return the saved clips.
+
+### Screenshots (Final Milestone, Deliverable 5d)
+
+These screenshots were taken manually in Chrome on 2026-12-07 by a team member, after the backend was restarted with the same database and the page was reloaded. The recording was made with a real microphone (an iPhone connected to a Mac), and the upload was `yappify-demo.mp3`. Results before and after the restart are recorded in [`evidence/final/persistence-check.txt`](evidence/final/persistence-check.txt) and `FINAL.md` §10.
+
+- [01-after-restart-page.png](evidence/final/screens/01-after-restart-page.png): both saved clips after the restart and reload. The recording shows "Duration: 6.4s"; the upload shows `yappify-demo.mp3`, "Duration: 0:06", **Unpublished** and **Remove**.
+- [02-ac1-recording-after-restart.png](evidence/final/screens/02-ac1-recording-after-restart.png): the saved recording playing after the restart (player at 0:02).
+- [03-ac7-upload-after-restart.png](evidence/final/screens/03-ac7-upload-after-restart.png): the saved upload playing after the restart (player at 0:02).
+
+### Milestone 2 screenshots
+
+The nine screenshots under `evidence/screens/` are kept as Milestone 2 evidence. They show the earlier frontend-only app, before the backend existed, when nothing was saved. They were captured with Playwright by `frontend/scripts/capture-screens.mjs`; no real microphone or person was involved:
 
 | Screenshot | Simulation used |
 | --- | --- |
@@ -79,8 +119,17 @@ All nine screenshots under `evidence/screens/` were captured from the running ap
 
 ## Run tests
 
-1. **Frontend:** `npm test` from `frontend/`. Playwright starts the Vite dev server itself and runs every suite in Chromium: the AC-1 and AC-7 acceptance tests plus the S-7 rule, unit, integration and property tests.
-2. **Frontend coverage (optional):** `npm run test:coverage` from `frontend/` fails if S-7 line coverage drops below 80%.
+Run backend tests with `YAPPIFY_DB_PATH` pointing to a temporary file, so they never touch `backend/data/yappify.db`:
+
+```bash
+export YAPPIFY_DB_PATH="$(mktemp -d)/pytest.db"
+```
+
+1. **Frontend:** `cd frontend && npm test`. Playwright starts its own backend (temporary database, test mode, port 8001) and Vite (port 5174), then runs the AC-1 and AC-7 acceptance tests plus the rule, unit, integration, property and persistence suites.
+2. **Characterization:** `cd frontend && npx playwright test -c playwright.characterization.config.ts`. This uses its own backend and Vite on ports 8002 and 5175.
+3. **Backend:** `cd backend && .venv/bin/python -m pytest`.
+4. **API acceptance** (from the repository root): `backend/.venv/bin/python -m pytest tests/api`.
+5. **Coverage (optional):** `cd frontend && npm run test:coverage`, and `cd backend && .venv/bin/python -m pytest --cov=app --cov-report=term-missing`. Backend coverage fails below 80%.
 
 ## Project goals
 

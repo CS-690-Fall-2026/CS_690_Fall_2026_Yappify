@@ -1,0 +1,194 @@
+Final Milestone Deliverable 5d - Try the story end to end (S-1 / AC-01, S-7 / AC-07)
+Tool: Claude Code 2.1.337, model claude-opus-5-5. The student's messages for 5d, verbatim and in chronological order,
+extracted programmatically from the session transcript (paste wrappers removed). Assistant responses, tool output,
+screenshot image data and system text are not included.
+
+==================================================================
+1. 5d planning request (read-only)
+Timestamp (UTC): 2026-12-07T23:57:50.936Z
+==================================================================
+
+Prepare a read-only plan for Deliverable 5d.
+
+Review AGENTS.md, README.md, FINAL.md, docs/backend-design.md, the frontend and backend startup configurations, and the implementation of S-1 (AC-01) and S-7 (AC-07).
+
+The plan must cover:
+
+1. Starting the frontend and backend with an isolated, persistent SQLite database without modifying the existing demo database.
+2. Manually exercising S-1 through the browser using a real microphone.
+3. Manually exercising S-7 through the browser using a valid audio file and confirming ownership.
+4. Verifying that both clips are saved through the API and persisted in SQLite.
+5. Stopping and restarting the backend using the same database without resetting or reseeding it.
+6. Reloading the frontend and verifying that both clips remain available and playable.
+7. Capturing genuine screenshots of each visible outcome after the restart in evidence/final/screens/.
+8. Updating the README with the required "Try the story" section and reproducible instructions for both stories.
+9. Updating FINAL.md, the evidence index, LEDGER.md, and the prompt record with actual results, limitations, and accurate AI provenance. Record the completed 5c commit SHA in Entry 74.
+10. Running final verification checks and confirming that locked acceptance tests, existing evidence, tags, and the original demo database remain unchanged.
+
+Identify the exact startup commands, ports, database location, browser URLs, expected outcomes, proposed screenshots, and files requiring modification.
+
+Distinguish the actions I must perform manually from those you can perform through the terminal.
+
+Do not modify files, start servers, create screenshots, commit, or push yet. Present the plan for approval first.
+
+==================================================================
+2. Approval of the 5d plan (README authorization, manual screenshots, isolated database) and phase 1
+Timestamp (UTC): 2026-12-08T00:00:36.701Z
+==================================================================
+
+Approved. Proceed with Deliverable 5d in phases.
+
+1. I authorize the proposed README.md changes, including Prerequisites, Installation, Run, Try the story, and Run tests. Preserve the original Milestone 2 screenshot evidence.
+2. I will manually take all three screenshots in Chrome after the backend restart.
+3. I approve the isolated database location at ~/yappify-5d-demo/yappify-5d.db.
+
+Additional requirements:
+
+- Explicitly unset YAPPIFY_TEST_MODE and set YAPPIFY_API_URL to http://127.0.0.1:8000 for the manual demonstration.
+- Verify that the isolated database is initially empty of clips.
+- Preserve the original demo database and all existing evidence.
+- Stop only the backend process started for this demonstration when performing the restart.
+- Verify both clip IDs, metadata, byte sizes, and audio SHA-256 hashes before and after the restart.
+- Record actual results only.
+- Record the 5c commit SHA in Entry 74 and accurately disclose ChatGPT GPT-6.2 assistance with planning, troubleshooting, and review for 5c and 5d.
+- Do not modify application code, locked acceptance tests, agent definitions, or tags.
+
+Begin with environment setup and server startup only. Once both servers are running and verified, give me the browser URL and step-by-step manual instructions.
+
+Wait for my confirmation that both clips have been recorded and uploaded before proceeding with the persistence checks and backend restart.
+
+Do not commit or push yet.
+
+==================================================================
+3. Report of the completed manual stories; request for persistence checks and restart
+Timestamp (UTC): 2026-12-08T00:42:51.876Z
+==================================================================
+
+Both manual stories have been completed successfully in Chrome, and I confirmed audible playback of both clips.
+
+S-1:
+- Recorded using my iPhone as the real microphone connected to my Mac.
+- Duration displayed: 6.4 seconds.
+- Confirmed the Recording saved message after stopping.
+- Playback works.
+
+S-7:
+- Downloaded my original WebM recording and manually converted it to MP3 using FFmpeg 9.1.
+- Uploaded /Users/joshuageorge/Downloads/yappify-demo.mp3 with ownership confirmed.
+- Filename, duration 0:06, audio player, Unpublished label and Remove button are visible.
+- Playback works.
+
+Document the WebM-to-MP3 conversion as a usability limitation: the recording format is not accepted by the upload feature without conversion. Do not change application code or the contract.
+
+Proceed with the approved pre-restart API and SQLite verification. Verify both clip IDs, metadata, byte sizes and SHA-256 hashes, including comparison against the uploaded MP3 file.
+
+If all checks pass, stop only the demonstration backend and restart it with the same isolated database. Repeat the API and SQLite checks and compare the results.
+
+Preserve the actual terminal evidence.
+
+Tell me when it is safe to reload Chrome and capture the three screenshots. Do not commit or push yet.
+
+==================================================================
+4. Screenshots captured; request to verify them and finish 5d
+Timestamp (UTC): 2026-12-08T00:56:12.475Z
+==================================================================
+
+I have manually reloaded Chrome after the backend restart and captured the three screenshots. They are saved in:
+
+- evidence/final/screens/01-after-restart-page.png
+- evidence/final/screens/02-ac1-recording-after-restart.png
+- evidence/final/screens/03-ac7-upload-after-restart.png
+
+Verify their contents, file formats and checksums. Preserve the screenshots unaltered.
+
+Proceed with the remaining approved Deliverable 5d tasks:
+
+1. Update README.md with the backend setup instructions and the "Try the story" section for S-1 and S-7.
+2. Update FINAL.md with the 5d deliverable index entry and Section 10, including the persistence results and screenshot references.
+3. Complete Ledger Entry 74 with the 5c commit SHA and add Entry 75 for 5d, with accurate AI provenance.
+4. Save the complete prompt record.
+5. Document the WebM-to-MP3 usability limitation and earlier recording attempts without speculating about the rejected recording.
+6. Run all four verification suites: frontend, characterization, backend and API.
+7. Verify that locked acceptance tests, application code, existing evidence, tags and the original demo database remain unchanged.
+8. Stop only the demonstration servers after verification.
+
+Preserve all actual evidence and report any failures or limitations. Do not modify application code, commit or push yet.
+
+Present the complete final summary for my review.
+
+==================================================================
+5. Correction: move the three screenshots from evidence/screens/ to evidence/final/screens/
+Timestamp (UTC): 2026-12-08T00:57:46.272Z
+==================================================================
+
+I accidentally placed the three new screenshots in evidence/screens/.
+
+Create evidence/final/screens/ and move only these three files into it:
+
+- evidence/screens/01-after-restart-page.png
+- evidence/screens/02-ac1-recording-after-restart.png
+- evidence/screens/03-ac7-upload-after-restart.png
+
+Verify their checksums before and after moving them. Do not modify, move, or delete any of the nine existing Milestone 2 screenshots.
+
+Then continue with the approved Deliverable 5d documentation and verification tasks. Do not commit or push yet.
+
+==================================================================
+6. Commit approval for Deliverable 5d (the message as received ends mid-sentence)
+Timestamp (UTC): 2026-12-08T01:12:02.620Z
+==================================================================
+
+Approved. Commit Deliverable 5d.
+
+Append this commit approval to the prompt record and update the corresponding message count in Ledger Entry 75.
+
+Stage exactly these eight files by their explicit paths:
+
+- README.md
+- FINAL.md
+- LEDGER.md
+- prompts/final-5d-try-the-story.txt
+- evidence/final/persistence-check.txt
+- evidence/final/screens/01-after-restart-page.png
+- evidence/final/screens/02-ac1-recording-after-restart.png
+- evidence/final/screens/03-ac7-upload-after-restart.png
+
+The commit must execute only if all of
+
+==================================================================
+7. Commit conditions for Deliverable 5d (completes message 6)
+Timestamp (UTC): 2026-12-08T01:21:36.316Z
+==================================================================
+
+Approved to commit 5d. Commit only if:
+
+1. Exactly the eight approved files are staged.
+2. All three screenshot SHA-256 hashes match the verified originals.
+3. git diff --cached --check passes.
+4. No unauthorized files, locked tests, application code, existing evidence or backup files are staged.
+5. Tags remain unchanged.
+
+If any check fails, unstage and stop.
+
+Append this message to the prompt record and update Entry 75 to seven messages.
+
+Use the previously agreed 5d commit message. Report the commit SHA and git status.
+
+Do not push yet.
+
+==================================================================
+8. Approval of the whitespace normalization and commit retry for Deliverable 5d
+Timestamp (UTC): 2026-12-08T01:44:09.813Z
+==================================================================
+
+Approved option 1.
+
+Preserve a byte-identical copy of the original evidence outside the repository. Remove only the single trailing space on line 229 of persistence-check.txt.
+
+Document this whitespace normalization in FINAL.md §10.7 and Ledger Entry 75. Verify that no other evidence content changed.
+
+Append this approval to the prompt record and update the message count to 8.
+
+Rerun all five commit gates. If all pass, commit using the previously approved message.
+
+Report the commit SHA and git status. Do not push yet.

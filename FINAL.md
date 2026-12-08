@@ -12,6 +12,7 @@
 | Traceability matrix | `FINAL.md` §7 (`S-1`/`AC-1`, `S-7`/`AC-7`) |
 | 5b. Backend swap | `frontend/src/data/clips.ts`, `frontend/src/data/api.ts`, `frontend/src/components/{UploadClip,AudioRecorder}.tsx`, `tests/characterization/clips.characterization.spec.ts`, `evidence/final/characterization-after.txt`, `FINAL.md` §8 |
 | 5c. Contract check | `evidence/final/contract-check.md` (unaltered contract-checker report), `FINAL.md` §9 |
+| 5d. Try the story end to end | `README.md` (Try the story), `evidence/final/persistence-check.txt`, `evidence/final/screens/01-after-restart-page.png`, `02-ac1-recording-after-restart.png`, `03-ac7-upload-after-restart.png`, `FINAL.md` §10 |
 
 
 ## 2. Team Roles
@@ -477,3 +478,97 @@ A pass from a model can miss things. We therefore compared the verdict with the 
 - **What the static review does not cover:** runtime behavior, persistence after a backend restart, and real-browser recording. Runtime contract behavior is covered separately by the 75 API acceptance tests and the 5b frontend suites (§8.6). The manual backend-restart and real-microphone checks listed in §8.6 remain **not executed**.
 - **Scope:** the agent read some frontend files beyond the brief (`frontend/src/audio/*`, `frontend/src/utils/formatDuration.ts`). One run is recorded; repeated runs of a model may give different results.
 - **Local paths in the evidence:** the report contains `file:///` links with local absolute paths. They were left unaltered.
+
+## 10. Deliverable 5d — Try the Story End to End (S-1 / AC-01, S-7 / AC-07)
+
+Both stories were run by hand in a real browser against the real backend, with a separate persistent SQLite database. The backend was then stopped and started again on the same database, and both clips were still there and played. Times below are UTC: the run took place on the evening of 2026-12-07, local time, which is 2026-12-08 UTC.
+
+### 10.1 Setup
+
+| Item | Value |
+|---|---|
+| Database | `~/yappify-5d-demo/yappify-5d.db`, newly created outside the repository. Before any browser step it held 0 clips and only the seeded user `user-1` (Demo User), and `integrity_check` was ok. The original demo database `backend/data/yappify.db` was never used: its sha256 `08ff520b…a49693`, mtime 1796651594 and size 24576 were the same before and after. |
+| Backend | `cd backend && env -u YAPPIFY_TEST_MODE YAPPIFY_DB_PATH=~/yappify-5d-demo/yappify-5d.db .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`. Run 1 was PID 83406 (started 00:02:22Z). There was no test mode: `POST /api/test/reset` returned 404. |
+| Frontend | `cd frontend && env -u YAPPIFY_TEST_MODE YAPPIFY_API_URL=http://127.0.0.1:8000 npx vite --port 5173 --strictPort` (Vite 8.3.7, PID 83558), opened at `http://localhost:5173`. `/api/health` and `/api/users/me` both worked through Vite's forwarding. |
+| Toolchain | Python 3.13.2 (`backend/.venv`), FFmpeg/FFprobe 9.1, Node.js v25.1.0, Chrome |
+
+### 10.2 Who did what
+
+| Student (by hand, in Chrome) | Claude Code (in the terminal) |
+|---|---|
+| S-1: recorded with a real microphone (an iPhone connected to the Mac). The page showed "Duration: 6.4s" and "Recording saved.", and playback was audible. | Created the separate database. Started and checked both servers, including environment variables, process IDs, the empty database and the absent reset route. |
+| S-7: converted the downloaded WebM recording to MP3 with FFmpeg 9.1, then uploaded `yappify-demo.mp3` with ownership confirmed. The page showed the name, "Duration: 0:06", a player, Unpublished and Remove, and playback was audible. | Ran the API and SQLite checks before and after the restart; stopped only the demo backend and restarted it on the same database; saved `evidence/final/persistence-check.txt`. |
+| Reloaded Chrome after the restart, played both clips, and took the three screenshots. | Checked the screenshots' contents, format and checksums; moved them unaltered to `evidence/final/screens/`; ran the final checks. |
+
+**Every write request in the backend log for run 1** (recorded unaltered in the evidence):
+- 5 `POST /api/recordings`: the first returned 422, the other four returned 201 and each replaced the previous recording;
+- `POST /api/uploads?fileName=tone.wav` returned 201;
+- `DELETE /api/uploads/current` returned 204;
+- `POST /api/uploads?fileName=yappify-demo.mp3` returned 201.
+
+That is why the final ids are `clip-4` and `clip-6`. The reason for the 422 rejection was not captured, so it is not recorded here.
+
+### 10.3 Persistence results (`evidence/final/persistence-check.txt`)
+
+| | S-1 recording | S-7 upload |
+|---|---|---|
+| id | `clip-4` | `clip-6` |
+| source / MIME type | `recording` / `audio/webm` | `upload` / `audio/mpeg` |
+| file name | (none) | `yappify-demo.mp3` |
+| duration | 6.42 s | 6.42 s |
+| bytes | 103,658 | 155,565 |
+| audio SHA-256 | `fdc180380af7a9598b5a619497eca05ca6a927ebedf3dc392bc1d2092771355b` | `4541737e1ffedc09efe7054e4868bb94f9dbdc200793163bbbc7d1811ae21dd0` |
+| createdAt | 2026-12-08T00:06:52.351592Z | 2026-12-08T00:41:57.848487Z |
+| owner / status | `user-1` / `unpublished` | `user-1` / `unpublished` |
+
+- **Before the restart: 21/21 checks passed.**
+  - For each clip, the audio served by the API, `byteSize`, the database's `byte_size`, the database's `sha256` column, and the hash recomputed from the stored audio all agree.
+  - The Content-Type matches the stored MIME type, and the metadata matches the database row.
+  - The stored upload is **byte-identical to the student's `yappify-demo.mp3`** (same SHA-256, 155,565 bytes).
+  - The database holds exactly 2 clips, and `integrity_check` is ok.
+- **Restart:** PID 83406 was checked to be the demo backend (by its command line and `YAPPIFY_DB_PATH`), then stopped with `kill -TERM` at 00:46:48Z. It shut down cleanly; the background task reported exit code 144 after the signal. Port 8000 closed, and the frontend was not touched. Run 2 started at 00:47:13Z as PID 94416, with the same `YAPPIFY_DB_PATH` and no reset or reseed (`POST /api/test/reset` returned 404).
+- **After the restart:** 21/21 checks passed again.
+- **Comparison before vs after: 8/8 identical.** This covers the ids and every metadata field, the audio bytes, SHA-256 and Content-Type, every database column, the clip count, and the current user.
+- The original microphone recording only ever existed in the browser, so the recording is checked by consistency (API, database, hash) and by its identical hash before and after the restart, not against a separate file.
+
+### 10.4 Screenshots after the restart (`evidence/final/screens/`)
+
+The student took these manually in Chrome after the restart and a reload. They were moved unaltered from `evidence/screens/`, where they had been saved by mistake; the checksums are identical before and after the move. Each is a 2048×1010 RGBA PNG.
+
+| File | sha256 | Shows |
+|---|---|---|
+| `01-after-restart-page.png` | `642387778b6eab9f37bca63003a3337d60eef4b9842ad6664c0880da2c5defac` | Both clips: the recording's Playback section with "Duration: 6.4s" and a 0:00/0:06 player; `yappify-demo.mp3`, "Duration: 0:06", a player, Unpublished, Remove |
+| `02-ac1-recording-after-restart.png` | `8e9af5d390b46583cc8d621a262c58b69e4956c6a315fdb4f7455afb8fde92e9` | The same page with the recording player at 0:02/0:06 (playing after the restart) |
+| `03-ac7-upload-after-restart.png` | `10ed07496b6124f581e77a64f397dc63df494881a8880decaf1fe0412394ab68` | The same page with the upload player at 0:02/0:06 (playing after the restart) |
+
+The nine Milestone 2 screenshots in `evidence/screens/` are unchanged.
+
+### 10.5 README
+
+The README's Prerequisites, Installation, "Run the application locally", "Try the story" and "Run tests" sections were rewritten for the backend-backed app, as authorized by the student (README.md is a protected file). Features, Project goals and Team are unchanged. The Milestone 2 screenshot description is kept under its own heading.
+
+### 10.6 Limitations and observations
+
+- **Usability: WebM recordings cannot be uploaded.** Chrome records in WebM, and the upload feature accepts only MP3, WAV and M4A (S-7). To upload the recording, the student had to download it and convert it to MP3 with FFmpeg. The README documents this. No code or contract change was made.
+- The screenshots capture the page area only; Chrome's address bar (and so the URL) is not visible. Screenshot 02 includes a sliver of the bookmarks bar at the top.
+- The page shows the "Yappify" heading twice. This comes from the existing UI and was not changed in 5d.
+- This was one manual run on one machine (macOS, Chrome, an iPhone as the microphone). Other browsers and operating systems were not tried.
+- The manual checks listed as "not executed" in §8.6 (a real microphone, and a backend restart with persistence) were carried out here for S-1 and S-7. Uploading M4A files and real error states in the browser were not part of this run.
+
+### 10.7 Verification (2026-12-08 UTC)
+
+| Command | Result |
+|---|---|
+| `cd frontend && npm test` | exit 0, 60 passed |
+| `cd frontend && npx playwright test -c playwright.characterization.config.ts` | exit 0, 44 passed |
+| `cd backend && .venv/bin/python -m pytest` (temporary `YAPPIFY_DB_PATH`) | exit 0, 63 passed |
+| `backend/.venv/bin/python -m pytest tests/api` (temporary `YAPPIFY_DB_PATH`) | exit 0, 75 passed |
+
+The test suites use their own temporary databases. The demo database still held its 2 clips after the suites ran.
+
+**Whitespace normalization of the evidence (approved by the student, 2026-12-08):**
+- **Why:** the first commit attempt failed `git diff --cached --check`. Line 229 of `evidence/final/persistence-check.txt` ended with one trailing space (`new backend env: YAPPIFY_DB_PATH=~/yappify-5d-demo/yappify-5d.db `).
+- **Change:** only that single space was removed. Nothing else in the file changed.
+- **Verification:** the original, minus the byte at offset 8185 (a space), is identical to the committed file. 442 lines both before and after; 15,024 → 15,023 bytes. `diff` shows only line 229.
+- **Original kept:** a byte-identical copy of the original is kept outside the repository at `~/yappify-5d-demo/persistence-check.original.txt` (sha256 `176deeb0e2f9b5cbc328dbbaaed8dbcf12bd2c39dab47bce5e9d08d2cff05eb8`).
+- **Committed file:** sha256 `5533856b5d8997c2f6a8392b4d13e2c00180b459c16280f525b85fc9cf80abd5`.
