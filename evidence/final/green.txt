@@ -1,6 +1,6 @@
 # Yappify Final Milestone Green Gate Transcript
-Timestamp: 2026-12-07T10:02:48-05:00
-HEAD: a77573eeaa3826137e082a892cb6a925f3798108 (Task 4d-8b (AC-01, AC-07): close backend reviewer findings and add regression tests)
+Timestamp: 2026-12-08T13:54:17-05:00
+HEAD: d9d556c3d65afcc20949ce83aeed0b153d03e44e (Task 7 prep (AC-01, AC-07): add one-command install/run/test/demo and .env.example)
 Locked tag: final-tests-locked -> 5efe650144f0181c0b17b4a93831485b9aa0f802
 
 $ backend/.venv/bin/python -m pytest tests/api -q
@@ -12,18 +12,19 @@ tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_audio_bytes_roundtrip_identica
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-75 passed, 1 warning in 10.52s
+75 passed, 1 warning in 9.62s
 exit_code: 0
 
 $ backend/.venv/bin/python -m pytest backend/tests -q
-.....................................                                    [100%]
+........................................................................ [ 96%]
+...                                                                      [100%]
 =============================== warnings summary ===============================
 backend/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1
   /home/TacticalTaco/school/CS690/group-project/backend/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-37 passed, 1 warning in 5.74s
+75 passed, 1 warning in 18.60s
 exit_code: 0
 
 $ cd frontend && npm test
@@ -31,80 +32,728 @@ $ cd frontend && npm test
 > test
 > playwright test
 
-[WebServer] (node:660041) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] [test-backend] ffmpeg version n9.1 Copyright (c) 2000-2026 the FFmpeg developers
+[WebServer] [test-backend] ffprobe version n9.1 Copyright (c) 2007-2026 the FFmpeg developers
+[WebServer] [test-backend] Python 3.14.10
+[WebServer] [test-backend] port 8001, temporary database /tmp/yappify-test-backend-HWj7ff/test.db
+[WebServer] INFO:     Started server process [3349788]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+[WebServer] INFO:     127.0.0.1:47474 - "GET /api/health HTTP/1.1" 200 OK
+[WebServer] (node:3349806) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 [WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
 
-Running 43 tests using 8 workers
+Running 60 tests using 1 worker
 
-(node:660098) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:3349849) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:660112) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] INFO:     127.0.0.1:47478 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:47492 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47494 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47498 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47502 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47508 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47520 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47532 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47546 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47548 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47554 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47556 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47560 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47570 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47580 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47582 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47596 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47612 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47624 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓   1 [reset-ac01] › tests/e2e-setup/reset.setup.ts:23:1 › reset test backend state (2.1s)
+(node:3349913) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:660106) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] INFO:     127.0.0.1:47628 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47650 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47642 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47636 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47652 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓   2 [ac01] › tests/acceptance/ac-01-record.spec.ts:39:1 › test_ac1_record_and_stop_displays_playback (346ms)
+(node:3350032) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:660099) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] INFO:     127.0.0.1:47674 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:47684 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47688 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47698 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47706 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47714 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47722 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47728 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47740 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47744 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47754 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47770 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47774 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47782 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47784 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47786 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47796 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47798 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47812 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓   3 [reset-ac07] › tests/e2e-setup/reset.setup.ts:23:1 › reset test backend state (2.1s)
+(node:3350094) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:660100) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] INFO:     127.0.0.1:47832 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47814 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47816 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47822 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47846 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47860 - "POST /api/uploads?fileName=tone.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:47866 - "GET /api/clips/clip-2/audio HTTP/1.1" 200 OK
+  ✓   4 [ac07] › tests/acceptance/ac-07-upload.spec.ts:30:1 › test_ac7_valid_audio_upload_displays_playback (402ms)
+(node:3350223) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:660124) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] INFO:     127.0.0.1:47874 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:47876 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47882 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47892 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47906 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47916 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47926 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47940 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47946 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47950 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:47962 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45442 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45452 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45460 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45470 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45478 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45482 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45486 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45490 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓   5 [reset-rest] › tests/e2e-setup/reset.setup.ts:23:1 › reset test backend state (2.1s)
+(node:3350252) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:660118) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] INFO:     127.0.0.1:45506 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:45550 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45534 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45516 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45522 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45564 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45566 - "POST /api/uploads?fileName=persist.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:45574 - "GET /api/clips/clip-3/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45592 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45580 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45578 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45600 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45604 - "GET /api/clips/clip-3/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45616 - "GET /api/clips/clip-3/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45620 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:45624 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45630 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45636 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45640 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓   6 [chromium] › tests/integration/persistence.integration.spec.ts:74:3 › 5b persistence: uploads (AC-07) › an accepted upload survives a page reload, and Remove survives a reload (582ms)
+[WebServer] INFO:     127.0.0.1:45642 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:45666 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45644 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45672 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45650 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45674 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45680 - "POST /api/uploads?fileName=first.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:45690 - "GET /api/clips/clip-4/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45696 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45702 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45726 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45742 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45714 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45758 - "GET /api/clips/clip-4/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45756 - "GET /api/clips/clip-4/audio HTTP/1.1" 200 OK
+  ✓   7 [chromium] › tests/integration/persistence.integration.spec.ts:88:3 › 5b persistence: uploads (AC-07) › a server rejection keeps the existing clip on screen and on the server (538ms)
+[WebServer] INFO:     127.0.0.1:45774 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:45778 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45782 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45776 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45780 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45790 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45806 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45822 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45826 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45830 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45834 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45850 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45852 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45868 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45882 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓   8 [chromium] › tests/integration/persistence.integration.spec.ts:113:3 › 5b persistence: uploads (AC-07) › each API error code maps to the documented frontend error class and message (289ms)
+[WebServer] INFO:     127.0.0.1:45890 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:45902 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45924 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45914 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45912 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45940 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:45942 - "POST /api/uploads?fileName=first.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:45952 - "GET /api/clips/clip-5/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45960 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45970 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:45982 - "GET /api/uploads/current HTTP/1.1" 200 OK
+  ✓   9 [chromium] › tests/integration/persistence.integration.spec.ts:161:3 › 5b persistence: uploads (AC-07) › a request that never reached the server is reported as unconfirmed, never as saved or failed (500ms)
+[WebServer] INFO:     127.0.0.1:45996 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:46002 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46030 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46024 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46012 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46042 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46046 - "POST /api/uploads?fileName=first.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:46054 - "GET /api/clips/clip-6/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:46058 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:46070 - "POST /api/uploads?fileName=second.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:46078 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:46094 - "GET /api/clips/clip-7/audio HTTP/1.1" 200 OK
+  ✓  10 [chromium] › tests/integration/persistence.integration.spec.ts:182:3 › 5b persistence: uploads (AC-07) › a lost response after the server committed is reconciled as saved (600ms)
+[WebServer] INFO:     127.0.0.1:46098 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:46146 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46132 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46122 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46106 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46150 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46164 - "POST /api/uploads?fileName=lost.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:46166 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:46176 - "GET /api/clips/clip-8/audio HTTP/1.1" 200 OK
+  ✓  11 [chromium] › tests/integration/persistence.integration.spec.ts:194:3 › 5b persistence: uploads (AC-07) › when the backend cannot be read after a lost response, Check again confirms it later (432ms)
+[WebServer] INFO:     127.0.0.1:46192 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:46214 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46204 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46218 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46212 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46234 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46246 - "POST /api/uploads?fileName=noaudio.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:46248 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:46250 - "GET /api/clips/clip-9/audio HTTP/1.1" 200 OK
+  ✓  12 [chromium] › tests/integration/persistence.integration.spec.ts:214:3 › 5b persistence: uploads (AC-07) › a saved upload whose audio cannot be downloaded is shown as saved, and Retry loads it (426ms)
+[WebServer] INFO:     127.0.0.1:46258 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:46306 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46284 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46268 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46290 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46310 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46318 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46332 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46324 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46338 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46340 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  13 [chromium] › tests/integration/persistence.integration.spec.ts:232:3 › 5b persistence: uploads (AC-07) › shows a loading state while the saved clip loads, and an alert if loading fails (1.6s)
+[WebServer] INFO:     127.0.0.1:46356 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:46382 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46384 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46374 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46370 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46400 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46414 - "POST /api/recordings HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:46430 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46442 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46416 - "GET /api/recordings/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:46434 - "GET /api/recordings/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:46458 - "GET /api/clips/clip-10/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:46468 - "GET /api/clips/clip-10/audio HTTP/1.1" 200 OK
+  ✓  14 [chromium] › tests/integration/persistence.integration.spec.ts:264:3 › 5b persistence: recordings (AC-01) › a completed recording is saved and is playable after a reload (1.9s)
+[WebServer] INFO:     127.0.0.1:46472 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:46482 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46480 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46494 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46476 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46510 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  15 [chromium] › tests/integration/persistence.integration.spec.ts:274:3 › 5b persistence: recordings (AC-01) › a rejected save keeps local playback and says the recording was not saved (1.7s)
+[WebServer] INFO:     127.0.0.1:46518 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:46534 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46524 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46536 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46542 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:46544 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59028 - "POST /api/recordings HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59044 - "GET /api/recordings/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59058 - "POST /api/recordings HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59070 - "GET /api/recordings/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59086 - "GET /api/clips/clip-12/audio HTTP/1.1" 200 OK
+  ✓  16 [chromium] › tests/integration/persistence.integration.spec.ts:292:3 › 5b persistence: recordings (AC-01) › saves from one tab are serialized: the second POST starts only after the first finished (1.1s)
+[WebServer] INFO:     127.0.0.1:59088 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59122 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59120 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59094 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59106 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59130 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59140 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59156 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59170 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  17 [chromium] › tests/integration/persistence.integration.spec.ts:339:3 › 5b persistence: recordings (AC-01) › an unconfirmed save keeps newer saves unsent; an inconclusive check never releases them (2.2s)
+[WebServer] INFO:     127.0.0.1:59180 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59196 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59216 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59198 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59212 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59224 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59236 - "POST /api/recordings HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59242 - "GET /api/recordings/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59256 - "GET /api/clips/clip-13/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59266 - "GET /api/recordings/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59272 - "POST /api/recordings HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59288 - "GET /api/recordings/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59302 - "GET /api/clips/clip-14/audio HTTP/1.1" 200 OK
+  ✓  18 [chromium] › tests/integration/persistence.integration.spec.ts:405:3 › 5b persistence: recordings (AC-01) › a blocked queue is released only when check() confirms the earlier save (1.4s)
+[WebServer] INFO:     127.0.0.1:59316 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59352 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59324 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59338 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59362 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59370 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59384 - "POST /api/recordings HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59390 - "GET /api/recordings/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59394 - "GET /api/clips/clip-15/audio HTTP/1.1" 200 OK
+  ✓  19 [chromium] › tests/integration/persistence.integration.spec.ts:481:3 › 5b persistence: recordings (AC-01) › a recording whose response was lost after the server committed is confirmed, not blocked (277ms)
+(node:3351292) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-(node:660137) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] INFO:     127.0.0.1:59406 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59420 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59436 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59418 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59448 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59462 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59478 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59482 - "POST /api/uploads?fileName=tone-integration.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59494 - "GET /api/clips/clip-16/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59508 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59514 - "GET /api/clips/clip-16/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59524 - "GET /api/users/me HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59532 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+  ✓  20 [chromium] › tests/integration/upload.integration.spec.ts:28:3 › S-7 integration: uploadAudio + clips data module › valid upload passes uploadAudio, stores UnpublishedClip in clips.ts, and loads playable audio (282ms)
+[WebServer] INFO:     127.0.0.1:59536 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59538 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59562 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59548 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59560 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59578 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59582 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59584 - "POST /api/uploads?fileName=first.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59600 - "GET /api/clips/clip-17/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59606 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59622 - "GET /api/clips/clip-17/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59624 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59640 - "POST /api/uploads?fileName=second.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59648 - "GET /api/clips/clip-18/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59662 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59670 - "GET /api/clips/clip-18/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59680 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59696 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  21 [chromium] › tests/integration/upload.integration.spec.ts:121:3 › S-7 integration: uploadAudio + clips data module › rejected upload preserves stored clip; second valid upload replaces it with new id; remove clears store (444ms)
+(node:3351491) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-  ✓   6 [chromium] › tests/integration/upload.integration.spec.ts:26:3 › S-7 integration: uploadAudio + clips data module › valid upload passes uploadAudio, stores UnpublishedClip in clips.ts, and loads playable audio (666ms)
-  ✓   8 [chromium] › tests/rules/upload-rules.spec.ts:66:3 › controls › unsupported .ogg is rejected (d4, d9) @controls (794ms)
-  ✓   3 [chromium] › tests/integration/upload.integration.spec.ts:112:3 › S-7 integration: uploadAudio + clips data module › rejected upload preserves stored clip; second valid upload replaces it with new id; remove clears store (806ms)
-  ✓   2 [chromium] › tests/acceptance/ac-07-upload.spec.ts:30:1 › test_ac7_valid_audio_upload_displays_playback (911ms)
-  ✓   7 [chromium] › tests/property/upload.property.spec.ts:245:3 › S-7 §6 property-based tests › §6 Preconditions: unreadable, undecodable, or non-permitted-format inputs are never accepted (1.0s)
-  ✓   1 [chromium] › tests/acceptance/ac-01-record.spec.ts:39:1 › test_ac1_record_and_stop_displays_playback (1.1s)
-  ✓   9 [chromium] › tests/rules/upload-rules.spec.ts:76:3 › controls › .wav with conflicting MIME audio/mpeg is rejected (d9) @controls (437ms)
-(node:661107) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
-(Use `node --trace-warnings ...` to show where the warning was created)
-(node:661135) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
-(Use `node --trace-warnings ...` to show where the warning was created)
-  ✓   5 [chromium] › tests/property/upload.property.spec.ts:75:3 › S-7 §6 property-based tests › §6 Invariant: every accepted upload has a permitted format and finite duration in (0, MAX_CLIP_DURATION] (1.6s)
-(node:661165) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
-(Use `node --trace-warnings ...` to show where the warning was created)
-  ✓  11 [chromium] › tests/rules/upload-rules.spec.ts:105:3 › controls › valid file without ownership confirmation is rejected (d13) @controls (392ms)
-(node:661196) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
-(Use `node --trace-warnings ...` to show where the warning was created)
-  ✓  10 [chromium] › tests/rules/upload-rules.spec.ts:95:3 › controls › 61 s WAV is rejected (d5, d10) @controls (786ms)
-  ✓  14 [chromium] › tests/rules/upload-rules.spec.ts:110:3 › controls › confirmation unchecked on load and file input labelled (d13, d15) @controls (414ms)
-  ✓  12 [chromium] › tests/rules/upload-rules.spec.ts:71:3 › controls › audio-only .mp4 is rejected (d9) @controls (535ms)
-  ✓   4 [chromium] › tests/property/upload.property.spec.ts:164:3 › S-7 §6 property-based tests › §6 Postconditions: rejected uploads never mutate or create a clip in clips.ts across arbitrary sequences (2.1s)
-  ✓  15 [chromium] › tests/rules/upload-rules.spec.ts:117:3 › controls › controls are disabled while checking audio (d11) @controls (573ms)
-  ✓  16 [chromium] › tests/rules/upload-rules.spec.ts:90:3 › controls › undecodable .wav is rejected as invalid audio (d3, d12) @controls (599ms)
-  ✓  18 [chromium] › tests/rules/upload-rules.spec.ts:149:3 › display › 60.00 s WAV is accepted and shows 1:00 (d5, d10, d15) @display (798ms)
-  ✓  19 [chromium] › tests/rules/upload-rules.spec.ts:155:3 › display › rejected file leaves the previous clip in place (d11, d12) @display (683ms)
-  ✓  17 [chromium] › tests/rules/upload-rules.spec.ts:100:3 › controls › 60.04 s WAV is rejected; duration is not rounded (d10) @controls (741ms)
-  ✓  20 [chromium] › tests/rules/upload-rules.spec.ts:164:3 › display › second valid upload replaces the first (d11) @display (641ms)
-  ✓  21 [chromium] › tests/rules/upload-rules.spec.ts:173:3 › display › cancelled selection leaves the clip unchanged (d11, §7 case 4) @display (623ms)
-  ✓  23 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:91:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d9): uploadAudio accepts valid .wav file when file.type is empty string (323ms)
-  ✓  22 [chromium] › tests/rules/upload-rules.spec.ts:182:3 › display › Remove clears the clip and its audio element (d15) @display (573ms)
-  ✓  24 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:110:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d5, d10): uploadAudio accepts exact 60.00 s WAV boundary with unpublished status (443ms)
-  ✓  26 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:177:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d9, d12): uploadAudio rejects with InvalidAudioError when canPlayType returns empty string (370ms)
-  ✓  27 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:365:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d8, d11): getCurrentUser returns a copy and setUnpublishedClip generates strictly increasing clip IDs (336ms)
-  ✓  28 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:344:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d12): UploadError base class sets name to "UploadError" (332ms)
-  ✓  30 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:418:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d15): formatDuration formats 0, -5, NaN, Infinity as 0:00, 5 as 0:05, and 60 as 1:00 (295ms)
-  ✓  29 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:230:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d10, d12): uploadAudio rejects with InvalidAudioError on metadata timeout and cleans up URL and timer (410ms)
-  ✓  25 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:130:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d11): uploadAudio accepts exact MAX_UPLOAD_BYTES (20 MB) WAV file (793ms)
-  ✓  31 [chromium] › tests/unit/upload.unit.spec.ts:102:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, §4): uploadAudio rejects unsupported .ogg format with UnsupportedFormatError (374ms)
-  ✓  32 [chromium] › tests/unit/upload.unit.spec.ts:120:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, d9, §4): uploadAudio rejects audio-only .mp4 extension with UnsupportedFormatError (348ms)
-  ✓  34 [chromium] › tests/unit/upload.unit.spec.ts:156:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, d9, §4): uploadAudio rejects conflicting MIME type for .wav extension (367ms)
-  ✓  33 [chromium] › tests/unit/upload.unit.spec.ts:138:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, d9, §4): uploadAudio rejects file with no extension with UnsupportedFormatError (373ms)
-  ✓  36 [chromium] › tests/unit/upload.unit.spec.ts:192:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.2, d10, §4): uploadAudio rejects 60.04 s audio without rounding (421ms)
-  ✓  35 [chromium] › tests/unit/upload.unit.spec.ts:174:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.2, d5, §4): uploadAudio rejects 61 s audio with DurationLimitError (572ms)
-  ✓  39 [chromium] › tests/unit/upload.unit.spec.ts:210:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.3, d3, d12, §4): uploadAudio rejects corrupted audio with InvalidAudioError (342ms)
-  ✓  38 [chromium] › tests/unit/upload.unit.spec.ts:284:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.4, d11): cancelled selection creates no clip when empty and preserves existing clip invariant (368ms)
-  ✓  37 [chromium] › tests/unit/upload.unit.spec.ts:228:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.3, d10, §4): uploadAudio rejects 0, NaN, and Infinity durations with InvalidAudioError (411ms)
-  ✓  40 [chromium] › tests/unit/upload.unit.spec.ts:343:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (d13, §4): uploadAudio rejects valid audio when ownershipConfirmed is false (441ms)
-  ✓  41 [chromium] › tests/unit/upload.unit.spec.ts:362:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (d11, §4): uploadAudio rejects file exceeding 20 MB with FileSizeLimitError (438ms)
-  ✓  42 [chromium] › tests/unit/upload.unit.spec.ts:397:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (d12, §4): uploadAudio rejects unreadable file with UploadFailedError (380ms)
-  ✓  43 [chromium] › tests/unit/upload.unit.spec.ts:442:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§4, d14): uploadAudio accepts valid 5 s WAV and returns unpublished UploadResult (330ms)
-  ✓  13 [chromium] › tests/rules/upload-rules.spec.ts:81:3 › controls › file over 20 MB is rejected (d11) @controls (3.9s)
+[WebServer] INFO:     127.0.0.1:59708 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59736 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59728 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59720 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  22 [chromium] › tests/property/upload.property.spec.ts:75:3 › S-7 §6 property-based tests › §6 Invariant: every accepted upload has a permitted format and finite duration in (0, MAX_CLIP_DURATION] (455ms)
+[WebServer] INFO:     127.0.0.1:59766 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59750 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59764 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59742 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59744 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59774 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:59780 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59782 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59798 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59800 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:59812 - "POST /api/uploads?fileName=seq-1.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59818 - "GET /api/clips/clip-19/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59820 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59832 - "GET /api/clips/clip-19/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59844 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59848 - "GET /api/clips/clip-19/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59862 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59876 - "GET /api/clips/clip-19/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59888 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59898 - "GET /api/clips/clip-19/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59902 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59916 - "GET /api/clips/clip-19/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59926 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59942 - "GET /api/clips/clip-19/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59948 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59964 - "POST /api/uploads?fileName=seq-4.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:59966 - "GET /api/clips/clip-20/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59978 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:59984 - "GET /api/clips/clip-20/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60000 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60012 - "GET /api/clips/clip-20/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60016 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60026 - "GET /api/clips/clip-20/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60042 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60050 - "GET /api/clips/clip-20/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60064 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60068 - "GET /api/clips/clip-20/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60072 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60084 - "GET /api/clips/clip-20/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60094 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60106 - "POST /api/uploads?fileName=seq-7.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:60120 - "GET /api/clips/clip-21/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60130 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60134 - "GET /api/clips/clip-21/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60146 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60156 - "GET /api/clips/clip-21/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60158 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60172 - "GET /api/clips/clip-21/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60188 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60198 - "GET /api/clips/clip-21/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60214 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60228 - "GET /api/clips/clip-21/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60244 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60258 - "GET /api/clips/clip-21/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60272 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60280 - "POST /api/uploads?fileName=seq-10.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:60288 - "GET /api/clips/clip-22/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60298 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60304 - "GET /api/clips/clip-22/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60318 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60324 - "GET /api/clips/clip-22/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60332 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60340 - "GET /api/clips/clip-22/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60350 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60362 - "GET /api/clips/clip-22/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60372 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60376 - "GET /api/clips/clip-22/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60380 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60388 - "GET /api/clips/clip-22/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60392 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60402 - "POST /api/uploads?fileName=seq-13.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:60408 - "GET /api/clips/clip-23/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60418 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60430 - "GET /api/clips/clip-23/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60442 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60444 - "GET /api/clips/clip-23/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60454 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60462 - "GET /api/clips/clip-23/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60472 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60474 - "GET /api/clips/clip-23/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60488 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60504 - "GET /api/clips/clip-23/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60510 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60524 - "GET /api/clips/clip-23/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60538 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60552 - "POST /api/uploads?fileName=seq-16.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:60560 - "GET /api/clips/clip-24/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60572 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60582 - "GET /api/clips/clip-24/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60596 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60612 - "GET /api/clips/clip-24/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60624 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60640 - "GET /api/clips/clip-24/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60650 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60658 - "GET /api/clips/clip-24/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60660 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60662 - "GET /api/clips/clip-24/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60666 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60678 - "GET /api/clips/clip-24/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60692 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60706 - "POST /api/uploads?fileName=seq-19.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:60710 - "GET /api/clips/clip-25/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60726 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60728 - "GET /api/clips/clip-25/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60744 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60758 - "GET /api/clips/clip-25/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60772 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60778 - "GET /api/clips/clip-25/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60780 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60792 - "GET /api/clips/clip-25/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60796 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60810 - "GET /api/clips/clip-25/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60822 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60824 - "GET /api/clips/clip-25/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60836 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60844 - "POST /api/uploads?fileName=seq-22.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:60856 - "GET /api/clips/clip-26/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60862 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60866 - "GET /api/clips/clip-26/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60868 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60872 - "GET /api/clips/clip-26/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60884 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60892 - "GET /api/clips/clip-26/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60894 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60908 - "GET /api/clips/clip-26/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60912 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60918 - "GET /api/clips/clip-26/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60926 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60940 - "GET /api/clips/clip-26/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60950 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60956 - "POST /api/uploads?fileName=seq-25.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:60966 - "GET /api/clips/clip-27/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60970 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60976 - "GET /api/clips/clip-27/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60984 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60990 - "GET /api/clips/clip-27/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60996 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:60998 - "GET /api/clips/clip-27/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32772 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32782 - "GET /api/clips/clip-27/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32784 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32790 - "GET /api/clips/clip-27/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32794 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32808 - "GET /api/clips/clip-27/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32814 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32830 - "POST /api/uploads?fileName=seq-28.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:32844 - "GET /api/clips/clip-28/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32858 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32862 - "GET /api/clips/clip-28/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32868 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32878 - "GET /api/clips/clip-28/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32886 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32892 - "GET /api/clips/clip-28/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:32898 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+  ✓  23 [chromium] › tests/property/upload.property.spec.ts:164:3 › S-7 §6 property-based tests › §6 Postconditions: rejected uploads never mutate or create a clip in clips.ts across arbitrary sequences (2.6s)
+[WebServer] INFO:     127.0.0.1:32924 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:32912 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:32942 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:32940 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  24 [chromium] › tests/property/upload.property.spec.ts:272:3 › S-7 §6 property-based tests › §6 Preconditions: unreadable, undecodable, or non-permitted-format inputs are never accepted (256ms)
+[WebServer] INFO:     127.0.0.1:32944 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:32954 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:32952 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:32962 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  25 [chromium] › tests/rules/upload-rules.spec.ts:66:3 › controls › unsupported .ogg is rejected (d4, d9) @controls (184ms)
+[WebServer] INFO:     127.0.0.1:32988 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:33010 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:32972 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:32998 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  26 [chromium] › tests/rules/upload-rules.spec.ts:71:3 › controls › audio-only .mp4 is rejected (d9) @controls (156ms)
+[WebServer] INFO:     127.0.0.1:33024 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:33014 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:33026 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:33036 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  27 [chromium] › tests/rules/upload-rules.spec.ts:76:3 › controls › .wav with conflicting MIME audio/mpeg is rejected (d9) @controls (158ms)
+[WebServer] INFO:     127.0.0.1:49956 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:49954 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:49960 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:49976 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  28 [chromium] › tests/rules/upload-rules.spec.ts:81:3 › controls › file over 20 MB is rejected (d11) @controls (2.1s)
+[WebServer] INFO:     127.0.0.1:50018 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50004 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:49992 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50008 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  29 [chromium] › tests/rules/upload-rules.spec.ts:90:3 › controls › undecodable .wav is rejected as invalid audio (d3, d12) @controls (187ms)
+[WebServer] INFO:     127.0.0.1:50048 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50062 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50030 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50042 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  30 [chromium] › tests/rules/upload-rules.spec.ts:95:3 › controls › 61 s WAV is rejected (d5, d10) @controls (285ms)
+[WebServer] INFO:     127.0.0.1:50110 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50068 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50078 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50094 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  31 [chromium] › tests/rules/upload-rules.spec.ts:100:3 › controls › 60.04 s WAV is rejected; duration is not rounded (d10) @controls (278ms)
+[WebServer] INFO:     127.0.0.1:50132 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50152 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50142 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50122 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  32 [chromium] › tests/rules/upload-rules.spec.ts:105:3 › controls › valid file without ownership confirmation is rejected (d13) @controls (137ms)
+[WebServer] INFO:     127.0.0.1:50182 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50166 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50172 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50156 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  33 [chromium] › tests/rules/upload-rules.spec.ts:110:3 › controls › confirmation unchecked on load and file input labelled (d13, d15) @controls (118ms)
+[WebServer] INFO:     127.0.0.1:50204 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50196 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50192 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50206 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50216 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50218 - "POST /api/uploads?fileName=tone.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:50226 - "GET /api/clips/clip-29/audio HTTP/1.1" 200 OK
+  ✓  34 [chromium] › tests/rules/upload-rules.spec.ts:117:3 › controls › controls are disabled while checking audio (d11) @controls (366ms)
+[WebServer] INFO:     127.0.0.1:50258 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50234 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50250 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50262 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50282 - "GET /api/clips/clip-29/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50274 - "GET /api/clips/clip-29/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50284 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50298 - "POST /api/uploads?fileName=minute.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:50304 - "GET /api/clips/clip-30/audio HTTP/1.1" 200 OK
+  ✓  35 [chromium] › tests/rules/upload-rules.spec.ts:149:3 › display › 60.00 s WAV is accepted and shows 1:00 (d5, d10, d15) @display (422ms)
+[WebServer] INFO:     127.0.0.1:50312 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50332 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50338 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50322 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50342 - "GET /api/clips/clip-30/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50350 - "GET /api/clips/clip-30/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50360 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50366 - "POST /api/uploads?fileName=good.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:50382 - "GET /api/clips/clip-31/audio HTTP/1.1" 200 OK
+  ✓  36 [chromium] › tests/rules/upload-rules.spec.ts:155:3 › display › rejected file leaves the previous clip in place (d11, d12) @display (368ms)
+[WebServer] INFO:     127.0.0.1:50408 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50416 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50392 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50400 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50424 - "GET /api/clips/clip-31/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50434 - "GET /api/clips/clip-31/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50436 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50442 - "POST /api/uploads?fileName=first.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:50448 - "GET /api/clips/clip-32/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50464 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50470 - "POST /api/uploads?fileName=second.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:50480 - "GET /api/clips/clip-33/audio HTTP/1.1" 200 OK
+  ✓  37 [chromium] › tests/rules/upload-rules.spec.ts:164:3 › display › second valid upload replaces the first (d11) @display (565ms)
+[WebServer] INFO:     127.0.0.1:50520 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50504 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50490 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50536 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50558 - "GET /api/clips/clip-33/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50552 - "GET /api/clips/clip-33/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50566 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50582 - "POST /api/uploads?fileName=keep.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:50586 - "GET /api/clips/clip-34/audio HTTP/1.1" 200 OK
+  ✓  38 [chromium] › tests/rules/upload-rules.spec.ts:173:3 › display › cancelled selection leaves the clip unchanged (d11, §7 case 4) @display (370ms)
+[WebServer] INFO:     127.0.0.1:50618 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50624 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50600 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50614 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50632 - "GET /api/clips/clip-34/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50628 - "GET /api/clips/clip-34/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50646 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50656 - "POST /api/uploads?fileName=gone.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:50668 - "GET /api/clips/clip-35/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50670 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+  ✓  39 [chromium] › tests/rules/upload-rules.spec.ts:182:3 › display › Remove clears the clip and its audio element (d15) @display (398ms)
+[WebServer] INFO:     127.0.0.1:50688 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50686 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50716 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50700 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  40 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:91:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d9): uploadAudio accepts valid .wav file when file.type is empty string (112ms)
+[WebServer] INFO:     127.0.0.1:50720 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50728 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50756 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50744 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  41 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:110:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d5, d10): uploadAudio accepts exact 60.00 s WAV boundary with unpublished status (159ms)
+[WebServer] INFO:     127.0.0.1:50758 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50760 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50768 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50782 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  42 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:130:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d11): uploadAudio accepts exact MAX_UPLOAD_BYTES (20 MB) WAV file (272ms)
+[WebServer] INFO:     127.0.0.1:50814 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50788 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50802 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50794 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  43 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:177:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d9, d12): uploadAudio rejects with InvalidAudioError when canPlayType returns empty string (114ms)
+[WebServer] INFO:     127.0.0.1:50844 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50854 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50826 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50834 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  44 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:230:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d10, d12): uploadAudio rejects with InvalidAudioError on metadata timeout and cleans up URL and timer (108ms)
+[WebServer] INFO:     127.0.0.1:50900 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50888 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50868 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50874 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  45 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:344:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d12): UploadError base class sets name to "UploadError" (103ms)
+[WebServer] INFO:     127.0.0.1:50910 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:50954 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50940 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50924 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50946 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:50962 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:50974 - "GET /api/users/me HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50976 - "GET /api/users/me HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:50990 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51002 - "POST /api/uploads?fileName=one.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:51016 - "GET /api/clips/clip-36/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51032 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51034 - "POST /api/uploads?fileName=two.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:51042 - "GET /api/clips/clip-37/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51050 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51056 - "POST /api/uploads?fileName=three.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:51060 - "GET /api/clips/clip-38/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51068 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51070 - "GET /api/clips/clip-38/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51084 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+  ✓  46 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:365:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d8, d11): getCurrentUser returns a copy and setUnpublishedClip generates strictly increasing clip IDs (438ms)
+[WebServer] INFO:     127.0.0.1:51104 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51120 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51092 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51086 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  47 [chromium] › tests/unit/upload-mutation-kills.unit.spec.ts:428:3 › AC-7 S-7 boundary and mutation-kill unit tests › AC-7 (d15): formatDuration formats 0, -5, NaN, Infinity as 0:00, 5 as 0:05, and 60 as 1:00 (108ms)
+[WebServer] INFO:     127.0.0.1:51156 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51166 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51140 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51128 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  48 [chromium] › tests/unit/upload.unit.spec.ts:102:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, §4): uploadAudio rejects unsupported .ogg format with UnsupportedFormatError (104ms)
+[WebServer] INFO:     127.0.0.1:51186 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51208 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51174 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51192 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  49 [chromium] › tests/unit/upload.unit.spec.ts:120:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, d9, §4): uploadAudio rejects audio-only .mp4 extension with UnsupportedFormatError (119ms)
+[WebServer] INFO:     127.0.0.1:51228 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51222 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51216 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51226 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  50 [chromium] › tests/unit/upload.unit.spec.ts:138:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, d9, §4): uploadAudio rejects file with no extension with UnsupportedFormatError (105ms)
+[WebServer] INFO:     127.0.0.1:51246 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51244 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51248 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51262 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  51 [chromium] › tests/unit/upload.unit.spec.ts:156:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.1, d9, §4): uploadAudio rejects conflicting MIME type for .wav extension (113ms)
+[WebServer] INFO:     127.0.0.1:51294 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51268 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51264 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51284 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+  ✓  52 [chromium] › tests/unit/upload.unit.spec.ts:174:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.2, d5, §4): uploadAudio rejects 61 s audio with DurationLimitError (154ms)
+[WebServer] INFO:     127.0.0.1:51330 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51338 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51306 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51318 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  53 [chromium] › tests/unit/upload.unit.spec.ts:192:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.2, d10, §4): uploadAudio rejects 60.04 s audio without rounding (156ms)
+[WebServer] INFO:     127.0.0.1:51388 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51354 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51378 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51366 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  54 [chromium] › tests/unit/upload.unit.spec.ts:210:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.3, d3, d12, §4): uploadAudio rejects corrupted audio with InvalidAudioError (112ms)
+[WebServer] INFO:     127.0.0.1:51416 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51392 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51408 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51424 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+  ✓  55 [chromium] › tests/unit/upload.unit.spec.ts:228:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.3, d10, §4): uploadAudio rejects 0, NaN, and Infinity durations with InvalidAudioError (112ms)
+[WebServer] INFO:     127.0.0.1:51434 - "POST /api/test/reset HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:51442 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51464 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51456 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51474 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51482 - "DELETE /api/uploads/current HTTP/1.1" 204 No Content
+[WebServer] INFO:     127.0.0.1:51492 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51508 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51524 - "GET /api/uploads/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51526 - "POST /api/uploads?fileName=existing.wav&ownershipConfirmed=true HTTP/1.1" 201 Created
+[WebServer] INFO:     127.0.0.1:51542 - "GET /api/clips/clip-39/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51550 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51554 - "GET /api/clips/clip-39/audio HTTP/1.1" 200 OK
+  ✓  56 [chromium] › tests/unit/upload.unit.spec.ts:284:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§7.4, d11): cancelled selection creates no clip when empty and preserves existing clip invariant (255ms)
+[WebServer] INFO:     127.0.0.1:51580 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51558 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51584 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51564 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51592 - "GET /api/clips/clip-39/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51598 - "GET /api/clips/clip-39/audio HTTP/1.1" 200 OK
+  ✓  57 [chromium] › tests/unit/upload.unit.spec.ts:355:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (d13, §4): uploadAudio rejects valid audio when ownershipConfirmed is false (112ms)
+[WebServer] INFO:     127.0.0.1:51610 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51636 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51626 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51652 - "GET /api/uploads/current HTTP/1.1" 200 OK
+  ✓  58 [chromium] › tests/unit/upload.unit.spec.ts:374:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (d11, §4): uploadAudio rejects file exceeding 20 MB with FileSizeLimitError (115ms)
+[WebServer] INFO:     127.0.0.1:51682 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51656 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51674 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51662 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51686 - "GET /api/clips/clip-39/audio HTTP/1.1" 200 OK
+  ✓  59 [chromium] › tests/unit/upload.unit.spec.ts:409:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (d12, §4): uploadAudio rejects unreadable file with UploadFailedError (105ms)
+[WebServer] INFO:     127.0.0.1:51696 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51706 - "GET /api/recordings/current HTTP/1.1" 404 Not Found
+[WebServer] INFO:     127.0.0.1:51718 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51698 - "GET /api/uploads/current HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51746 - "GET /api/clips/clip-39/audio HTTP/1.1" 200 OK
+[WebServer] INFO:     127.0.0.1:51732 - "GET /api/clips/clip-39/audio HTTP/1.1" 200 OK
+  ✓  60 [chromium] › tests/unit/upload.unit.spec.ts:454:3 › AC-7 S-7 §7 edge cases and §4 uploadAudio unit tests › AC-7 (§4, d14): uploadAudio accepts valid 5 s WAV and returns unpublished UploadResult (119ms)
 
-  43 passed (7.5s)
+  60 passed (37.6s)
 exit_code: 0
 
 $ git diff --stat final-tests-locked HEAD -- tests/api frontend/tests/acceptance

@@ -1885,3 +1885,29 @@ checks:
 risk: `make test` requires the backend venv and Chromium to exist, so it fails before `make install`; that ordering is stated in the README but not enforced by the Makefile. `scripts/run.sh` leaves the backend child running only if the shell is killed with SIGKILL rather than Ctrl-C.
 
 commit: `Task 7 prep (AC-01, AC-07): add one-command install/run/test/demo and .env.example`.
+
+## Entry 81
+
+artifact: Deliverable 7 evidence. New: `evidence/final/fresh-clone.md` (1,481 lines: a real `git clone` at `d9d556c`, then README commands `make install`, `make test`, `make run`, `/api/health`, page 200, and `make demo`, each with raw output and exit codes). Regenerated: `evidence/final/coverage-frontend.txt` (post-swap, `clips.ts` now API-backed: 94.81% lines, 92.19% branches, exit 0) and `evidence/final/green.txt` (HEAD `d9d556c`: API 75, backend 75, frontend 60, `final-tests-locked` diff empty; all exit 0). Changed: `LEDGER.md` (this entry). No code or test changed.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-08. Clone at `/tmp/yappify-fresh-135115`; Node v26.14.0, npm 11.21.3, Python 3.14.10, FFmpeg 9.1.
+
+prompts: User: "go ahead and push this commit. Then regenerate green.txt, coverage-frontend.txt, .env.example, fresh-clone evidence, v1.0 + release."
+
+review:
+- Ran the clone check as an independent clone of the repository, not of the working tree, so ignored files (`backend/.venv`, `node_modules`) could not make it pass. No edits were made inside the clone; every command is README order.
+- Recorded the runner honestly: an agent session, not a team member. The handout asks for a member who did not write the README, so a human re-run remains the stronger evidence; the transcript says so.
+- Regenerated both earlier-stale reports instead of keeping the pre-5b numbers: the frontend coverage file previously measured the in-memory `clips.ts`, and `green.txt` previously reported 37 backend / 43 frontend tests.
+- Kept the raw outputs, including Playwright's "your OS is not officially supported" warning on Arch and the demo upload response, rather than trimming them to look cleaner.
+
+checks (2026-12-08):
+- Fresh clone: `make install` -> exit 0; `make test` -> backend 75, API 75, frontend 60, characterization 44, `ALL SUITES GREEN`, exit 0.
+- `make run` -> `/api/health` = `{"status":"ok"}`, `http://localhost:5173/` = 200; `make demo` -> 201 with `clip-1`, `demo.wav`, 2.0 s, 32,044 bytes; servers stopped and ports 8000/5173 released.
+- `cd frontend && npm run test:coverage` -> 94.81% lines / 92.19% branches, minimum 80%, exit 0.
+- `green.txt` at HEAD `d9d556c`: 75 / 75 / 60 / empty diff, all exit 0.
+
+evidence: Deliverable 7; Deliverable 6a; Deliverable 4f; `evidence/final/fresh-clone.md`, `coverage-frontend.txt`, `green.txt`.
+
+risk: The fresh-clone check ran on the same machine as the development checkout, so a machine-level dependency that the README omits (a globally installed FFmpeg, Chromium cache, or Python build tool) could still hide; a teammate's machine is the real test. The clone ran before the `v1.0` tag, so the tag points at this same commit but the transcript names its SHA, not the tag.
+
+commit: `Task 7 (AC-01, AC-07): record fresh-clone verification and regenerate coverage and green evidence`.
