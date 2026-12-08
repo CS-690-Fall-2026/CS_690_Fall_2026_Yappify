@@ -4,16 +4,18 @@
 
 | Deliverable | Paths / Tags |
 |---|---|
-| 1. Follow-up and scope | `FINAL.md` §3 (§3.4: team-approved backend design decisions, 2026-12-06; §3.5: team review record) |
-| 2. Backend design | `docs/backend-design.md` (2a: §3; 2b: §4–§5; 2c: §7–§8), `FINAL.md` §4, `docs/openapi.json` (pending implementation) |
-| 3. Backend design | `docs/architecture.md`|
-| 5a. Characterization tests | `tests/characterization/clips.characterization.spec.ts`, `frontend/playwright.characterization.config.ts`, `FINAL.md` §5 |
-| 6c. Backend mutation score | `backend/pyproject.toml` (`[tool.mutmut]`), `backend/tests/unit/test_mutation_kills.py`, `evidence/final/mutation-backend.txt`, `FINAL.md` §6 |
-| Traceability matrix | `FINAL.md` §7 (`S-1`/`AC-1`, `S-7`/`AC-7`) |
-| 5b. Backend swap | `frontend/src/data/clips.ts`, `frontend/src/data/api.ts`, `frontend/src/components/{UploadClip,AudioRecorder}.tsx`, `tests/characterization/clips.characterization.spec.ts`, `evidence/final/characterization-after.txt`, `FINAL.md` §8 |
-| 5c. Contract check | `evidence/final/contract-check.md` (unaltered contract-checker report), `FINAL.md` §9 |
-| 5d. Try the story end to end | `README.md` (Try the story), `evidence/final/persistence-check.txt`, `evidence/final/screens/01-after-restart-page.png`, `02-ac1-recording-after-restart.png`, `03-ac7-upload-after-restart.png`, `FINAL.md` §10 |
-
+| 1. Follow-up and scope | `FINAL.md` §3 (§3.4 decisions, §3.5 review record; §5 plan changes) |
+| 2. Backend design | `docs/backend-design.md` (2a: §3; 2b: §4–§5; 2c: §7–§8), `FINAL.md` §4, `docs/openapi.json` (pending export) |
+| 3. Architecture and ADRs | `docs/architecture.md`, `docs/architecture.png`, `docs/adr/0001-*.md`, `docs/adr/0002-*.md` |
+| 4b. API acceptance tests | `tests/api/` (75 tests), `evidence/final/api-red.txt`, `FINAL.md` §5, tag `final-tests-locked` |
+| 4c/4d. Plan and backend build | `docs/plans/backend-plan.md`, `prompts/final-4d-brief.txt`, `backend/app/`, `evidence/final/green.txt`, `evidence/final/review-backend.md` |
+| 5a. Characterization tests | `tests/characterization/clips.characterization.spec.ts`, `frontend/playwright.characterization.config.ts`, `FINAL.md` §6.1 |
+| 5b. Backend swap | `frontend/src/data/clips.ts`, `frontend/src/data/api.ts`, `frontend/src/components/{UploadClip,AudioRecorder}.tsx`, `tests/characterization/clips.characterization.spec.ts`, `evidence/final/characterization-after.txt`, `FINAL.md` §6.2 |
+| 5c. Contract check | `evidence/final/contract-check.md`, `FINAL.md` §6.3 |
+| 5d. Try the story end to end | `README.md`, `evidence/final/persistence-check.txt`, `evidence/final/screens/*.png`, `FINAL.md` §6.4 |
+| 6. Test strength | `backend/pyproject.toml` (coverage gate, `[tool.mutmut]`), property tests, `evidence/final/coverage-{backend,frontend}.txt`, `evidence/final/mutation-backend.txt`, `FINAL.md` §7 |
+| 8. Review catches | `FINAL.md` §8 |
+| 9. Backup demo recording | `FINAL.md` §9 (none recorded) |
 
 ## 2. Team Roles
 
@@ -123,42 +125,56 @@ Plan question 1 (requirements location) was answered yes: `requirements.txt` mov
 
 ## 4. Invariant Table
 
-**Status: planned and unverified.** No invariant below is implemented or tested yet. Enforcement locations and tests are plans from `docs/backend-design.md` §8; actual enforcement locations and test results will be added only after test-first implementation.
+**Status: implemented and verified.** The tests named below exist and pass in the 75-test API suite and the backend suite (green at `8ecd927`); enforcement locations are the files already implemented.
 
 | ID | Invariant | Planned enforcement | Planned verifying test | Status |
 |---|---|---|---|---|
-| INV-01 | Every clip has exactly one existing owner; the owner never comes from the request. | FK with `foreign_keys=ON`; service uses the server-side mock user | `backend/tests/db/test_constraints.py::test_inv01_fk_enforced`; `tests/api/test_ac01_ac07_basics.py::test_ac01_ac07_health_and_current_user` | Planned — not implemented, not verified |
-| INV-02 | At most one current upload per user. | `UNIQUE(owner_id, source)`; replace transaction | `backend/tests/db/test_constraints.py::test_inv02_unique_upload_slot` | Planned — not implemented, not verified |
-| INV-03 | At most one current recording per user; it coexists with the upload. | `UNIQUE(owner_id, source)` | `tests/api/test_ac01_recordings.py::test_ac01_new_recording_replaces_previous`; `tests/api/test_ac01_ac07_coexistence.py::test_ac01_ac07_recording_and_upload_coexist` | Planned — not implemented, not verified |
-| INV-04 | Uploads are MP3, WAV, or M4A with a normalized MIME type, and content matches the declared format. | VR-01 steps 2 and 5; DB CHECK; Pydantic `Literal` | `tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime`, `::test_ac07_unsupported_declared_format_415`, `::test_ac07_invalid_audio_422_reasons` | Planned — not implemented, not verified |
-| INV-05 | Upload duration is finite, greater than 0 and at most 60 s, measured from decoded samples, unrounded. | VR-01 step 6; DB CHECK; Pydantic constraints | `tests/api/test_ac07_uploads.py::test_ac07_duration_limit_422_boundaries`, `::test_ac07_misleading_header_duration_uses_decoded_audio` | Planned — not implemented, not verified |
-| INV-06 | Uploads ≤ 20,971,520 bytes; recordings ≤ 52,428,800 bytes (OQ-7, approved 2026-12-06). | Streaming byte limit; DB CHECK | `tests/api/test_ac07_uploads.py::test_ac07_file_too_large_413`, `::test_ac07_exact_size_limit_accepted`; `tests/api/test_ac01_recordings.py::test_ac01_recording_too_large_413` | Planned — not implemented, not verified |
-| INV-07 | Audio is a nonempty BLOB and `byte_size` equals its length. | Nonempty check; `STRICT`; CHECK | `backend/tests/db/test_constraints.py::test_inv07_blob_type_and_size` | Planned — not implemented, not verified |
-| INV-08 | Stored and served bytes are identical to the received bytes. | SHA-256 verified on read-back before commit and before serving | `tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_audio_bytes_roundtrip_identical`, `::test_ac01_ac07_stored_hash_mismatch_returns_500` | Planned — not implemented, not verified |
-| INV-09 | Every clip is `unpublished`. | CHECK; `Literal`; no status-changing endpoint | `backend/tests/db/test_constraints.py::test_inv09_status_check` | Planned — not implemented, not verified |
-| INV-10 | A rejected upload leaves the current upload unchanged. | All validation before the transaction; atomic transaction | `tests/api/test_ac07_uploads.py::test_ac07_rejection_preserves_current_upload` | Planned — not implemented, not verified |
-| INV-11 | A successful upload atomically replaces the previous one with a greater id. | Single transaction; AUTOINCREMENT | `tests/api/test_ac07_uploads.py::test_ac07_second_upload_replaces_with_new_id` | Planned — not implemented, not verified |
-| INV-12 | No upload is stored unless its request carried `ownershipConfirmed=true`. | VR-01 step 1, before the body is read | `tests/api/test_ac07_uploads.py::test_ac07_ownership_not_confirmed_422_not_stored` | Planned — not implemented, not verified |
-| INV-13 | Filename is NULL for recordings and nonblank for uploads. | CHECK; filename sanitizer | `backend/tests/db/test_constraints.py::test_inv13_filename_by_source` | Planned — not implemented, not verified |
-| INV-14 | Recording duration is finite and ≥ 0, measured from decoded samples; recordings contain decodable audio. | VR-02 steps 4 and 6; CHECK | `tests/api/test_ac01_recordings.py::test_ac01_invalid_recording_422_reasons` | Planned — not implemented, not verified |
-| INV-15 | Committed clips survive backend restarts. | File-backed SQLite; commit before response | `tests/api/test_ac01_ac07_persistence.py::test_ac01_ac07_clips_survive_uvicorn_restart` | Planned — not implemented, not verified |
-| INV-16 | User ids are unique; display names are nonblank. | PK; CHECK; idempotent seed | `backend/tests/db/test_constraints.py::test_inv16_seed_idempotent` | Planned — not implemented, not verified |
-| INV-17 | `source`, `status`, and column storage types hold only valid values. | `STRICT`; CHECKs | `backend/tests/db/test_constraints.py::test_inv17_invalid_source_and_types_rejected` | Planned — not implemented, not verified |
-| INV-18 | A recording's MIME type is derived from its actual content and is one of `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/wav`, `audio/mpeg`. | VR-02 steps 4, 5, 7; DB CHECK; `Literal` | `tests/api/test_ac01_recordings.py::test_ac01_mime_derived_from_content_not_header`, `::test_ac01_declared_mime_mismatch_rejected`; `backend/tests/db/test_constraints.py::test_inv18_recording_mime_check` | Planned — not implemented, not verified |
-| VR-01 | Upload validation order: ownership, declared format, size, readable/nonempty, actual format and decodability, duration, persistence. | Ordered checks in `backend/app/api/uploads.py` | `tests/api/test_ac07_uploads.py::test_ac07_error_precedence` | Planned — not implemented, not verified |
-| VR-02 | Recording validation order; S-7 restrictions not applied. | Ordered checks in `backend/app/api/recordings.py` | `tests/api/test_ac01_recordings.py::test_ac01_accepts_webm_and_longer_than_60s` | Planned — not implemented, not verified |
+| INV-01 | Every clip has exactly one existing owner; the owner never comes from the request. | FK with `foreign_keys=ON`; service uses the server-side mock user | `backend/tests/db/test_constraints.py::test_inv01_fk_enforced`; `tests/api/test_ac01_ac07_basics.py::test_ac01_ac07_health_and_current_user` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-02 | At most one current upload per user. | `UNIQUE(owner_id, source)`; replace transaction | `backend/tests/db/test_constraints.py::test_inv02_unique_upload_slot` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-03 | At most one current recording per user; it coexists with the upload. | `UNIQUE(owner_id, source)` | `tests/api/test_ac01_recordings.py::test_ac01_new_recording_replaces_previous`; `tests/api/test_ac01_ac07_coexistence.py::test_ac01_ac07_recording_and_upload_coexist` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-04 | Uploads are MP3, WAV, or M4A with a normalized MIME type, and content matches the declared format. | VR-01 steps 2 and 5; DB CHECK; Pydantic `Literal` | `tests/api/test_ac07_uploads.py::test_ac07_accepts_mp3_wav_m4a_normalized_mime`, `::test_ac07_unsupported_declared_format_415`, `::test_ac07_invalid_audio_422_reasons` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-05 | Upload duration is finite, greater than 0 and at most 60 s, measured from decoded samples, unrounded. | VR-01 step 6; DB CHECK; Pydantic constraints | `tests/api/test_ac07_uploads.py::test_ac07_duration_limit_422_boundaries`, `::test_ac07_misleading_header_duration_uses_decoded_audio` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-06 | Uploads ≤ 20,971,520 bytes; recordings ≤ 52,428,800 bytes (OQ-7, approved 2026-12-06). | Streaming byte limit; DB CHECK | `tests/api/test_ac07_uploads.py::test_ac07_file_too_large_413`, `::test_ac07_exact_size_limit_accepted`; `tests/api/test_ac01_recordings.py::test_ac01_recording_too_large_413` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-07 | Audio is a nonempty BLOB and `byte_size` equals its length. | Nonempty check; `STRICT`; CHECK | `backend/tests/db/test_constraints.py::test_inv07_blob_type_and_size` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-08 | Stored and served bytes are identical to the received bytes. | SHA-256 verified on read-back before commit and before serving | `tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_audio_bytes_roundtrip_identical`, `::test_ac01_ac07_stored_hash_mismatch_returns_500` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-09 | Every clip is `unpublished`. | CHECK; `Literal`; no status-changing endpoint | `backend/tests/db/test_constraints.py::test_inv09_status_check` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-10 | A rejected upload leaves the current upload unchanged. | All validation before the transaction; atomic transaction | `tests/api/test_ac07_uploads.py::test_ac07_rejection_preserves_current_upload` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-11 | A successful upload atomically replaces the previous one with a greater id. | Single transaction; AUTOINCREMENT | `tests/api/test_ac07_uploads.py::test_ac07_second_upload_replaces_with_new_id` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-12 | No upload is stored unless its request carried `ownershipConfirmed=true`. | VR-01 step 1, before the body is read | `tests/api/test_ac07_uploads.py::test_ac07_ownership_not_confirmed_422_not_stored` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-13 | Filename is NULL for recordings and nonblank for uploads. | CHECK; filename sanitizer | `backend/tests/db/test_constraints.py::test_inv13_filename_by_source` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-14 | Recording duration is finite and ≥ 0, measured from decoded samples; recordings contain decodable audio. | VR-02 steps 4 and 6; CHECK | `tests/api/test_ac01_recordings.py::test_ac01_invalid_recording_422_reasons` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-15 | Committed clips survive backend restarts. | File-backed SQLite; commit before response | `tests/api/test_ac01_ac07_persistence.py::test_ac01_ac07_clips_survive_uvicorn_restart` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-16 | User ids are unique; display names are nonblank. | PK; CHECK; idempotent seed | `backend/tests/db/test_constraints.py::test_inv16_seed_idempotent` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-17 | `source`, `status`, and column storage types hold only valid values. | `STRICT`; CHECKs | `backend/tests/db/test_constraints.py::test_inv17_invalid_source_and_types_rejected` | Verified by the named test (75/75 API green at `8ecd927`) |
+| INV-18 | A recording's MIME type is derived from its actual content and is one of `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/wav`, `audio/mpeg`. | VR-02 steps 4, 5, 7; DB CHECK; `Literal` | `tests/api/test_ac01_recordings.py::test_ac01_mime_derived_from_content_not_header`, `::test_ac01_declared_mime_mismatch_rejected`; `backend/tests/db/test_constraints.py::test_inv18_recording_mime_check` | Verified by the named test (75/75 API green at `8ecd927`) |
+| VR-01 | Upload validation order: ownership, declared format, size, readable/nonempty, actual format and decodability, duration, persistence. | Ordered checks in `backend/app/api/uploads.py` | `tests/api/test_ac07_uploads.py::test_ac07_error_precedence` | Verified by the named test (75/75 API green at `8ecd927`) |
+| VR-02 | Recording validation order; S-7 restrictions not applied. | Ordered checks in `backend/app/api/recordings.py` | `tests/api/test_ac01_recordings.py::test_ac01_accepts_webm_and_longer_than_60s` | Verified by the named test (75/75 API green at `8ecd927`) |
 
-## Changes made for tests
+## 5. Changes to API Tests and Plan (4b, 4c)
 
-Commit hash: 52ad0f8753f957180550c29e7e2c810e0574934a
-Change 1: Added acceptence tests for the backend
-Change 2: Fixed import issues and added requirements.txt
+**API acceptance tests (`tests/api/`, 75 tests), commit `52ad0f8`:**
 
-## 5. Deliverable 5a — Characterization Tests (S-1 / AC-01, S-7 / AC-07)
+1. **Expected values recomputed from the contract, not from code.** Every status, error `code`, and `details` payload was derived from `docs/backend-design.md` §4–§5, and the suite was run before any endpoint existed: 75 collected, 75 failed, saved as `evidence/final/api-red.txt`. Each failure was checked to be "endpoint missing", never a broken fixture or import.
+2. **Collection repaired without touching a test's intent.** `tests/__init__.py` and `tests/api/__init__.py` were added so `from .conftest import …` resolves, and the pinned `requirements.txt` was committed, turning collection errors into the intended red run. Same commit; no assertion was weakened.
+
+**Later changes to the same surfaces:**
+
+- `fd36e0b` (5b) added the Playwright reset project and the second `webServer` so the locked acceptance specs run against the live API; the specs themselves are unchanged (`git diff final-tests-locked HEAD -- frontend/tests/acceptance` empty).
+- `4f66283` scoped one decoder `BlockingIOError` injection in a backend edge test; it does not touch `tests/api/`.
+
+**Plan (`docs/plans/backend-plan.md`), commits `5c27c9e` and `d678e14`:**
+
+- The plan was committed for team review (`5c27c9e`) before any build commit.
+- Team review produced one concrete change, recorded in `FINAL.md` §3.5: API documentation must be *verified*. Task 12 now requires `GET /docs` and `GET /openapi.json` to answer 200, a schema-completeness test, absence of the reset route from the schema, and a deterministic `docs/openapi.json` export.
+- Plan question 1 (requirements location) was answered by moving `requirements.txt` to `backend/requirements.txt` (`d678e14`).
+
+## 6. Characterization Findings and Contract Check Answers (5a–5d)
+
+### 6.1 Deliverable 5a — Characterization Tests (S-1 / AC-01, S-7 / AC-07)
 
 Characterization tests were written **before** any change to the data module. They record what the legacy code actually does as of tag `m2-submit`, whether that behavior is correct or not. Bugs and limitations they expose are documented below and are **not fixed**.
 
-### 5.1 Module and functions characterized
+#### 6.1.1 Module and functions characterized
 
 | Module | Functions | Callers |
 |---|---|---|
@@ -170,7 +186,7 @@ Fixtures match the real types: `UploadResult = RecordedClip & { mimeType: Normal
 
 `getCurrentUser()`, `getUnpublishedClip()`, and `removeUnpublishedClip()` take no parameters. TypeScript rejects arguments to them at compile time, so "invalid arguments" do not apply at the type level. At runtime JavaScript ignores extra arguments (tests GU-4, GG-6, RM-6). These functions are characterized across empty, populated, replaced, and removed store states instead.
 
-### 5.2 Observed behavior (all 38 tests pass against unmodified legacy code)
+#### 6.1.2 Observed behavior (all 38 tests pass against unmodified legacy code)
 
 | Category | Observed current behavior (test IDs) |
 |---|---|
@@ -180,7 +196,7 @@ Fixtures match the real types: `UploadResult = RecordedClip & { mimeType: Normal
 | Mutability | The store hands out its internal object. Mutating the value from `getUnpublishedClip()` or `setUnpublishedClip()` (including `ownerId` and `status`) changes what later calls return (GG-5). An already-held clip keeps its data after removal (RM-5). |
 | Id generation | The counter is per page load and is not reset by removal: `clip-1`, remove, `clip-2` (RM-4). It restarts at `clip-1` after a reload (PL-1). |
 
-### 5.3 Discovered bugs and limitations (documented, not fixed)
+#### 6.1.3 Discovered bugs and limitations (documented, not fixed)
 
 Classification is based on the original Milestone 2 design (`docs/design/S-7.md` §8 decisions 7, 8, 11, 14; `clips.ts` header comment) and on the observed results above.
 
@@ -202,13 +218,13 @@ The intended divergences after replacement are listed in `docs/backend-design.md
 
 **Deviation from the plan in `docs/backend-design.md` §8b:** §8b planned the characterization suite as an extra project inside `frontend/playwright.config.ts`, which would make `npm test` run it. It was instead added as a separate `frontend/playwright.characterization.config.ts`, so `npm test` and the existing config are unchanged. §8b was not edited. Adding the suite to the completion gate would require an approved `AGENTS.md` change.
 
-### 5.4 Test configuration
+#### 6.1.4 Test configuration
 
 - Specs live in root `tests/characterization/` and run in Chromium against Vite's module server (`await import("/src/data/clips.ts")` inside `page.evaluate`), like `frontend/tests/unit/upload.unit.spec.ts`.
 - **Import resolution:** the spec imports `test`/`expect` relatively from the existing fixture `frontend/tests/coverage-test.ts`. That fixture's `@playwright/test` import resolves from `frontend/node_modules`, which is the instance the runner uses. Type imports from `frontend/src` are erased at transpile time. No dependency, duplicate `node_modules`, lockfile change, or env var was needed.
 - **Isolation:** `beforeEach` navigates to `/` in a fresh browser context, so every test starts with an empty store and the counter at 1. The suite passes both fully parallel and with `--workers=1`.
 
-### 5.5 Commands and actual results (2026-12-05)
+#### 6.1.5 Commands and actual results (2026-12-05)
 
 | Command | Result |
 |---|---|
@@ -224,42 +240,11 @@ The intended divergences after replacement are listed in `docs/backend-design.md
 
 **No legacy application code was changed.** Deliverable 5a added only the characterization spec, its Playwright config, this section, the prompt record, and LEDGER Entry 53.
 
-## 6. Deliverable 6c — Backend Mutation Score
-
-- **Tool and configuration:** `mutmut` `3.10.0`, configured in `backend/pyproject.toml` (`[tool.mutmut]`). Targets the backend's logic (`app/audio_validation.py`, `app/db.py`, `app/errors.py`, `app/api/uploads.py`, `app/api/recordings.py`, `app/api/clips.py`, `app/api/system.py`) and excludes configuration, declarative schemas, app wiring, and package markers (`app/config.py`, `app/schemas.py`, `app/main.py`, `app/__init__.py`, `app/api/__init__.py`). Per-mutant test selection runs `tests/unit` and `tests/db` (excluding `tests/property` and the recursive `test_coverage_threshold.py` subprocess). Note that `mutmut` 3.10.0 only mutates non-decorated functions/methods, so `clips.py` and `system.py` (whose logic lives directly inside `@router`-decorated handlers) yielded 0 mutants; all 1,619 mutants come from the remaining 5 logic modules.
-- **Mutation score (final, at `8cdbdc6`):** **`1256 / 1619 = 77.58%`** (`1,256` killed, `363` survived, `0` timeout, `0` suspicious, `0` no tests, `0` skipped; saved in `evidence/final/mutation-backend.txt`).
-  - Initial run before `8cdbdc6`: `1224 / 1619 = 75.60%` (`395` survived). Adding 8 targeted tests in `backend/tests/unit/test_mutation_kills.py` (`8cdbdc6`) killed 32 additional mutants (`+1.98` percentage points).
-  - Final breakdown by module: `app.api.recordings` `69/77` (`89.61%`), `app.audio_validation` `701/855` (`81.99%`), `app.db` `252/318` (`79.25%`), `app.errors` `111/145` (`76.55%`), `app.api.uploads` `123/224` (`54.91%`).
-
-### Survivor Triage (10 Survivors)
-
-| Mutant | What it changed | Resolution (killing test + commit SHA / reason) |
-|---|---|---|
-| `app.audio_validation.x_validate_upload_declared_format__mutmut_3` | `file_name.rfind(".")` -> `file_name.find(".")` | Killed by `backend/tests/unit/test_mutation_kills.py::test_validate_upload_declared_format_uses_last_dot` (`8cdbdc6`) |
-| `app.audio_validation.x_sanitize_filename__mutmut_25` | `if len(name) > 255:` -> `if len(name) >= 255:` | Killed by `backend/tests/unit/test_mutation_kills.py::test_sanitize_filename_255_char_boundary` (`8cdbdc6`) |
-| `app.audio_validation.x_check_decoders_available__mutmut_9` | `or not os.access(ffmpeg_path, os.X_OK)` -> `and not os.access(ffmpeg_path, os.X_OK)` | Killed by `backend/tests/unit/test_mutation_kills.py::test_check_decoders_available_rejects_when_only_ffmpeg_not_executable` (`8cdbdc6`) |
-| `app.audio_validation.x_parse_recording_declared_mime__mutmut_28` | `_RECORDING_MIME_ALIASES.get(essence, essence)` -> `_RECORDING_MIME_ALIASES.get(None, essence)` | Killed by `backend/tests/unit/test_mutation_kills.py::test_parse_recording_declared_mime_normalizes_aliases` (`8cdbdc6`) |
-| `app.db.x_replace_clip__mutmut_12` | `raise ApiError("STORAGE_FAILED", 500)` -> `501` | Killed by `backend/tests/unit/test_mutation_kills.py::test_replace_clip_sha256_mismatch_raises_500_storage_failed` (`8cdbdc6`) |
-| `app.errors.x_http_exception_handler__mutmut_4` | `elif status >= 500:` -> `elif status > 500:` | Killed by `backend/tests/unit/test_mutation_kills.py::test_http_exception_500_maps_to_internal_error` (`8cdbdc6`) |
-| `app.api.uploads.x__parse_upload_query_vr01_step0__mutmut_9` | Missing-`fileName` field error dict replaced with `None` | Killed by `backend/tests/unit/test_mutation_kills.py::test_upload_missing_filename_reports_query_field_detail` (`8cdbdc6`) |
-| `app.api.recordings.x__read_bounded_body__mutmut_20` | `ApiError("FILE_TOO_LARGE", 413, ...)` -> `414` on oversized `Content-Length` | Killed by `backend/tests/unit/test_mutation_kills.py::test_recording_content_length_exceeding_limit_returns_413` (`8cdbdc6`) |
-| `app.db.x_get_clip_audio__mutmut_11` | `row["audio"]` -> `row["AUDIO"]` | Equivalent: `sqlite3.Row` column-name lookups are case-insensitive. |
-| `app.api.uploads.x__parse_bool_query__mutmut_13` | `return False, False` -> `return False, True` on invalid bool | Equivalent: callers discard the second tuple element and raise `VALIDATION_ERROR` whenever `valid_bool` is `False`. |
-
-## 7. Traceability Matrix (S-1 / AC-1 and S-7 / AC-7)
-
-Both stories pass independently in the frontend acceptance suite (against in-memory browser state) and in the backend `tests/api/` suite (75/75 green against FastAPI + SQLite). Frontend-to-backend integration (`docs/plans/backend-plan.md` Tasks 10–11) is not yet implemented, so no single commit currently makes either story pass end-to-end from the React UI through persistent SQLite storage.
-
-| Evidence ID | Story ID | AC ID | Acceptance Test | API Test | End-to-End Passing Commit |
-|---|---|---|---|---|---|
-| `E-12, E-13` | `S-1` | `AC-1` | `frontend/tests/acceptance/ac-01-record.spec.ts::test_ac1_record_and_stop_displays_playback` | `tests/api/test_ac01_recordings.py::test_ac01_completed_recording_saved_and_playable` (19 cases in `test_ac01_recordings.py` + shared `tests/api/test_ac01_ac07_*.py` suites) | **Pending** (Tasks 10–11 frontend-to-backend integration not yet implemented). Layer passes: frontend `34f3d72` (over `6999bee`); backend API `86ed6be` (Task 4d-8b fixes at `a77573e`). |
-| `E-8, E-16, A-4` | `S-7` | `AC-7` | `frontend/tests/acceptance/ac-07-upload.spec.ts::test_ac7_valid_audio_upload_displays_playback` | `tests/api/test_ac07_uploads.py::test_ac07_valid_upload_saved_and_playable_unpublished` (39 cases in `test_ac07_uploads.py` + shared `tests/api/test_ac01_ac07_*.py` suites) | **Pending** (Tasks 10–11 frontend-to-backend integration not yet implemented). Layer passes: frontend `a94bd7d`; backend API `86ed6be` (Task 4d-8b fixes at `a77573e`). |
-
-## 8. Deliverable 5b — Backend Swap (S-1 / AC-01, S-7 / AC-07)
+### 6.2 Deliverable 5b — Backend Swap (S-1 / AC-01, S-7 / AC-07)
 
 `frontend/src/data/clips.ts` no longer keeps clips in browser memory. It now uses the FastAPI backend (contract: `docs/backend-design.md`, unchanged). The four exported names stay. Callers, unlocked frontend tests, and the characterization suite were updated in the same change. Backend code, the API contract, `tests/api/`, and `frontend/tests/acceptance/` were not modified.
 
-### 8.1 Interface changes
+#### 6.2.1 Interface changes
 
 | Export | Before (5a) | After (5b) | Endpoint(s) |
 |---|---|---|---|
@@ -267,12 +252,12 @@ Both stories pass independently in the frontend acceptance suite (against in-mem
 | `setUnpublishedClip(result: UploadResult, fileName: string, options: UploadOptions)` | sync, stores the reference | `Promise<UnpublishedClip>`. `options` is required by the type; `options.ownershipConfirmed` is sent as `"true"` only when it is exactly `true`, otherwise `"false"`. Rejects a non-object `result`, a non-Blob `audio`, or a non-string `fileName` with `UploadFailedError` **before any request**. | baseline E4 → E3 → E8 |
 | `getUnpublishedClip()` | sync reference | `Promise<UnpublishedClip \| null>`, a new object each call; 404 → `null` | E4 → E8 |
 | `removeUnpublishedClip()` | sync | `Promise<void>`, idempotent | E5 |
-| `saveRecordingClip(clip)` (new) | — | `Promise<SavedRecording>`, serialized queue (§8.3) | baseline E7 → E6 |
+| `saveRecordingClip(clip)` (new) | — | `Promise<SavedRecording>`, serialized queue (§6.2.3) | baseline E7 → E6 |
 | `getCurrentRecordingClip()` (new) | — | `Promise<PersistedRecording \| null>` | E7 → E8 |
 
 New error classes: `PlaybackUnavailableError`, `SaveOutcomeUnknownError`, `RecordingSaveError`, `RecordingSupersededError`, `RecordingLoadError`, `RecordingOutcomeUnknownError`. `frontend/src/data/api.ts` (new) holds the typed response models, `apiFetch` (three outcomes: success, `ApiRejectionError` with the error envelope, `OutcomeUnknownError` when no usable response arrives), the error-code → S-7 error-class mapping (`toUploadError`), and full byte comparison (`blobsHaveSameBytes`). Vite `server.proxy` and `preview.proxy` route `/api` to `YAPPIFY_API_URL` (default `http://127.0.0.1:8000`).
 
-### 8.2 Intended behavior changes
+#### 6.2.2 Intended behavior changes
 
 1. All data functions are asynchronous. `UploadClip.tsx` and `AudioRecorder.tsx` await them and show loading and saving states.
 2. Uploads and recordings persist in SQLite and load again after a refresh (`Loading saved clip…`).
@@ -283,11 +268,11 @@ New error classes: `PlaybackUnavailableError`, `SaveOutcomeUnknownError`, `Recor
 7. Returned objects are copies; mutating them never changes stored data (CH-03).
 8. A server rejection keeps the clip on screen and shows the S-7 message (`role="alert"`).
 9. When E8 fails after a successful save, the UI shows "Your clip was saved, but its audio could not be loaded." with Retry and Remove. Local bytes are never substituted.
-10. A network failure with no usable response is **reconciled**, not reported as success or failure (§8.3).
+10. A network failure with no usable response is **reconciled**, not reported as success or failure (§6.2.3).
 11. A recording is played locally right after Stop, then saved in the background: `Saving recording…`, then `Recording saved.` or "Recording not saved. You can still play it here." (D15: the local Blob is kept after saving; E8 is used after a reload).
 12. Tests run against dedicated backend and Vite servers with a temporary database and `YAPPIFY_TEST_MODE=1`. Ports are 8001/5174 for `npm test` and 8002/5175 for characterization.
 
-### 8.3 Reconciliation and recording-save ordering (correction C3)
+#### 6.2.3 Reconciliation and recording-save ordering (correction C3)
 
 - **Before each write**, the module records the current clip number for the slot as a baseline.
 - **If a write ends with no usable response:**
@@ -306,7 +291,7 @@ New error classes: `PlaybackUnavailableError`, `SaveOutcomeUnknownError`, `Recor
   - an inconclusive check sends no newer recording (`posts === 1`);
   - a confirming check releases the queue (`posts === 2`).
 
-### 8.4 Test isolation
+#### 6.2.4 Test isolation
 
 - **Launcher:** `frontend/scripts/test-backend.mjs` creates a temporary directory and sets `YAPPIFY_DB_PATH` and `YAPPIFY_TEST_MODE=1` **before** uvicorn imports `app.main`. It refuses any path under `backend/data/`, logs the ffmpeg, ffprobe and Python versions, and deletes its directory on exit.
 - **Server settings:** `reuseExistingServer: false`, `workers: 1`.
@@ -315,7 +300,7 @@ New error classes: `PlaybackUnavailableError`, `SaveOutcomeUnknownError`, `Recor
   - Why it is needed: during development, AC-01's background recording save was cut off by page close but still committed, and contaminated the next file.
   - Other resets: unlocked specs and every characterization test also reset in `beforeEach`.
 
-### 8.5 Characterization mapping (B1; legacy baseline `b9cd224`)
+#### 6.2.5 Characterization mapping (B1; legacy baseline `b9cd224`)
 
 **Authorization and baseline:**
 - **B1:** the student authorized modifying only `tests/characterization/clips.characterization.spec.ts` for 5b. No test was skipped, and no assertion was removed without an equal or stronger replacement.
@@ -377,14 +362,14 @@ New tests:
 | CR-5 | Queued saves serialized; superseded save never sent; latest stored | pass |
 | CR-6 | Recording survives a reload with identical bytes | pass |
 
-**Outcomes of the §5.3 limitations:**
+**Outcomes of the §6.1.3 limitations:**
 - **Resolved:** CH-01 (server validation), CH-02 (malformed input rejected before any request), CH-03 (copies returned), CH-05 (no extra keys).
 - **Kept:** CH-04 (the `fileName` argument wins, per contract), CH-07 (single slot), CH-09 (server-assigned id and owner), CH-10 (mock user, now served by E2).
 - **Changed:** CH-06 (the bytes are preserved but in a new Blob), CH-08 (database ids, unique across reloads), CH-11 (async and persistent).
 
 **AGENTS.md conflict:** AGENTS.md still describes `tests/characterization/` as frozen at `final-tests-locked` and expected to fail where the replacement diverges. That is inaccurate after 5b: the tag never contained the suite, and the updated suite must pass. AGENTS.md was **not** edited in 5b. A separate, team-approved follow-up is recommended to record the `b9cd224` baseline and add the characterization run to the completion gate (D17).
 
-### 8.6 Commands and actual results (2026-12-07; local macOS, Python 3.13.2, Node v25.1.0, Playwright 1.65.0, FFmpeg/FFprobe 9.1)
+#### 6.2.6 Commands and actual results (2026-12-07; local macOS, Python 3.13.2, Node v25.1.0, Playwright 1.65.0, FFmpeg/FFprobe 9.1)
 
 | Command | Result |
 |---|---|
@@ -411,24 +396,24 @@ The 1 warning in both pytest runs is the existing `StarletteDeprecationWarning` 
 - `data/api.ts`, `UploadClip.tsx` and `AudioRecorder.tsx` are exercised by tests but **not measured**.
 - No coverage claim is made for them.
 
-### 8.7 Discrepancies (none blocks 5b; the contract was not changed)
+#### 6.2.7 Discrepancies (none blocks 5b; the contract was not changed)
 
 | ID | Status | Note |
 |---|---|---|
-| D1 | Open (doc) | Design §9 says one reset is enough; 5b needs a per-file reset chain and a quiet window (§8.4). |
+| D1 | Open (doc) | Design §9 says one reset is enough; 5b needs a per-file reset chain and a quiet window (§6.2.4). |
 | D2 | Open (doc) | The test-mode `X-Test-Fault` header is implemented but not in the contract. The frontend never sends it. |
 | D5–D7 | Open (doc) | 415 `details` for uploads, probe failure → `UNDECODABLE`, the zero-sample rule. The frontend maps every `INVALID_AUDIO` the same way. |
 | D8 | Open (doc) | Recording 413/415 messages reuse S-7 text. The recorder shows its own message. |
 | D15 | 5b decision | A recording keeps its local Blob after saving; E8 is used after a reload. |
 | D16 | Open (doc) | §8a fixture list. |
-| D17 | Open | The AGENTS.md completion gate omits the characterization run (§8.5). |
+| D17 | Open | The AGENTS.md completion gate omits the characterization run (§6.2.5). |
 | D18 | Open | No cross-tab or cross-device ordering for recording saves. |
 | D19 | Recorded | `final-tests-locked` predates the characterization suite; the baseline is `b9cd224`. |
 | D20 | Outside 5b | §4 statuses are stale (backend now implemented); not edited here. |
 | D21 | For Deliverable 7 | FFmpeg/FFprobe **9.1** is the verified working version. **8.0.1 was observed failing**: Opus packet-header parse errors on valid WebM caused 2 backend and 9 API failures. Versions between 8.0.1 and 9.1 are untested. A minimum version is not yet documented. |
 | D22 | For Deliverable 7 | Ledger entries record Python 3.14.10 on another machine; this run used 3.13.2. |
 
-### 8.8 Remaining risks
+#### 6.2.8 Remaining risks
 
 | Risk | Detail |
 |---|---|
@@ -437,13 +422,13 @@ The 1 warning in both pytest runs is the existing `StarletteDeprecationWarning` 
 | Recording-save ordering scope | Ordering is guaranteed within one tab and one page lifetime only (D18). A save whose request never reached the server leaves the queue blocked until the page reloads (C3). |
 | Toolchain | FFmpeg/FFprobe 8.0.1 failed WebM/Opus validation on macOS; 9.1 passed all backend and API tests. Intermediate versions remain unverified (D21). Python versions differ across machines (D22). |
 | Coverage scope | `api.ts` and the two components are exercised but not measured (C5). |
-| AGENTS.md | Still describes the characterization suite as frozen; a team-approved follow-up is recommended (§8.5, D17). |
+| AGENTS.md | Still describes the characterization suite as frozen; a team-approved follow-up is recommended (§6.2.5, D17). |
 
-## 9. Deliverable 5c — Contract Check (S-1 / AC-01, S-7 / AC-07)
+### 6.3 Deliverable 5c — Contract Check (S-1 / AC-01, S-7 / AC-07)
 
 The existing contract-checker agent compared the connected page and the backend with the API contract, `docs/backend-design.md`. Its report is saved unaltered as `evidence/final/contract-check.md`.
 
-### 9.1 How the check was run
+#### 6.3.1 How the check was run
 
 | Item | Value |
 |---|---|
@@ -455,35 +440,35 @@ The existing contract-checker agent compared the connected page and the backend 
 | Result | Attempt 3, 2026-12-07T23:21:29Z: exit 0, empty stderr. Model not reported in the output. Attempts 1 and 2 failed Antigravity's account eligibility check before the agent started; the student then switched the CLI to a personal Google account. No substitute agent was used. |
 | Evidence | `evidence/final/contract-check.md`, byte-identical to the agent's stdout (sha256 `6b1a98695d1e679c0d691a1221bb20af0d2cfcb222659fb32c6de8b6f7f8597e`) |
 
-### 9.2 Verdict and findings
+#### 6.3.2 Verdict and findings
 
 **Verdict: PASS. Findings: none (`"findings": []`).**
 
 No finding needed a fixed or rejected response, so there are no fix commits and no rejection reasons.
 
-### 9.3 Checking the PASS against known discrepancies
+#### 6.3.3 Checking the PASS against known discrepancies
 
-A pass from a model can miss things. We therefore compared the verdict with the backend/contract discrepancies already recorded as open in §8.7. This was a targeted check, not a second full contract review, and **none of the items below is an agent finding**.
+A pass from a model can miss things. We therefore compared the verdict with the backend/contract discrepancies already recorded as open in §6.2.7. This was a targeted check, not a second full contract review, and **none of the items below is an agent finding**.
 
 | Item | Assessment | Resolution |
 |---|---|---|
 | **D2: `X-Test-Fault` middleware** | **A real discrepancy the checker missed.** `backend/app/main.py:18-22` installs a fault-injection middleware for the `X-Test-Fault` request header when `YAPPIFY_TEST_MODE=1`. `docs/backend-design.md` does not mention it, although it does document the other test-only addition, `POST /api/test/reset` (lines 209 and 418). It affects test mode only, and the page never sends the header. | **Flagged for team resolution** (not rejected). Either the team amends the contract to document the header next to the test reset route, or it records a decision that test-only middleware stays outside the contract. No backend or frontend code change is needed. The contract is changed only after the team decides (AGENTS.md). |
 | D5: 415 `details` for uploads | Not a mismatch: the contract makes `details.reason` optional (`{ "reason"?: … }`, line 175), so `null` for uploads matches. | No action. |
-| D6–D7: probe-failure reason, zero-sample rule | Wording or clarity items in the contract. Page, backend and contract do not disagree, and the page maps every `INVALID_AUDIO` the same way. | Stay open as documentation items (§8.7). |
-| D8: recording 413 message | Not a mismatch. A recording over 50 MiB receives "Audio files must be 20 MB or smaller.", but this follows the contract's own rule that `message` reuses the frontend's text (§5). Page, backend and contract agree, and the recorder shows its own text. | Stays open as a contract-clarity item (§8.7). |
+| D6–D7: probe-failure reason, zero-sample rule | Wording or clarity items in the contract. Page, backend and contract do not disagree, and the page maps every `INVALID_AUDIO` the same way. | Stay open as documentation items (§6.2.7). |
+| D8: recording 413 message | Not a mismatch. A recording over 50 MiB receives "Audio files must be 20 MB or smaller.", but this follows the contract's own rule that `message` reuses the frontend's text (§5). Page, backend and contract agree, and the recorder shows its own text. | Stays open as a contract-clarity item (§6.2.7). |
 
-### 9.4 Limitations
+#### 6.3.4 Limitations
 
 - **The review was static.** The agent stated that it only read files: it ran no commands or tests, and did not verify runtime behavior, OpenAPI generation (`/openapi.json`, `docs/openapi.json`), Vite proxy forwarding, FFmpeg/FFprobe execution, or Git metadata.
-- **What the static review does not cover:** runtime behavior, persistence after a backend restart, and real-browser recording. Runtime contract behavior is covered separately by the 75 API acceptance tests and the 5b frontend suites (§8.6). The manual backend-restart and real-microphone checks listed in §8.6 remain **not executed**.
+- **What the static review does not cover:** runtime behavior, persistence after a backend restart, and real-browser recording. Runtime contract behavior is covered separately by the 75 API acceptance tests and the 5b frontend suites (§6.2.6). The manual backend-restart and real-microphone checks listed in §6.2.6 remain **not executed**.
 - **Scope:** the agent read some frontend files beyond the brief (`frontend/src/audio/*`, `frontend/src/utils/formatDuration.ts`). One run is recorded; repeated runs of a model may give different results.
 - **Local paths in the evidence:** the report contains `file:///` links with local absolute paths. They were left unaltered.
 
-## 10. Deliverable 5d — Try the Story End to End (S-1 / AC-01, S-7 / AC-07)
+### 6.4 Deliverable 5d — Try the Story End to End (S-1 / AC-01, S-7 / AC-07)
 
 Both stories were run by hand in a real browser against the real backend, with a separate persistent SQLite database. The backend was then stopped and started again on the same database, and both clips were still there and played. Times below are UTC: the run took place on the evening of 2026-12-07, local time, which is 2026-12-08 UTC.
 
-### 10.1 Setup
+#### 6.4.1 Setup
 
 | Item | Value |
 |---|---|
@@ -492,7 +477,7 @@ Both stories were run by hand in a real browser against the real backend, with a
 | Frontend | `cd frontend && env -u YAPPIFY_TEST_MODE YAPPIFY_API_URL=http://127.0.0.1:8000 npx vite --port 5173 --strictPort` (Vite 8.3.7, PID 83558), opened at `http://localhost:5173`. `/api/health` and `/api/users/me` both worked through Vite's forwarding. |
 | Toolchain | Python 3.13.2 (`backend/.venv`), FFmpeg/FFprobe 9.1, Node.js v25.1.0, Chrome |
 
-### 10.2 Who did what
+#### 6.4.2 Who did what
 
 | Student (by hand, in Chrome) | Claude Code (in the terminal) |
 |---|---|
@@ -508,7 +493,7 @@ Both stories were run by hand in a real browser against the real backend, with a
 
 That is why the final ids are `clip-4` and `clip-6`. The reason for the 422 rejection was not captured, so it is not recorded here.
 
-### 10.3 Persistence results (`evidence/final/persistence-check.txt`)
+#### 6.4.3 Persistence results (`evidence/final/persistence-check.txt`)
 
 | | S-1 recording | S-7 upload |
 |---|---|---|
@@ -531,7 +516,7 @@ That is why the final ids are `clip-4` and `clip-6`. The reason for the 422 reje
 - **Comparison before vs after: 8/8 identical.** This covers the ids and every metadata field, the audio bytes, SHA-256 and Content-Type, every database column, the clip count, and the current user.
 - The original microphone recording only ever existed in the browser, so the recording is checked by consistency (API, database, hash) and by its identical hash before and after the restart, not against a separate file.
 
-### 10.4 Screenshots after the restart (`evidence/final/screens/`)
+#### 6.4.4 Screenshots after the restart (`evidence/final/screens/`)
 
 The student took these manually in Chrome after the restart and a reload. They were moved unaltered from `evidence/screens/`, where they had been saved by mistake; the checksums are identical before and after the move. Each is a 2048×1010 RGBA PNG.
 
@@ -543,19 +528,19 @@ The student took these manually in Chrome after the restart and a reload. They w
 
 The nine Milestone 2 screenshots in `evidence/screens/` are unchanged.
 
-### 10.5 README
+#### 6.4.5 README
 
 The README's Prerequisites, Installation, "Run the application locally", "Try the story" and "Run tests" sections were rewritten for the backend-backed app, as authorized by the student (README.md is a protected file). Features, Project goals and Team are unchanged. The Milestone 2 screenshot description is kept under its own heading.
 
-### 10.6 Limitations and observations
+#### 6.4.6 Limitations and observations
 
 - **Usability: WebM recordings cannot be uploaded.** Chrome records in WebM, and the upload feature accepts only MP3, WAV and M4A (S-7). To upload the recording, the student had to download it and convert it to MP3 with FFmpeg. The README documents this. No code or contract change was made.
 - The screenshots capture the page area only; Chrome's address bar (and so the URL) is not visible. Screenshot 02 includes a sliver of the bookmarks bar at the top.
 - The page shows the "Yappify" heading twice. This comes from the existing UI and was not changed in 5d.
 - This was one manual run on one machine (macOS, Chrome, an iPhone as the microphone). Other browsers and operating systems were not tried.
-- The manual checks listed as "not executed" in §8.6 (a real microphone, and a backend restart with persistence) were carried out here for S-1 and S-7. Uploading M4A files and real error states in the browser were not part of this run.
+- The manual checks listed as "not executed" in §6.2.6 (a real microphone, and a backend restart with persistence) were carried out here for S-1 and S-7. Uploading M4A files and real error states in the browser were not part of this run.
 
-### 10.7 Verification (2026-12-08 UTC)
+#### 6.4.7 Verification (2026-12-08 UTC)
 
 | Command | Result |
 |---|---|
@@ -572,3 +557,46 @@ The test suites use their own temporary databases. The demo database still held 
 - **Verification:** the original, minus the byte at offset 8185 (a space), is identical to the committed file. 442 lines both before and after; 15,024 → 15,023 bytes. `diff` shows only line 229.
 - **Original kept:** a byte-identical copy of the original is kept outside the repository at `~/yappify-5d-demo/persistence-check.original.txt` (sha256 `176deeb0e2f9b5cbc328dbbaaed8dbcf12bd2c39dab47bce5e9d08d2cff05eb8`).
 - **Committed file:** sha256 `5533856b5d8997c2f6a8392b4d13e2c00180b459c16280f525b85fc9cf80abd5`.
+## 7. Test Strength and Traceability (6c, 6d)
+
+- **Tool and configuration:** `mutmut` `3.10.0`, configured in `backend/pyproject.toml` (`[tool.mutmut]`). Targets the backend's logic (`app/audio_validation.py`, `app/db.py`, `app/errors.py`, `app/api/uploads.py`, `app/api/recordings.py`, `app/api/clips.py`, `app/api/system.py`) and excludes configuration, declarative schemas, app wiring, and package markers (`app/config.py`, `app/schemas.py`, `app/main.py`, `app/__init__.py`, `app/api/__init__.py`). Per-mutant test selection runs `tests/unit` and `tests/db` (excluding `tests/property` and the recursive `test_coverage_threshold.py` subprocess). Note that `mutmut` 3.10.0 only mutates non-decorated functions/methods, so `clips.py` and `system.py` (whose logic lives directly inside `@router`-decorated handlers) yielded 0 mutants; all 1,619 mutants come from the remaining 5 logic modules.
+- **Mutation score (final, at `8cdbdc6`):** **`1256 / 1619 = 77.58%`** (`1,256` killed, `363` survived, `0` timeout, `0` suspicious, `0` no tests, `0` skipped; saved in `evidence/final/mutation-backend.txt`).
+  - Initial run before `8cdbdc6`: `1224 / 1619 = 75.60%` (`395` survived). Adding 8 targeted tests in `backend/tests/unit/test_mutation_kills.py` (`8cdbdc6`) killed 32 additional mutants (`+1.98` percentage points).
+  - Final breakdown by module: `app.api.recordings` `69/77` (`89.61%`), `app.audio_validation` `701/855` (`81.99%`), `app.db` `252/318` (`79.25%`), `app.errors` `111/145` (`76.55%`), `app.api.uploads` `123/224` (`54.91%`).
+
+### 7.1 Survivor Triage (10 Survivors)
+
+| Mutant | What it changed | Resolution (killing test + commit SHA / reason) |
+|---|---|---|
+| `app.audio_validation.x_validate_upload_declared_format__mutmut_3` | `file_name.rfind(".")` -> `file_name.find(".")` | Killed by `backend/tests/unit/test_mutation_kills.py::test_validate_upload_declared_format_uses_last_dot` (`8cdbdc6`) |
+| `app.audio_validation.x_sanitize_filename__mutmut_25` | `if len(name) > 255:` -> `if len(name) >= 255:` | Killed by `backend/tests/unit/test_mutation_kills.py::test_sanitize_filename_255_char_boundary` (`8cdbdc6`) |
+| `app.audio_validation.x_check_decoders_available__mutmut_9` | `or not os.access(ffmpeg_path, os.X_OK)` -> `and not os.access(ffmpeg_path, os.X_OK)` | Killed by `backend/tests/unit/test_mutation_kills.py::test_check_decoders_available_rejects_when_only_ffmpeg_not_executable` (`8cdbdc6`) |
+| `app.audio_validation.x_parse_recording_declared_mime__mutmut_28` | `_RECORDING_MIME_ALIASES.get(essence, essence)` -> `_RECORDING_MIME_ALIASES.get(None, essence)` | Killed by `backend/tests/unit/test_mutation_kills.py::test_parse_recording_declared_mime_normalizes_aliases` (`8cdbdc6`) |
+| `app.db.x_replace_clip__mutmut_12` | `raise ApiError("STORAGE_FAILED", 500)` -> `501` | Killed by `backend/tests/unit/test_mutation_kills.py::test_replace_clip_sha256_mismatch_raises_500_storage_failed` (`8cdbdc6`) |
+| `app.errors.x_http_exception_handler__mutmut_4` | `elif status >= 500:` -> `elif status > 500:` | Killed by `backend/tests/unit/test_mutation_kills.py::test_http_exception_500_maps_to_internal_error` (`8cdbdc6`) |
+| `app.api.uploads.x__parse_upload_query_vr01_step0__mutmut_9` | Missing-`fileName` field error dict replaced with `None` | Killed by `backend/tests/unit/test_mutation_kills.py::test_upload_missing_filename_reports_query_field_detail` (`8cdbdc6`) |
+| `app.api.recordings.x__read_bounded_body__mutmut_20` | `ApiError("FILE_TOO_LARGE", 413, ...)` -> `414` on oversized `Content-Length` | Killed by `backend/tests/unit/test_mutation_kills.py::test_recording_content_length_exceeding_limit_returns_413` (`8cdbdc6`) |
+| `app.db.x_get_clip_audio__mutmut_11` | `row["audio"]` -> `row["AUDIO"]` | Equivalent: `sqlite3.Row` column-name lookups are case-insensitive. |
+| `app.api.uploads.x__parse_bool_query__mutmut_13` | `return False, False` -> `return False, True` on invalid bool | Equivalent: callers discard the second tuple element and raise `VALIDATION_ERROR` whenever `valid_bool` is `False`. |
+
+### 7.2 Traceability Matrix (S-1 / AC-1 and S-7 / AC-7)
+
+Both stories now pass end to end: the React page calls the FastAPI backend, audio is stored as SQLite BLOBs, and 5d verified that the data survives a backend restart. The integration landed in `fd36e0b` (5b) and was verified live in `8ecd927` (5d); `tests/api/` remains 75/75 green at `a77573e`. Evidence: `evidence/final/persistence-check.txt`, `evidence/final/screens/`, `evidence/final/characterization-after.txt`, `evidence/final/contract-check.md`.
+
+| Evidence ID | Story ID | AC ID | Acceptance Test | API Test | End-to-End Passing Commit |
+|---|---|---|---|---|---|
+| `E-12, E-13` | `S-1` | `AC-1` | `frontend/tests/acceptance/ac-01-record.spec.ts::test_ac1_record_and_stop_displays_playback` | `tests/api/test_ac01_recordings.py::test_ac01_completed_recording_saved_and_playable` (19 cases in `test_ac01_recordings.py` + shared `tests/api/test_ac01_ac07_*.py` suites) | `fd36e0b` (page→API integration), verified end to end at `8ecd927` (record, restart backend, reload, clip still plays). |
+| `E-8, E-16, A-4` | `S-7` | `AC-7` | `frontend/tests/acceptance/ac-07-upload.spec.ts::test_ac7_valid_audio_upload_displays_playback` | `tests/api/test_ac07_uploads.py::test_ac07_valid_upload_saved_and_playable_unpublished` (39 cases in `test_ac07_uploads.py` + shared `tests/api/test_ac01_ac07_*.py` suites) | `fd36e0b` (page→API integration), verified end to end at `8ecd927` (upload, restart backend, reload, clip still plays). |
+
+## 8. Review Catches
+
+**Catch 1 — ledger Entry 48 (Deliverables 3a–3b, 2026-12-01).** The agent wrote `architecture.md` into `frontend/docs/` and recorded that path in its ledger entry and evidence line. I caught it by comparing the entry against `git show --stat 3e38aec`, which showed `docs/architecture.md` and `docs/architecture.png` at the root. Had it stood, the Deliverable Index of this file and the handout's turn-in path would have pointed at a file the grader cannot find, costing Deliverable 3 outright.
+
+**Catch 2 — ledger Entry 64 (4d reviewer pass, 2026-12-06).** The agent's backend treated a present-but-malformed `Content-Type` (`;codecs=opus`, whitespace-only) as "no declaration", so VR-01 step 2 and VR-02 step 1 answered as if the header were absent, and its temp-file helper leaked the file when `write` failed. I commissioned the reviewer subagent over `backend/app/**` against the contract, confirmed each finding by reading the two functions, and had them fixed in `a77573e` with four regression tests. Had they stood, any client sending a junk media type could bypass the declared-format rule, and a disk-full error would leave uploaded audio on disk.
+
+**Catch 3 — ledger Entries 73 and 77 (ledger repair, 2026-12-07/08).** A teammate's Deliverable 6 entries arrived with two headings both numbered `Entry 69` and four commit fields reading "Not committed (working tree)". I caught it with `grep -n "^## Entry"` and `git log --stat`, then rebased the repair onto the newer 5b–5d history, renumbered 65–77 uniquely, backfilled the real SHAs, and fixed three prose cross-references that pointed at the old numbers. Had it stood, Deliverable 8's requirement that every AI-assisted commit be named by SHA in an entry would have had duplicate, unverifiable entries.
+
+## 9. Backup Demo Recording
+
+No backup demo recording was made; there is no link to record.
+

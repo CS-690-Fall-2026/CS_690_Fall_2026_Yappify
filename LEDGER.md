@@ -1808,3 +1808,29 @@ evidence: S-1, AC-01; S-7, AC-07; Deliverable 8 (ledger accounting).
 risk: This reconciles numbering and SHA attribution only. It does not re-verify the 5b–5d behaviour, and it does not address the 5b entry's own finding that `AGENTS.md` is now inaccurate about the characterization suite. The frontend coverage transcript still reflects the pre-swap `clips.ts`.
 
 commit: `Task 6 (AC-01, AC-07): renumber ledger entries and backfill their commit SHAs`.
+
+## Entry 78
+
+artifact: `FINAL.md` restructured to the Deliverable 9 order and its two stale claims corrected. Changed: `FINAL.md` only (plus this entry). Sections are now 1 index, 2 roles, 3 follow-up/scope, 4 invariant table, 5 changes to API tests and plan, 6 characterization findings and contract-check answers (6.1 5a, 6.2 5b, 6.3 5c, 6.4 5d), 7 test strength and traceability (7.1 survivor triage, 7.2 traceability matrix), 8 review catches, 9 backup demo recording. The index table was rewritten to the new numbers and missing deliverables; the invariant table's 20 rows changed from "Planned — not implemented, not verified" to verified status; the traceability rows changed from "Pending" to `fd36e0b` integration verified at `8ecd927`; §5 gained the two 4b changes with `52ad0f8`, the 5b/6-fix later changes, and the 4c plan changes with `5c27c9e`/`d678e14`; §8 gained three catches from ledger Entries 48, 64, 73/77; internal references were renumbered (§8.x → §6.2.x, §5.3 → §6.1.3).
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-08.
+
+prompts: User: "If 1 and 5 are just ancillary paperwork, go ahead and fix them. We don't have a video link. If you know what the review catches are supposed to be then add them, otherwise leave them absent." Items 1 and 5 were, respectively, the traceability matrix still saying "Pending" after 5d, and `FINAL.md`'s section order not matching the handout.
+
+review:
+- Built the order from the handout's Deliverable 9 list, not from the file's existing order; the previous document had mutation (6) and traceability (7) before 5b/5c/5d (8–10), so the numbered sections contradicted the required sequence.
+- Verified each catch against its ledger entry and commit before writing it: Entry 48's path claim against `git show --stat 3e38aec` (root `docs/architecture.md`), Entry 64's two code findings against the fixed functions and `a77573e`, Entries 73/77 against the duplicate headings and backfilled SHAs.
+- Did not invent a video link: §9 says plainly that no backup recording was made.
+- Left §4's enforcement column as the implemented file paths and rewrote only the status column; marked the verification against `8ecd927` rather than claiming a fresh run in this session.
+
+checks (2026-12-08):
+- `grep -n "^## " FINAL.md` -> 1–9 in handout order.
+- `grep -n "§8\\.[0-9]\\|§9\\.[0-9]\\|§10\\.[0-9]" FINAL.md` -> no matches; `§5.3` -> none.
+- `grep -c "Verified by the named test" FINAL.md` -> 20; `grep -c "Planned — not implemented"` -> 0.
+- Not run: the test suites (documentation-only change; the cited runs are the committed evidence).
+
+evidence: Deliverable 9; Deliverable 1 (index); Deliverable 6d (traceability); Deliverable 8 (review catches).
+
+risk: The traceability and invariant claims cite teammate evidence that I did not re-execute; they are only as true as the committed runs at `a77573e`/`8ecd927`. `docs/openapi.json` is still absent (Task 12), and no backup demo video exists, so Deliverables 2 and 11 remain incomplete regardless of this document's order.
+
+commit: `Task 9 (AC-01, AC-07): restructure FINAL.md to the handout order and update traceability`.
