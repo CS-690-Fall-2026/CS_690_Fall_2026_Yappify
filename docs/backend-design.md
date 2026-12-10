@@ -436,3 +436,63 @@ A separate database per test run does not prevent interference between parallel 
 - The serial end-to-end suite is slower.
 - `.gitignore` is untracked; database files could be committed accidentally until it is fixed.
 - Browser codec support differs from FFmpeg's; a server-accepted file may not play in every browser.
+
+---
+
+## 11. Contract v2 — integration of the team backend branch (2026-12-10)
+
+Adopted from `yappify-ben-updates` (PR #1, commits `0fa53b8` backend, `be6c8d1` frontend). This
+section records the changes that supersede §3, §5 and §7 where they disagree. Sections 1–10 stay
+as the historical record of the shipped v1 contract; they were not rewritten.
+
+### Identity
+
+- `users.id` is `INTEGER PRIMARY KEY AUTOINCREMENT` (was `TEXT 'user-1'`), with `username` unique,
+  `display_name`, `created_at`, `last_login_at`.
+- The server-owned seed user is id **1**, username `demo_user`, display name `Demo User`
+  (`backend/app/config.py` `MOCK_USER_ID`).
+- `GET /api/users/me` returns `{"id": 1, "displayName": "Demo User"}`; it falls back to the mock
+  user when no header is present.
+
+### Authentication (interim)
+
+- User-scoped endpoints accept `X-User-Id: <positive integer>` and validate it against `users`
+  (401 `UNAUTHORIZED` when missing or unknown). Passwords remain out of scope.
+- Endpoints that mutate user state (comments, likes, follows, user management, publish) require it.
+
+### Changed response field
+
+- Every clip response (`E3`, `E4`, `E6`, `E7`, and the new published-clip endpoints) carries
+  `ownerId` as an **integer**. All other clip fields keep their v1 names and meanings.
+
+### Added resources
+
+- `POST/GET/PATCH/DELETE /api/users`, `POST /api/users/login`.
+- `POST/DELETE /api/users/{userId}/follow(s)`, follower/following lists.
+- `POST/GET /api/clips/{clipId}/comments`, `GET /api/users/{userId}/comments`,
+  `DELETE /api/comments/{commentId}`.
+- `POST/GET /api/clips/{clipId}/likes`, `GET /api/users/{userId}/likes`,
+  `DELETE /api/clips/{clipId}/likes`, `DELETE /api/likes/{likeId}`.
+- Published multi-clip uploads (`clips.source = 'clip'`, `status = 'published'`, `title` required,
+  optional `description`/`transcript`): create, list (all or by user), get, delete.
+- List endpoints are paginated (`page`, `pageSize`, default and maximum limits) and return
+  `{items, page, pageSize, total, totalPages}`.
+
+### Unchanged
+
+- `E1`–`E8` keep their paths, request bodies, validation order (VR-01/VR-02), error envelope, and
+  the single-slot semantics for `recording`/`upload` clips. Only `ownerId`'s type changed.
+
+### Test impact (explicit, so the amendment is auditable)
+
+- `tests/api/conftest.py::assert_valid_clip_common`: `ownerId` now asserts the integer mock user id.
+- `tests/api/test_ac01_ac07_basics.py`: E2 body and the seeded `users` row now assert the v2 shape.
+- No other assertion in `tests/api/` changed; the suite is 75/75 green against v2.
+- A new tag `api-tests-v2` marks this state. The v1 tag `final-tests-locked` (`5efe650`) is **not**
+  moved, so the v1 contract and its green run remain reproducible.
+
+### OpenAPI
+
+`docs/openapi.json` is regenerated from `app.openapi()` and re-pinned by
+`backend/tests/unit/test_openapi_contract.py` (that pin was deleted on the source branch and is
+restored here).

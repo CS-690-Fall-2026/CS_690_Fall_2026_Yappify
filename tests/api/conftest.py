@@ -37,6 +37,10 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / "backend"
+# Contract v2 (docs/backend-design.md §11): users.id is an INTEGER; the
+# server-owned mock user is id 1 (backend/app/config.py MOCK_USER_ID).
+MOCK_USER_ID = 1
+
 DEMO_DB_PATH = (BACKEND_DIR / "data" / "yappify.db").resolve()
 
 # S-7 constants (frontend/src/audio/constants.ts) and S-1 limits (docs/backend-design.md §3-§4)
@@ -369,7 +373,7 @@ def assert_valid_clip_common(
     """Assert fields common to UploadClipResponse and RecordingClipResponse (§7)."""
     assert isinstance(clip["id"], str)
     assert CLIP_ID_RE.match(clip["id"]), f"Invalid clip id format: {clip['id']!r}"
-    assert clip["ownerId"] == "user-1"
+    assert clip["ownerId"] == MOCK_USER_ID
     assert clip["status"] == "unpublished"
     assert clip["source"] == source
     assert clip["mimeType"] == mime_type
