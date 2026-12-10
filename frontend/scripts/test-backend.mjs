@@ -17,7 +17,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const BACKEND_DIR = path.resolve(FRONTEND_DIR, "../backend");
+// Stryker runs Playwright from a copied project (`.stryker-tmp`), so allow the
+// real backend directory (and interpreter) to be supplied explicitly.
+const BACKEND_DIR = process.env.YAPPIFY_BACKEND_DIR
+  ? path.resolve(process.env.YAPPIFY_BACKEND_DIR)
+  : path.resolve(FRONTEND_DIR, "../backend");
 const DEVELOPER_DATA_DIR = path.join(BACKEND_DIR, "data");
 
 const port = Number(process.argv[2]);

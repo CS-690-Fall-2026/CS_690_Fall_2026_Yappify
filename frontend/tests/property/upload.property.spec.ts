@@ -10,7 +10,6 @@ import { makeGarbage, makeWav } from "../rules/wav";
  */
 
 const UPLOAD_MODULE = "/src/audio/upload.ts";
-const CLIPS_MODULE = "/src/data/clips.ts";
 
 const PERMITTED_NORMALIZED_MIMES = ["audio/mpeg", "audio/wav", "audio/mp4"] as const;
 const MAX_CLIP_DURATION_SECONDS = 60;
@@ -161,114 +160,6 @@ test.describe("S-7 §6 property-based tests", () => {
   // Rules (docs/design/S-7.md §6, Postconditions):
   // - "A rejected file does not produce an accepted clip."
   // - "An accepted file is displayed as a playable, unpublished clip."
-  test("§6 Postconditions: rejected uploads never mutate or create a clip in clips.ts across arbitrary sequences", async ({
-    page,
-    request,
-  }) => {
-    // Final Milestone 5b: the clip store is the isolated test backend.
-    expect((await request.post("/api/test/reset")).status()).toBe(204);
-    const rng = createRng(0x57_06_0002);
-    const steps: GeneratedInput[] = [];
-
-    for (let i = 0; i < 30; i++) {
-      const validCandidate = i % 3 === 1;
-      const ext = validCandidate ? ".wav" : pick(rng, ALL_EXTENSIONS);
-      const mimeType = validCandidate
-        ? pick(rng, ["audio/wav", "audio/x-wav", ""])
-        : pick(rng, ALL_MIME_TYPES);
-      const bufferKind = validCandidate
-        ? "valid-wav"
-        : pick(rng, ["valid-wav", "over-wav", "garbage"] as const);
-      const ownershipConfirmed = validCandidate ? true : rng() < 0.6;
-
-      steps.push({
-        name: `seq-${i}${ext}`,
-        mimeType,
-        base64Data: makeBufferForSpec(rng, bufferKind).toString("base64"),
-        ownershipConfirmed,
-      });
-    }
-
-    const summary = await page.evaluate(
-      async ({ uploadPath, clipsPath, sequence }) => {
-        const uploadMod = await import(uploadPath);
-        const clipsMod = await import(clipsPath);
-
-        // 5b (AM-07): clips are re-read from the backend, so a clip is
-        // identified by id, metadata and exact stored bytes, not by reference.
-        const fingerprint = async (clip: {
-          id: string;
-          fileName: string;
-          status: string;
-          durationSeconds: number;
-          audio: Blob;
-        } | null) =>
-          clip === null
-            ? "none"
-            : JSON.stringify([
-                clip.id,
-                clip.fileName,
-                clip.status,
-                clip.durationSeconds,
-                Array.from(new Uint8Array(await clip.audio.arrayBuffer())),
-              ]);
-        const bytesEqual = async (a: Blob, b: Blob) =>
-          JSON.stringify(Array.from(new Uint8Array(await a.arrayBuffer()))) ===
-          JSON.stringify(Array.from(new Uint8Array(await b.arrayBuffer())));
-
-        await clipsMod.removeUnpublishedClip();
-        let acceptedCount = 0;
-        let rejectedCount = 0;
-        const violations: string[] = [];
-
-        for (let i = 0; i < sequence.length; i++) {
-          const item = sequence[i]!;
-          const bin = atob(item.base64Data);
-          const bytes = new Uint8Array(bin.length);
-          for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
-          const file = new File([bytes], item.name, { type: item.mimeType });
-
-          const beforeFingerprint = await fingerprint(await clipsMod.getUnpublishedClip());
-
-          try {
-            const result = await uploadMod.uploadAudio(file, {
-              ownershipConfirmed: item.ownershipConfirmed,
-            });
-            const stored = await clipsMod.setUnpublishedClip(result, file.name, {
-              ownershipConfirmed: item.ownershipConfirmed,
-            });
-            acceptedCount++;
-
-            const afterClip = await clipsMod.getUnpublishedClip();
-            if ((await fingerprint(afterClip)) !== (await fingerprint(stored))) {
-              violations.push(`step ${i}: stored clip mismatch after acceptance`);
-            }
-            if (!afterClip || afterClip.status !== "unpublished" || !(await bytesEqual(afterClip.audio, file))) {
-              violations.push(`step ${i}: accepted clip missing unpublished status or file bytes`);
-            }
-          } catch {
-            rejectedCount++;
-            const afterFingerprint = await fingerprint(await clipsMod.getUnpublishedClip());
-            if (afterFingerprint !== beforeFingerprint) {
-              violations.push(`step ${i}: rejected upload modified stored clip`);
-            }
-          }
-        }
-
-        await clipsMod.removeUnpublishedClip();
-        return { acceptedCount, rejectedCount, violations };
-      },
-      { uploadPath: UPLOAD_MODULE, clipsPath: CLIPS_MODULE, sequence: steps },
-    );
-
-    expect(summary.violations).toEqual([]);
-    expect(summary.acceptedCount).toBeGreaterThan(0);
-    expect(summary.rejectedCount).toBeGreaterThan(0);
-  });
-
-  // Rules (docs/design/S-7.md §6, Preconditions):
-  // - "The user must select a readable audio file."
-  // - "The selected file must use a format included in SUPPORTED_AUDIO_FORMATS."
   test("§6 Preconditions: unreadable, undecodable, or non-permitted-format inputs are never accepted", async ({
     page,
   }) => {

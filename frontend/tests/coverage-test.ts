@@ -6,7 +6,7 @@ export { expect, type Page };
 
 const COVERAGE_DIR = process.env.PW_COVERAGE_DIR;
 const ACTIVE_MUTANT = process.env.__STRYKER_ACTIVE_MUTANT__;
-const STORY_SOURCE_RE = /\/src\/(audio\/(constants|upload)|data\/clips|utils\/formatDuration)\.ts$/;
+const STORY_SOURCE_RE = /\/src\/(audio\/(constants|upload)|utils\/formatDuration)\.ts$/;
 
 /**
  * Playwright `test` fixture that:

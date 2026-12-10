@@ -9,18 +9,19 @@ import reports from "istanbul-reports";
 import v8ToIstanbul from "v8-to-istanbul";
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// Modules the shipped app imports. The v1 clip-store module is retired
+// (docs/backend-design.md §11), so it is no longer a coverage target.
 const STORY_FILES = [
   "src/audio/constants.ts",
   "src/audio/upload.ts",
-  "src/data/clips.ts",
   "src/utils/formatDuration.ts",
 ];
 const MIN_LINE_COVERAGE_PCT = 80;
 
 const DEFAULT_TESTS = [
   "tests/acceptance/ac-01-record.spec.ts",
+  "tests/acceptance/ac-07-upload.spec.ts",
   "tests/unit",
-  "tests/integration",
   "tests/property",
 ];
 

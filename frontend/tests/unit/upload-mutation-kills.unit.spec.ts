@@ -7,7 +7,6 @@ import { makeWav } from "../rules/wav";
  */
 
 const UPLOAD_MODULE = "/src/audio/upload.ts";
-const CLIPS_MODULE = "/src/data/clips.ts";
 const FORMAT_DURATION_MODULE = "/src/utils/formatDuration.ts";
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // decision 11
@@ -362,67 +361,6 @@ test.describe("AC-7 S-7 boundary and mutation-kill unit tests", () => {
   });
 
   // AC-7 / Decisions 8 & 11: getCurrentUser copy semantics & strictly increasing clip IDs
-  test("AC-7 (d8, d11): getCurrentUser returns a copy and setUnpublishedClip generates strictly increasing clip IDs", async ({
-    page,
-    request,
-  }) => {
-    // Final Milestone 5b: the clip store is the isolated test backend, which
-    // validates audio, so a real 5 s WAV replaces the former 3-byte Blob.
-    expect((await request.post("/api/test/reset")).status()).toBe(204);
-    const wavBase64 = makeWav(5).toString("base64");
-
-    const result = await page.evaluate(async ({ clipsPath, base64Data }) => {
-      const clips = await import(clipsPath);
-      await clips.removeUnpublishedClip();
-
-      const user1 = await clips.getCurrentUser();
-      user1.displayName = "Mutated Name";
-      user1.id = "mutated-id";
-      const user2 = await clips.getCurrentUser();
-
-      const binary = atob(base64Data);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const fakeResult = {
-        audio: new Blob([bytes], { type: "audio/wav" }),
-        durationSeconds: 5,
-        mimeType: "audio/wav" as const,
-        status: "unpublished" as const,
-      };
-      const confirmed = { ownershipConfirmed: true };
-
-      const clip1 = await clips.setUnpublishedClip(fakeResult, "one.wav", confirmed);
-      const clip2 = await clips.setUnpublishedClip(fakeResult, "two.wav", confirmed);
-      const clip3 = await clips.setUnpublishedClip(fakeResult, "three.wav", confirmed);
-      const current = await clips.getUnpublishedClip();
-      await clips.removeUnpublishedClip();
-
-      return {
-        user2,
-        ids: [clip1.id, clip2.id, clip3.id],
-        ownerIds: [clip1.ownerId, clip2.ownerId, clip3.ownerId],
-        currentId: current?.id ?? null,
-      };
-    }, { clipsPath: CLIPS_MODULE, base64Data: wavBase64 });
-
-    expect(result.user2.id).toBe("1");
-    expect(result.user2.id.length).toBeGreaterThan(0);
-    expect(result.user2.displayName).toBe("Demo User");
-    expect(result.user2.displayName.length).toBeGreaterThan(0);
-
-    expect(result.ownerIds).toEqual(["1", "1", "1"]);
-    expect(result.currentId).toBe(result.ids[2]);
-
-    const suffixes = result.ids.map((id: string) => {
-      const match = /^clip-(\d+)$/.exec(id);
-      expect(match).not.toBeNull();
-      return Number(match![1]);
-    });
-    const [n1, n2, n3] = suffixes;
-    expect(n1).toBeGreaterThanOrEqual(1);
-    expect(n2).toBeGreaterThan(n1);
-    expect(n3).toBeGreaterThan(n2);
-  });
 
   // AC-7 / Decision 15: formatDuration formats boundary, non-finite, negative, and m:ss values
   test("AC-7 (d15): formatDuration formats 0, -5, NaN, Infinity as 0:00, 5 as 0:05, and 60 as 1:00", async ({
