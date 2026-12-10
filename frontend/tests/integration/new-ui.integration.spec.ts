@@ -25,6 +25,13 @@ function wavFile(name: string, seconds: number) {
   return { name, mimeType: "audio/wav", buffer: makeWav(seconds) };
 }
 
+async function confirmOwnership(page: Page) {
+  const box = page.getByLabel(
+    "I confirm that I own this audio or have permission to upload it",
+  );
+  if (!(await box.isChecked())) await box.check();
+}
+
 async function registerViaUi(page: Page, username: string, displayName?: string) {
   await page.getByRole("button", { name: "Sign In" }).first().click();
   await page.getByRole("tab", { name: "Create Account" }).click();
@@ -66,6 +73,7 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Upload Clip" }).click();
 
     // Unsupported format (.ogg) rejected with error alert
+    await confirmOwnership(page);
     await page.locator("#publish-audio-file").setInputFiles({
       name: "bad.ogg",
       mimeType: "audio/ogg",
@@ -74,6 +82,7 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await expect(page.getByRole("alert").first()).toContainText("Unsupported audio format");
 
     // >60s clip rejected on frontend before submission
+    await confirmOwnership(page);
     await page.locator("#publish-audio-file").setInputFiles(wavFile("too-long.wav", 61));
     await expect(page.locator("p.inline-error")).toContainText("60 seconds or shorter");
 
@@ -85,7 +94,8 @@ test.describe("New Yappify UI end-to-end flows", () => {
       if (i === 6) {
         await page.getByLabel("Transcript (optional)").fill("Hello world from clip six.");
       }
-      await page.locator("#publish-audio-file").setInputFiles(wavFile(`clip-${i}.wav`, 2));
+      await confirmOwnership(page);
+    await page.locator("#publish-audio-file").setInputFiles(wavFile(`clip-${i}.wav`, 2));
       await expect(page.getByRole("button", { name: "Publish Clip" })).toBeEnabled();
       await page.getByRole("button", { name: "Publish Clip" }).click();
       await expect(page.getByRole("heading", { name: "My Uploaded Clips" })).toBeVisible();
@@ -114,6 +124,7 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await page.getByLabel("Title *").fill("Morning Synth Jam");
     await page.getByLabel("Description (supports #tags)").fill("Warm analog pad #ambient");
     await page.getByLabel("Transcript (optional)").fill("This is the spoken transcript for Morning Synth Jam.");
+    await confirmOwnership(page);
     await page.locator("#publish-audio-file").setInputFiles(wavFile("jam.wav", 3));
     await expect(page.getByRole("button", { name: "Publish Clip" })).toBeEnabled();
     await page.getByRole("button", { name: "Publish Clip" }).click();
@@ -122,6 +133,7 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await page.getByRole("button", { name: "+ Upload Clip" }).click();
     await page.getByLabel("Title *").fill("Midnight Drum Loop");
     await page.getByLabel("Description (supports #tags)").fill("Crisp beat #drums");
+    await confirmOwnership(page);
     await page.locator("#publish-audio-file").setInputFiles(wavFile("drums.wav", 2));
     await expect(page.getByRole("button", { name: "Publish Clip" })).toBeEnabled();
     await page.getByRole("button", { name: "Publish Clip" }).click();

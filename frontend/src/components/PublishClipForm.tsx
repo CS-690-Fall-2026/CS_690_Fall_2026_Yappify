@@ -38,11 +38,14 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  // S-7 decision 13 / INV-12: the user must confirm ownership before upload.
+  const [ownershipConfirmed, setOwnershipConfirmed] = useState(false);
 
   const [recStatus, setRecStatus] = useState<RecordingStatus>("idle");
   const [recElapsed, setRecElapsed] = useState(0);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   previewUrlRef.current = previewUrl;
 
   useEffect(() => {
@@ -64,13 +67,17 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
   }, [onClearInitialAudio]);
 
   const handleFileSelected = useCallback(
-    async (file: File | undefined) => {
+    // A recording is the user's own audio (S-1, VR-02), so the S-7 ownership
+    // confirmation (d13) does not apply to it; selected files must be confirmed.
+    async (file: File | undefined, confirmedOverride?: boolean) => {
       setValidationError(null);
       if (!file) return;
 
       setIsValidating(true);
       try {
-        const checked = await uploadAudio(file, { ownershipConfirmed: true });
+        const checked = await uploadAudio(file, {
+          ownershipConfirmed: confirmedOverride ?? ownershipConfirmed,
+        });
         if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
         const url = URL.createObjectURL(file);
         previewUrlRef.current = url;
@@ -90,7 +97,7 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
         setIsValidating(false);
       }
     },
-    [clearSelectedFile, showError],
+    [clearSelectedFile, ownershipConfirmed, showError],
   );
 
   useEffect(() => {
@@ -117,7 +124,7 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
         return;
       }
       const wavFile = await blobToWavFile(recorded.audio, "recording.wav");
-      await handleFileSelected(wavFile);
+      await handleFileSelected(wavFile, true);
     } catch (err) {
       setRecStatus("error");
       const msg =
@@ -305,6 +312,15 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
         </label>
 
         <div className="upload-dropzone">
+          <label className="field field-checkbox">
+            <input
+              type="checkbox"
+              checked={ownershipConfirmed}
+              disabled={busy}
+              onChange={(e) => setOwnershipConfirmed(e.currentTarget.checked)}
+            />
+            I confirm that I own this audio or have permission to upload it
+          </label>
           {sourceMode === "file" ? (
             <>
               <label htmlFor="publish-audio-file" className="upload-file-label">
@@ -367,7 +383,19 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
                   {formatDuration(validatedDuration)} · {formatBytes(selectedFile.size)}
                 </span>
               </div>
-              <audio controls preload="metadata" src={previewUrl} />
+              <audio ref={previewAudioRef} controls preload="metadata" src={previewUrl} />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  const el = previewAudioRef.current;
+                  if (!el) return;
+                  if (el.paused) void el.play();
+                  else el.pause();
+                }}
+              >
+                Play
+              </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"

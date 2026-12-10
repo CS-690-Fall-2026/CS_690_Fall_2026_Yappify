@@ -39,11 +39,25 @@ export default defineConfig({
     },
   ],
   projects: [
-    { name: "reset", testMatch: RESET, use: chrome },
+    { name: "reset-ac01", testMatch: RESET, use: chrome },
+    {
+      name: "ac01",
+      testMatch: /acceptance\/ac-01-.*\.spec\.ts$/,
+      dependencies: ["reset-ac01"],
+      use: chrome,
+    },
+    { name: "reset-ac07", testMatch: RESET, dependencies: ["ac01"], use: chrome },
+    {
+      name: "ac07",
+      testMatch: /acceptance\/ac-07-.*\.spec\.ts$/,
+      dependencies: ["reset-ac07"],
+      use: chrome,
+    },
+    { name: "reset-rest", testMatch: RESET, dependencies: ["ac07"], use: chrome },
     {
       name: "chromium",
-      testMatch: /(unit|integration|property)\/.*\.spec\.ts$/,
-      dependencies: ["reset"],
+      testMatch: /(unit|integration|property|rules)\/.*\.spec\.ts$/,
+      dependencies: ["reset-rest"],
       use: chrome,
     },
   ],
