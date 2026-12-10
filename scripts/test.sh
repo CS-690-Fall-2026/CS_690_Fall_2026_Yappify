@@ -6,5 +6,6 @@ export YAPPIFY_DB_PATH="$(mktemp -d)/pytest.db"
 backend/.venv/bin/python -m pytest backend/tests -q
 backend/.venv/bin/python -m pytest tests/api -q
 ( cd frontend && npm test )
-( cd frontend && npx playwright test -c playwright.characterization.config.ts )
-echo "ALL SUITES GREEN"
+# tests/characterization/ records the retired v1 data module and is expected to
+# diverge (docs/backend-design.md §11); run it with `make characterize`.
+echo "ALL GATING SUITES GREEN"

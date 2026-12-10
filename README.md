@@ -4,10 +4,10 @@
 
 ## Features
 
-- Upload and publish audio clips with captions and tags.
-- Browse a feed and play audio posts directly in the feed.
-- Like and unlike posts, with persistent like counts.
-- Follow creators and view their audio posts on their profiles.
+- Record or upload audio, then publish clips with a title, description, #tags and optional transcript.
+- Browse a feed, a swipe player and search; play clips inline with a visualizer.
+- Accounts (username only, no password), likes with persistent counts, comments.
+- Follow creators and view their clips, followers and following on their profiles.
 
 ## Tech stack
 
@@ -80,37 +80,59 @@ Open `http://localhost:5173`. Vite forwards every `/api` request to the backend 
 
 ## Try the story
 
-Start both servers as described above, then open `http://localhost:5173` in Chrome. The page has two sections: **Record an Audio Clip** (S-1, AC-1) and **Upload an Audio Clip** (S-7, AC-7).
+Start both servers as described above, then open `http://localhost:5173` in Chrome. The app is a
+tabbed shell: Home, Feed, Swipe Feed, Upload Clip, My Clips, Search and Profiles.
 
-The backend saves clips, so they stay after a page reload and after a backend restart. There is one current recording and one current unpublished upload; a new one replaces the previous one.
+### Create an account first
+
+Publishing, liking and commenting need a user. Click **Sign In** (top right), choose **Create
+Account**, enter a username and submit. There is no password: the app stores your numeric user id
+in `localStorage` and sends it as `X-User-Id`. The seeded demo user is `demo_user` (id `1`).
 
 ### AC-1: record a clip (S-1)
 
-1. Click **Record** and allow microphone access when Chrome asks. "Recording in progress..." appears and **Stop** becomes enabled.
-2. Speak for a few seconds, then click **Stop**. A **Playback** section appears with a Play button, an audio player and the duration. Below it, "Saving recording…" changes to **"Recording saved."**
-3. Click **Play** to hear the clip.
-4. If the save fails, the page shows "Recording not saved. You can still play it here." and the clip stays playable in the page. If the page could not tell whether the save succeeded, it shows "We couldn't confirm whether a recording was saved. Newer recordings are not saved until it is confirmed." with a **Check again** button.
-5. Error state: block microphone access for the site and click **Record**. The page shows "Microphone access is denied." and no recording starts.
+1. Open **Upload Clip**, then the **Record Audio** tab.
+2. Click **Start Recording** and allow microphone access. **Stop Recording** becomes enabled.
+3. After Stop, the recording is converted to WAV and a preview appears with a player, its name and
+   duration, and a **Play** button.
+4. Enter a title (or keep the auto-filled one) and click **Publish Clip**. The clip appears in
+   **My Clips** and in the **Feed**.
+5. Error state: block microphone access for the site and start recording. The panel reports the
+   failure and no recording starts.
 
 ### AC-7: upload an existing audio file (S-7)
 
-1. Tick **I confirm that I own this audio or have permission to upload it**.
-2. Click **Choose File** and pick an MP3, WAV or M4A file that is 60 seconds or shorter and 20 MB or smaller. "Checking audio…" appears while the file is checked.
-3. The file name, its duration as `m:ss`, a playable audio player, an **Unpublished** label and a **Remove** button appear. Press play to hear the clip. **Remove** deletes the clip from the server. Publishing is out of scope for S-7.
-4. Error states. Each shows a message and keeps any clip that is already saved:
+1. In **Upload Clip** (file mode), tick **I confirm that I own this audio or have permission to upload it**.
+2. Pick an MP3, WAV or M4A file of 60 seconds or less and 20 MB or smaller. Its name, duration and
+   a preview player appear while the browser pre-checks the file.
+3. Add a title (auto-filled from the file name), optionally a description with `#tags` and a
+   transcript, then click **Publish Clip**.
+4. Error states show a message and never replace the current selection:
    - Ownership box not ticked: "Please confirm that you own this audio or have permission to upload it."
    - Unsupported file such as `.ogg`: "Unsupported audio format. Please select MP3, WAV, or M4A."
-   - File longer than 60 seconds: "Audio clips must be 60 seconds or shorter."
+   - Longer than 60 seconds: "Audio clips must be 60 seconds or shorter."
+   - Larger than 20 MB: "Audio files must be 20 MB or smaller."
 
-**Known limitation:** Chrome records in WebM, and the upload feature does not accept WebM. To upload a recording, first convert it, for example `ffmpeg -i recording.webm recording.mp3`.
+Recordings are converted to WAV in the browser before publishing, so the earlier WebM upload
+limitation no longer applies.
+
+### Feed, likes, comments, search, profiles
+
+- **Feed** plays clips inline; each card has a like toggle with a persistent count and a comment
+  thread where you can add and delete your own comments.
+- **Swipe Feed** is a full-screen player with a canvas visualizer and the transcript.
+- **Search** matches titles, descriptions and `#tags`; **Profiles** shows a creator's clips and
+  supports follow/unfollow with follower and following lists.
 
 ### Check that the clips persist
 
-1. After recording and uploading, reload the page. Both clips are still shown.
-2. Stop the backend (Ctrl-C in terminal 1) and start it again with the same command and the same database. Reload the page. Both clips are still shown and play.
-3. Optional API check: `curl http://127.0.0.1:8000/api/recordings/current` and `curl http://127.0.0.1:8000/api/uploads/current` return the saved clips.
+1. Publish at least one clip, then reload the page. It is still in **My Clips** and the **Feed**.
+2. Stop the backend (Ctrl-C in terminal 1) and start it again with the same database. Reload. The
+   clip is still there and plays.
+3. Optional API check: `curl http://127.0.0.1:8000/api/clips?page=1&pageSize=5` and
+   `curl http://127.0.0.1:8000/api/users/me`.
 
-### Screenshots (Final Milestone, Deliverable 5d)
+### Screenshots (Final Milestone, Deliverable 5d — v1 UI, kept as evidence)
 
 These screenshots were taken manually in Chrome on 2026-12-07 by a team member, after the backend was restarted with the same database and the page was reloaded. The recording was made with a real microphone (an iPhone connected to a Mac), and the upload was `yappify-demo.mp3`. Results before and after the restart are recorded in [`evidence/final/persistence-check.txt`](evidence/final/persistence-check.txt) and `FINAL.md` §10.
 
@@ -118,7 +140,7 @@ These screenshots were taken manually in Chrome on 2026-12-07 by a team member, 
 - [02-ac1-recording-after-restart.png](evidence/final/screens/02-ac1-recording-after-restart.png): the saved recording playing after the restart (player at 0:02).
 - [03-ac7-upload-after-restart.png](evidence/final/screens/03-ac7-upload-after-restart.png): the saved upload playing after the restart (player at 0:02).
 
-### Milestone 2 screenshots
+### Milestone 2 screenshots (v1 UI, kept as evidence)
 
 The nine screenshots under `evidence/screens/` are kept as Milestone 2 evidence. They show the earlier frontend-only app, before the backend existed, when nothing was saved. They were captured with Playwright by `frontend/scripts/capture-screens.mjs`; no real microphone or person was involved:
 
@@ -131,11 +153,15 @@ The nine screenshots under `evidence/screens/` are kept as Milestone 2 evidence.
 
 ## Run tests
 
-One command runs every suite (backend unit/db/property, API acceptance, frontend acceptance/unit/integration/property/persistence, characterization):
+One command runs every gating suite (backend unit/db/property, API acceptance, frontend
+acceptance/unit/integration/property):
 
 ```bash
 make test
 ```
+
+The characterization suite records the retired v1 data module and is expected to diverge; run it
+on its own with `make characterize`.
 
 To load demo data into a running app (one 2-second WAV upload), from another terminal:
 
@@ -149,8 +175,8 @@ Run backend tests individually with `YAPPIFY_DB_PATH` pointing to a temporary fi
 export YAPPIFY_DB_PATH="$(mktemp -d)/pytest.db"
 ```
 
-1. **Frontend:** `cd frontend && npm test`. Playwright starts its own backend (temporary database, test mode, port 8001) and Vite (port 5174), then runs the AC-1 and AC-7 acceptance tests plus the rule, unit, integration, property and persistence suites.
-2. **Characterization:** `cd frontend && npx playwright test -c playwright.characterization.config.ts`. This uses its own backend and Vite on ports 8002 and 5175.
+1. **Frontend:** `cd frontend && npm test`. Playwright starts its own backend (temporary database, test mode, port 8001) and Vite (port 5174), then runs the AC-1 and AC-7 acceptance tests, the new-UI end-to-end spec, and the unit and property suites.
+2. **Characterization (expected divergence):** `make characterize`. It records the retired v1 `clips.ts` module and currently diverges on 9 of 44 cases.
 3. **Backend:** `cd backend && .venv/bin/python -m pytest`.
 4. **API acceptance** (from the repository root): `backend/.venv/bin/python -m pytest tests/api`.
 5. **Coverage (optional):** `cd frontend && npm run test:coverage`, and `cd backend && .venv/bin/python -m pytest --cov=app --cov-report=term-missing`. Backend coverage fails below 80%.

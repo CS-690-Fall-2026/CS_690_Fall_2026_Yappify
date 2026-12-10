@@ -2000,3 +2000,61 @@ risk:
 - `docs/architecture.md` (15 lines) still describes the v1 single-page system and E1–E8 only; it is a separate task.
 
 commit: `Task 17: correct AGENTS.md for the merged v2 repository`.
+
+## Entry 86
+
+artifact: Removal of the dead v1 frontend surface and re-pointing of the quality gates. Deleted: `frontend/src/data/clips.ts` (430 lines, imported only by tests after the v2 UI landed), `frontend/src/main.ts`, `frontend/src/components/AudioRecorderVanilla.ts`, `frontend/tests/integration/upload.integration.spec.ts`, and the one clip-store test in each of `upload.unit.spec.ts`, `upload-mutation-kills.unit.spec.ts` and `upload.property.spec.ts`. Changed: `frontend/scripts/coverage.mjs` (targets = shipped modules; ac-07 added to the instrumented run), `frontend/stryker.config.mjs` (mutate list; timeout; deterministic test set), `frontend/scripts/test-backend.mjs` (`YAPPIFY_BACKEND_DIR` override for the Stryker sandbox), `frontend/tests/coverage-test.ts` (stale module from the URL filter), `frontend/.gitignore` (`.stryker-tmp/`).
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10.
+
+prompts: operator: "Go for it" (v2 coverage + mutation re-measure), followed by "for the mutation tests, make sure to check them for common mutation test faults".
+
+review:
+- Verified by grep that nothing under `frontend/src` imported `clips.ts`; only four test files did, so the module and its store-specific tests were retired rather than left as unmeterable dead weight.
+- Coverage targets now name only modules the app imports. `utils/tags.ts` was trialled and rejected as a target: it is not executed by the instrumented set, so listing it would report 0 % for code the story does not cover.
+- Mutation audit (Stryker 10, command runner) found and fixed these faults: (1) `timeoutMS: 30000` was **below** the measured dry-run duration of 63.9 s, so every mutant would have been recorded as a timeout kill and the score inflated — raised to 180 s; (2) the command included `tests/integration` (network, timers, real backend), a flake source that would produce false kills — narrowed to `tests/unit tests/property`, which import every mutated module; (3) the Playwright webServer could not start inside Stryker's `.stryker-tmp` copy because the backend venv lives outside it — the backend dir and interpreter are now passed explicitly; (4) no test imports `src/audio/constants` or recomputes expectations from the module under test, so the constant and duration mutants have independent oracles; (5) the command runner has no per-test coverage, so all mutants run the whole suite — recorded as a cost, not a correctness fault.
+- Leftover `.stryker-tmp` sandbox processes from the killed run were terminated and the sandbox directory is ignored.
+
+checks:
+- `make test` -> backend 82 passed, API 75 passed, frontend 31 passed, "ALL GATING SUITES GREEN" (suite shrank from 36 to 31 by the five retired store tests).
+- `cd frontend && npm run build` -> exit 0.
+- `cd frontend && npm run test:coverage` -> 100 % lines / 100 % branches on `audio/constants.ts`, `audio/upload.ts`, `utils/formatDuration.ts` (minimum 80 %).
+- Mutation score: not yet available; the corrected run (127 mutants, 3 files) was started after these checks and had not finished when this entry was written.
+
+evidence: `docs/backend-design.md` §11 (why the store retired); `frontend/stryker.config.mjs`; `frontend/scripts/coverage.mjs`.
+
+risk:
+- Removing `clips.ts` also removes the last in-repo record of the v1 slot API's client behaviour; the behaviours remain described in `docs/backend-design.md` §1–§10 and the characterization suite.
+- The mutation command now covers the validator and formatter only; nothing mutates the React views, so UI logic still has no mutation signal.
+- A full run is slow (one webServer start per mutant).
+
+commit: `Task 18: retire the dead v1 frontend surface and fix the quality gates`.
+
+## Entry 87
+
+artifact: Truth-up of the user-facing documentation and the one-command scripts after the v2 merge. Changed: `README.md` (features, account step, AC-1/AC-7 walkthrough for the tabbed app, feed/likes/comments/search/profiles, persistence check, test matrix, historical screenshots labelled v1), `docs/architecture.md` (rewritten for the v2 request paths, identity header and quality attributes; the v1 PNG/SVG kept and labelled as milestone evidence), `scripts/test.sh` (characterization no longer gates), `scripts/demo.sh` (publishes through `POST /api/clips` with `X-User-Id`), `Makefile` (`make characterize`).
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10.
+
+prompts: operator: "Go for it" (README + architecture truth-up, then the Open Design seam).
+
+review:
+- The README's walkthrough described the retired single-page UI with an "Unpublished" staging state; it now follows the tabbed app and the publish flow, and the WebM limitation is dropped because recordings are converted to WAV in the browser before publishing.
+- `make test` previously ended with the characterization suite, which now diverges by design; it would have reported red for a documented divergence. Characterization moved behind `make characterize`.
+- `make demo` posted to the retired upload slot, so the clip never appeared in the new UI; it now publishes a clip through the v2 endpoint.
+- `docs/architecture.md` (15 lines) still described `UploadClip.tsx`, `UploadedClipView.tsx` and the slot API; rewritten from the files that exist. The v1 diagrams are explicitly labelled rather than silently reused.
+
+checks:
+- `make test` -> 82 / 75 / 31 passed, "ALL GATING SUITES GREEN".
+- `bash -n scripts/test.sh scripts/demo.sh` -> exit 0.
+- `npm run build` -> exit 0.
+- Not run: `make demo` (needs a running backend; the endpoint shape was checked against `backend/app/api/clips.py`).
+
+evidence: `README.md`; `docs/architecture.md`; `scripts/{test,demo}.sh`; `Makefile`.
+
+risk:
+- `make demo` is verified statically only; a live curl against a running server is still owed.
+- `docs/architecture.png` and `architecture-slide.png` remain v1; any deck built from them will show the old single-page design.
+- The README's fresh-clone claim (`npm ci`, Playwright browser install) was not re-run.
+
+commit: `Task 19: update README, architecture and the one-command scripts for v2`.

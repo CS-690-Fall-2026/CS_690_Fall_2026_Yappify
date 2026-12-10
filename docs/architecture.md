@@ -1,15 +1,67 @@
 # Yappify Architecture
 
-## Single-Request Flow (Story S-7: Upload an Audio Clip)
+Status: describes the merged v2 system (2026-12-10). `docs/backend-design.md` §11 is the
+authoritative contract; §1–§10 record the v1 contract it supersedes.
 
-When a creator confirms ownership and selects a file, `handleFileChange` in [`UploadClip.tsx`](../frontend/src/components/UploadClip.tsx) calls `uploadAudio(file, { ownershipConfirmed })` in [`upload.ts`](../frontend/src/audio/upload.ts), which runs the browser pre-checks (extension and declared MIME type for MP3/WAV/M4A, the 20 MB size limit, byte readability, codec decodability, and the 60-second limit). `setUnpublishedClip` in [`clips.ts`](../frontend/src/data/clips.ts) then POSTs the original bytes to `/api/uploads?fileName=…&ownershipConfirmed=true` through the Vite `/api` proxy. FastAPI enforces VR-01 in order (ownership, declared format, streamed size limit, non-empty body, FFprobe container check, strict FFmpeg decode, sample-derived duration), then replaces the user's single upload slot inside one `BEGIN IMMEDIATE` transaction, re-reads the stored BLOB and verifies its SHA-256 before commit. The 201 response carries the clip id and `audioUrl`; the page fetches those bytes once from `GET /api/clips/{id}/audio` and plays them from a Blob URL, and on reload it rehydrates the same clip from `GET /api/uploads/current`. Recording (S-1) follows the same path through `POST /api/recordings` and its own slot, with no 60-second cap.
+## Shape
 
-## Key Quality Attributes
+Single-page React app (Vite) ⇄ `/api` proxy ⇄ FastAPI routers ⇄ one SQLite file. Audio bytes live
+in the `clips` BLOB column; nothing is written to disk outside the database (FFmpeg reads a
+temporary copy that is deleted in `finally`).
 
-1. **Data Integrity (Reliable Audio & Persistence):** Yappify's core value is recording, uploading, and playing short audio clips. Validating format, size (≤ 20 MB), readability, codec decodability, and duration (≤ 60 s) before accepting a clip—and leaving any previously accepted clip intact when a new file fails validation—keeps corrupted or unplayable clips out of the SQLite database.
-2. **Response Time:** Creators expect immediate feedback when recording or previewing clips. `upload.ts` checks only a 1-byte slice for readability and loads `preload="metadata"` (bounded by a 10-second `METADATA_TIMEOUT_MS`), while [`AudioRecorder.tsx`](../frontend/src/components/AudioRecorder.tsx) and `UploadedClipView.tsx` play local `blob:` URLs immediately without waiting on server round-trips.
-3. **Ease of Change:** Clip persistence stays behind `clips.ts` (`getCurrentUser`, `getUnpublishedClip`, `setUnpublishedClip`, `removeUnpublishedClip`), now async over `data/api.ts`. The page never talks to SQLite directly, so adding feed, likes, follows, and profile stories means new endpoints and components, not rewriting the recording or upload UI.
+```
+App.tsx (tab shell: Home, Feed, Swipe, Upload, My Clips, Search, Profiles)
+  ├─ context/AuthContext      X-User-Id identity, cached users, following set
+  ├─ context/AlertContext     toast/alert surface
+  ├─ data/api.ts              typed client: users, clips, comments, likes, follows, uploads
+  └─ components/*             view + clip UI (PublishClipForm, ClipCard, ClipComments, ...)
+        │  fetch("/api/...")
+        ▼
+FastAPI: app/api/{system,users,clips,interactions,follows,uploads,recordings}.py
+  ├─ deps.py                  require_current_user / optional_current_user, pagination
+  ├─ audio_validation.py      FFprobe container check + strict FFmpeg decode + sample duration
+  ├─ db.py                    STRICT schema, atomic repositories, SHA-256 read-back
+  └─ errors.py                { error: { code, message, details } } envelope
+        │
+        ▼
+backend/data/yappify.db        users, clips, comments, likes, follows
+```
 
-## System Diagram
+## Publish flow (the v2 write path)
 
-![Yappify System Diagram](./architecture.png)
+1. `PublishClipForm` accepts a file or records one. Recording is converted to WAV in the browser
+   (`audio/wavEncode.ts`); the S-7 ownership checkbox (`d13`) gates file uploads only.
+2. `audio/upload.ts` runs the browser pre-checks (permitted extension/declared MIME, 20 MB, a
+   readable byte, decodability, ≤ 60 s) so most rejects never leave the page.
+3. `data/api.ts::uploadPublishedClip` sends multipart `POST /api/clips` with `X-User-Id`.
+4. `deps.require_current_user` resolves the header against `users`; `api/clips.py` re-checks the
+   bytes with FFprobe/FFmpeg, measures duration from decoded samples, and rejects with the shared
+   error envelope.
+5. `db.create_clip` inserts inside `BEGIN IMMEDIATE`, reads the row back, and verifies the stored
+   SHA-256 before `COMMIT`.
+6. The response lands in My Clips and the Feed; the audio element streams
+   `GET /api/clips/{id}/audio`, which re-verifies the stored digest before serving.
+
+## Identity
+
+`X-User-Id: <integer>` is validated against `users` on every user-scoped endpoint; `GET
+/api/users/me` falls back to the seeded demo user (`id 1`, `demo_user`). Passwords are out of
+scope — this is course-demo authentication, not production auth.
+
+## Key quality attributes
+
+1. **Data integrity.** Format, size, decodability and duration are checked on the server before a
+   row is written; the stored digest is verified on read-back and on every audio serve, so a
+   corrupted write or read surfaces as `500 STORAGE_FAILED` instead of bad audio. A rejected
+   upload leaves the previous state untouched.
+2. **Response time.** Client pre-checks and metadata loading (`preload="metadata"`, bounded by
+   `METADATA_TIMEOUT_MS`) keep rejections local; playback uses `blob:` URLs, so pressing play does
+   not wait on a server round-trip.
+3. **Ease of change.** All HTTP lives in `data/api.ts`; components never touch SQLite or URL
+   strings directly. Adding a story means a router, a client function and a view.
+
+## Diagrams
+
+`docs/architecture.png` and `docs/architecture-slide.png` are the v1 milestone artifacts (single
+page, E1–E8 only). They are kept as submission evidence and are **not** updated for v2; this file
+is the current description.

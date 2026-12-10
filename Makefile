@@ -11,4 +11,7 @@ test:
 demo:
 	./scripts/demo.sh
 
-.PHONY: install run test demo
+characterize:
+	cd frontend && npx playwright test -c playwright.characterization.config.ts
+
+.PHONY: install run test demo characterize
