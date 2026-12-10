@@ -2117,3 +2117,31 @@ risk:
 - If a real copyrighted file is dropped in, licensing becomes the repository owner's responsibility, as documented.
 
 commit: `Task 21 (unscoped): add a guest demo clip with the oof placeholder`.
+
+## Entry 90
+
+artifact: Demo clip renamed to `oof` and regenerated at an audible length. Changed: `frontend/src/components/GuestDemoClip.tsx` (title), `frontend/tests/integration/guest-demo-clip.integration.spec.ts` (heading assertion), `README.md`, `frontend/public/audio/oof.wav` (0.55 s → 1.10 s, two-syllable "oo-of", peak 0.95, RMS −16.3 dBFS), `evidence/guest-demo-clip.png` (re-captured).
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10.
+
+prompts: operator: "please just call the demo clip oof instead of death sound (oof). A real issue is that it is a 0 second clip that doesn't play."
+
+review:
+- The "0 second" reading was two effects: the native Chromium control rounds a 0.55 s clip down to `0:00`, and a preview serving a stale build would 404 `/audio/oof.wav`, which yields duration 0 and a dead player. The asset itself was valid (ffprobe 0.55 s, peak 0.85).
+- Fixed the display problem at the source: the clip is now 1.10 s, so the control reads `0:01`; the sound is two syllables ("oo-of") at −16 dBFS RMS so it is clearly audible rather than a sub-second blip.
+- Playback verified in Chromium on the live dev server: `duration 1.1`, `currentTime 0.526` mid-play, then `1.1` with `ended: true`.
+- Title is now exactly `oof`; the "Demo clip — no account needed." subtitle and the DEMO badge still mark it as not a published clip.
+
+checks:
+- `cd frontend && npm test` -> 33 passed.
+- Chromium probe against `http://localhost:5173` -> duration 1.1, readyState 4, no media error, playback advances to the end.
+- `ffprobe` -> duration 1.100000; RMS −16.3 dBFS, peak 0.95.
+- Screenshot re-captured (1280×760) showing `oof`, `0:00 / 0:01`, `Play demo`, `0:01`.
+
+evidence: `evidence/guest-demo-clip.png`; `frontend/public/audio/oof.wav`.
+
+risk:
+- Still a synthesized placeholder, not the copyrighted Roblox recording.
+- Native controls round sub-second durations, so anything shorter than ~1 s will read as `0:00`; the clip is deliberately over one second now.
+
+commit: `Task 22: rename the demo clip to oof and make it playable at a readable length`.

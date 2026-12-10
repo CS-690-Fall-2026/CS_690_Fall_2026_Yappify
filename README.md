@@ -91,8 +91,7 @@ in `localStorage` and sends it as `X-User-Id`. The seeded demo user is `demo_use
 
 ### Browse as a guest
 
-Logged-out visitors can read the feed and play the bundled demo clip on Home ("Death sound
-(oof)"); liking, commenting and publishing need an account. `frontend/public/audio/oof.wav` is a
+Logged-out visitors can read the feed and play the bundled demo clip on Home ("oof"); liking, commenting and publishing need an account. `frontend/public/audio/oof.wav` is a
 locally synthesized placeholder — the original Roblox death sound is copyrighted — so replace
 that one file with a licensed copy if you have one; no code changes are needed.
 

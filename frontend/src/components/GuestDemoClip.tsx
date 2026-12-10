@@ -1,7 +1,7 @@
 // Guest demo clip (docs/design/S-11.md follow-up): a bundled, playable sample so
 // logged-out visitors can try playback before creating an account.
 //
-// The audio is a locally synthesized "oof" (public/audio/oof.wav). It is a
+// The audio is a locally synthesized "oof" (public/audio/oof.wav, 1.1 s). It is a
 // placeholder: the original Roblox death sound is copyrighted, so the file is
 // generated and can be replaced without touching this component.
 
@@ -26,7 +26,7 @@ export const GuestDemoClip: React.FC = () => {
     <article className="clip-card demo-clip" data-testid="guest-demo-clip">
       <div className="clip-card-header">
         <div>
-          <h2 className="clip-title">Death sound (oof)</h2>
+          <h2 className="clip-title">oof</h2>
           <p className="muted">Demo clip — no account needed.</p>
         </div>
         <span className="badge">Demo</span>
