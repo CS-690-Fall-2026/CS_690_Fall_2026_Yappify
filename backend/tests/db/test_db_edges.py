@@ -27,11 +27,11 @@ def test_parse_clip_id_non_string_and_get_user_get_clip_audio_missing(
     db.init_db(db_path)
 
     db.check_health(db_path)
-    assert db.get_user(db_path, user_id="unknown-user") is None
+    assert db.get_user(db_path, user_id=9999) is None
     assert db.get_clip_audio(db_path, clip_id=9999) is None
 
     with closing(db.connect(db_path)) as conn:
-        conn.execute("DELETE FROM users WHERE id = 'user-1'")
+        conn.execute("DELETE FROM users WHERE id = 1")
     with pytest.raises(sqlite3.OperationalError, match="Seed user missing"):
         db.check_health(db_path)
 

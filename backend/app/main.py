@@ -1,4 +1,4 @@
-"""FastAPI application factory, exception handler wiring, and test-fault hook."""
+"""FastAPI application factory, Swagger/OpenAPI wiring, exception handlers, and test-fault hook."""
 
 from __future__ import annotations
 
@@ -8,14 +8,28 @@ from fastapi import FastAPI, Request, Response
 
 from app import db
 from app.api.clips import router as clips_router
+from app.api.follows import router as follows_router
+from app.api.interactions import comments_router, likes_router
 from app.api.recordings import router as recordings_router
 from app.api.system import router as system_router
 from app.api.system import test_router as test_system_router
 from app.api.uploads import router as uploads_router
+from app.api.users import router as users_router
 from app.config import Settings, load_settings
 from app.errors import error_response, register_exception_handlers
 
 TEST_FAULT_HEADER = "X-Test-Fault"
+
+OPENAPI_TAGS = [
+    {"name": "users", "description": "User account management (POST, GET, PATCH, DELETE, and login)."},
+    {"name": "follows", "description": "Follow and unfollow relationships between users."},
+    {"name": "clips", "description": "Audio clip upload (<=60s), listing, retrieval, deletion, and audio streaming."},
+    {"name": "comments", "description": "Comments on audio clips."},
+    {"name": "likes", "description": "Likes on audio clips."},
+    {"name": "uploads", "description": "Legacy single-slot unpublished upload endpoints (S-7)."},
+    {"name": "recordings", "description": "Legacy single-slot unpublished recording endpoints (S-1)."},
+    {"name": "system", "description": "Health check and mock current user endpoints."},
+]
 
 
 def _register_test_fault_middleware(app: FastAPI) -> None:
@@ -35,23 +49,15 @@ def _register_test_fault_middleware(app: FastAPI) -> None:
 
 
 def _document_contract_exceptions(app: FastAPI) -> None:
-    """Align the generated schema with docs/backend-design.md §5 where FastAPI over-declares.
-
-    E8's `clipId` is documented through `Path(description=...)`, which makes FastAPI add a
-    generic 422 validation response. `parse_clip_id` is the only validator and it answers
-    404 CLIP_NOT_FOUND, so the contract lists 404 and not 422. Remove the unreachable entry.
-    """
+    """Align the generated schema with handler validation where FastAPI over-declares."""
     generated = app.openapi
 
     def openapi_without_unreachable_422() -> dict[str, object]:
         schema = generated()
-        responses = (
-            schema.get("paths", {})
-            .get("/api/clips/{clipId}/audio", {})
-            .get("get", {})
-            .get("responses", {})
-        )
-        responses.pop("422", None)
+        paths = schema.get("paths", {})
+        for path in ("/api/clips/{clipId}/audio", "/api/clips/{clipId}"):
+            responses = paths.get(path, {}).get("get", {}).get("responses", {})
+            responses.pop("422", None)
         return schema
 
     app.openapi = openapi_without_unreachable_422  # type: ignore[method-assign]
@@ -63,17 +69,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Yappify API",
-        version="1.0.0",
+        version="2.0.0",
+        description=(
+            "Yappify short-form audio-sharing API. Endpoints requiring user context "
+            "accept the `X-User-Id` header parameter directly in Swagger UI."
+        ),
+        openapi_tags=OPENAPI_TAGS,
+        docs_url="/docs",
+        redoc_url="/redoc",
+        openapi_url="/openapi.json",
     )
     app.state.settings = resolved_settings
     app.state.db_path = resolved_settings.db_path
 
     db.init_db(resolved_settings.db_path)
     register_exception_handlers(app)
+
+    # system_router must precede users_router so /api/users/me matches before /api/users/{userId}.
     app.include_router(system_router)
+    app.include_router(users_router)
+    app.include_router(follows_router)
+    app.include_router(clips_router)
+    app.include_router(comments_router)
+    app.include_router(likes_router)
     app.include_router(uploads_router)
     app.include_router(recordings_router)
-    app.include_router(clips_router)
 
     if resolved_settings.test_mode:
         _register_test_fault_middleware(app)

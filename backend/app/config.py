@@ -21,8 +21,16 @@ DEFAULT_UPLOAD_DECODE_TIMEOUT_SECONDS = 30.0
 DEFAULT_RECORDING_DECODE_TIMEOUT_SECONDS = 120.0
 
 # Mock current user seed (docs/backend-design.md §3, OQ-12)
-MOCK_USER_ID = "user-1"
+MOCK_USER_ID = 1
 MOCK_USER_DISPLAY_NAME = "Demo User"
+MOCK_USER_USERNAME = "demo_user"
+MOCK_USER_CREATED_AT = "2026-12-06T00:00:00Z"
+
+# Header authentication and pagination defaults
+AUTH_USER_HEADER = "X-User-Id"
+DEFAULT_PAGE = 1
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
 
 
 def get_db_path() -> Path:

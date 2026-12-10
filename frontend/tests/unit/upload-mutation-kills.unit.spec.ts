@@ -405,12 +405,12 @@ test.describe("AC-7 S-7 boundary and mutation-kill unit tests", () => {
       };
     }, { clipsPath: CLIPS_MODULE, base64Data: wavBase64 });
 
-    expect(result.user2.id).toBe("user-1");
+    expect(result.user2.id).toBe("1");
     expect(result.user2.id.length).toBeGreaterThan(0);
     expect(result.user2.displayName).toBe("Demo User");
     expect(result.user2.displayName.length).toBeGreaterThan(0);
 
-    expect(result.ownerIds).toEqual(["user-1", "user-1", "user-1"]);
+    expect(result.ownerIds).toEqual(["1", "1", "1"]);
     expect(result.currentId).toBe(result.ids[2]);
 
     const suffixes = result.ids.map((id: string) => {

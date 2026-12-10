@@ -85,7 +85,7 @@ def test_system_endpoints_e1_e2_and_test_reset(
     with TestClient(app) as client:
         assert client.get("/api/health").json() == {"status": "ok"}
         assert client.get("/api/users/me").json() == {
-            "id": "user-1",
+            "id": 1,
             "displayName": "Demo User",
         }
 
@@ -104,7 +104,7 @@ def test_system_endpoints_e1_e2_and_test_reset(
 
         # Missing user row causes E1 health and E2 users/me to return 500 STORAGE_FAILED
         with closing(db.connect(db_path)) as conn:
-            conn.execute("DELETE FROM users WHERE id = 'user-1'")
+            conn.execute("DELETE FROM users WHERE id = 1")
         r_health_err = client.get("/api/health")
         assert r_health_err.status_code == 500
         assert r_health_err.json()["error"]["code"] == "STORAGE_FAILED"

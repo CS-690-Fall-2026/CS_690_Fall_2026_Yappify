@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 from app import audio_validation, db
 from app.config import MAX_UPLOAD_BYTES
-from app.db import ClipRecord
+from app.db import ClipRecord, UserRecord
+from app.deps import optional_current_user
 from app.errors import ApiError
 from app.schemas import ErrorResponse, UploadClipResponse
 
@@ -192,7 +193,10 @@ def _record_to_upload_response(record: ClipRecord) -> UploadClipResponse:
         },
     },
 )
-async def post_upload(request: Request) -> JSONResponse:
+async def post_upload(
+    request: Request,
+    current_user: UserRecord = Depends(optional_current_user),
+) -> JSONResponse:
     """E3: Validate and atomically store an uploaded audio clip following VR-01."""
     # VR-01 step 0: request shape (before ownership or body read)
     file_name, ownership_confirmed = _parse_upload_query_vr01_step0(request)
@@ -221,6 +225,7 @@ async def post_upload(request: Request) -> JSONResponse:
     # VR-01 step 7: single atomic transaction with SHA-256 read-back verification
     record = db.replace_clip(
         request.app.state.db_path,
+        owner_id=current_user.id,
         source="upload",
         mime_type=validated.mime_type,
         original_filename=file_name,
@@ -240,13 +245,21 @@ async def post_upload(request: Request) -> JSONResponse:
     "/uploads/current",
     response_model=UploadClipResponse,
     responses={
+        401: {"model": ErrorResponse, "description": "Invalid X-User-Id header"},
         404: {"model": ErrorResponse, "description": "No current upload"},
         500: {"model": ErrorResponse, "description": "Storage or internal error"},
     },
 )
-def get_current_upload(request: Request) -> UploadClipResponse:
+def get_current_upload(
+    request: Request,
+    current_user: UserRecord = Depends(optional_current_user),
+) -> UploadClipResponse:
     """E4: Retrieve metadata for the current unpublished upload."""
-    record = db.get_current_clip(request.app.state.db_path, source="upload")
+    record = db.get_current_clip(
+        request.app.state.db_path,
+        owner_id=current_user.id,
+        source="upload",
+    )
     if record is None:
         raise ApiError("CLIP_NOT_FOUND", 404)
     return _record_to_upload_response(record)
@@ -256,10 +269,18 @@ def get_current_upload(request: Request) -> UploadClipResponse:
     "/uploads/current",
     status_code=204,
     responses={
+        401: {"model": ErrorResponse, "description": "Invalid X-User-Id header"},
         500: {"model": ErrorResponse, "description": "Storage or internal error"},
     },
 )
-def delete_current_upload(request: Request) -> Response:
+def delete_current_upload(
+    request: Request,
+    current_user: UserRecord = Depends(optional_current_user),
+) -> Response:
     """E5: Idempotently remove the current upload without disturbing recordings."""
-    db.delete_current_clip(request.app.state.db_path, source="upload")
+    db.delete_current_clip(
+        request.app.state.db_path,
+        owner_id=current_user.id,
+        source="upload",
+    )
     return Response(status_code=204)

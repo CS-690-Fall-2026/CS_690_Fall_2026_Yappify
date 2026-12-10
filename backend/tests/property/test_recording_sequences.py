@@ -264,10 +264,10 @@ def test_recording_sequence_invariants(actions: list[ActionKind]) -> None:
                 # INV-03: at most one current recording and one current upload row exist in SQLite
                 with closing(db.connect(db_path)) as conn:
                     rec_count = conn.execute(
-                        "SELECT COUNT(*) FROM clips WHERE owner_id = 'user-1' AND source = 'recording'"
+                        "SELECT COUNT(*) FROM clips WHERE owner_id = 1 AND source = 'recording'"
                     ).fetchone()[0]
                     up_count = conn.execute(
-                        "SELECT COUNT(*) FROM clips WHERE owner_id = 'user-1' AND source = 'upload'"
+                        "SELECT COUNT(*) FROM clips WHERE owner_id = 1 AND source = 'upload'"
                     ).fetchone()[0]
                 assert rec_count == (0 if expected_rec is None else 1)
                 assert up_count == (0 if expected_upload is None else 1)

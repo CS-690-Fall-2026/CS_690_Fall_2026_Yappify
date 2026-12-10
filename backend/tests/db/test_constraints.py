@@ -38,7 +38,7 @@ def _sha256(data: bytes) -> str:
 def _insert_raw_clip(
     conn: sqlite3.Connection,
     *,
-    owner_id: str = "user-1",
+    owner_id: int = 1,
     source: str = "upload",
     status: str = "unpublished",
     mime_type: str = "audio/wav",
@@ -94,30 +94,34 @@ def test_sqlite_version_and_pragmas(
 
 
 def test_inv16_seed_idempotent_and_user_checks(initialized_db: Path) -> None:
-    """INV-16: init_db idempotently seeds user-1/Demo User and rejects blank user fields."""
+    """INV-16: init_db idempotently seeds user 1/Demo User and rejects blank user fields."""
     init_db(initialized_db)
     init_db(initialized_db)
 
     with closing(connect(initialized_db)) as conn:
         rows = conn.execute("SELECT id, display_name FROM users").fetchall()
-    assert [(r["id"], r["display_name"]) for r in rows] == [("user-1", "Demo User")]
+    assert [(r["id"], r["display_name"]) for r in rows] == [(1, "Demo User")]
 
     user = get_user(initialized_db)
     assert user is not None
-    assert (user.id, user.display_name) == ("user-1", "Demo User")
+    assert (user.id, user.display_name) == (1, "Demo User")
 
     with closing(connect(initialized_db)) as conn:
         with pytest.raises(sqlite3.IntegrityError):
-            conn.execute("INSERT INTO users (id, display_name) VALUES ('   ', 'Name')")
+            conn.execute(
+                "INSERT INTO users (username, display_name, created_at) VALUES ('u2', '   ', '2026-12-10T00:00:00Z')"
+            )
         with pytest.raises(sqlite3.IntegrityError):
-            conn.execute("INSERT INTO users (id, display_name) VALUES ('user-2', '   ')")
+            conn.execute(
+                "INSERT INTO users (username, display_name, created_at) VALUES ('   ', 'Name', '2026-12-10T00:00:00Z')"
+            )
 
 
 def test_inv01_fk_enforced(initialized_db: Path) -> None:
     """INV-01: clips.owner_id must reference an existing user and cascades on delete."""
     with closing(connect(initialized_db)) as conn:
         with pytest.raises(sqlite3.IntegrityError):
-            _insert_raw_clip(conn, owner_id="missing-user")
+            _insert_raw_clip(conn, owner_id=999)
 
     replace_clip(
         initialized_db,
@@ -128,7 +132,7 @@ def test_inv01_fk_enforced(initialized_db: Path) -> None:
         audio=b"WAVBYTES",
     )
     with closing(connect(initialized_db)) as conn:
-        conn.execute("DELETE FROM users WHERE id = 'user-1'")
+        conn.execute("DELETE FROM users WHERE id = 1")
         count = conn.execute("SELECT COUNT(*) FROM clips").fetchone()[0]
     assert count == 0
 
@@ -217,7 +221,7 @@ def test_inv07_blob_type_and_size_checks(initialized_db: Path) -> None:
                 INSERT INTO clips (
                     owner_id, source, status, mime_type, original_filename,
                     duration_seconds, byte_size, sha256, audio, created_at
-                ) VALUES ('user-1', 'upload', 'unpublished', 'audio/wav', 'big.wav', 5.0, ?, ?, zeroblob(?), '2026-12-06T00:00:00Z')
+                ) VALUES (1, 'upload', 'unpublished', 'audio/wav', 'big.wav', 5.0, ?, ?, zeroblob(?), '2026-12-06T00:00:00Z')
                 """,
                 (MAX_UPLOAD_BYTES + 1, "0" * 64, MAX_UPLOAD_BYTES + 1),
             )
@@ -227,7 +231,7 @@ def test_inv07_blob_type_and_size_checks(initialized_db: Path) -> None:
                 INSERT INTO clips (
                     owner_id, source, status, mime_type, original_filename,
                     duration_seconds, byte_size, sha256, audio, created_at
-                ) VALUES ('user-1', 'recording', 'unpublished', 'audio/webm', NULL, 5.0, ?, ?, zeroblob(?), '2026-12-06T00:00:00Z')
+                ) VALUES (1, 'recording', 'unpublished', 'audio/webm', NULL, 5.0, ?, ?, zeroblob(?), '2026-12-06T00:00:00Z')
                 """,
                 (MAX_RECORDING_BYTES + 1, "0" * 64, MAX_RECORDING_BYTES + 1),
             )
@@ -415,3 +419,138 @@ def test_inv08_in_transaction_readback_mismatch_rolls_back(
 def test_parse_clip_id_edges(raw: str, expected: int | None) -> None:
     """E8 parse_clip_id accepts ^clip-[1-9][0-9]{0,18}$ within signed 64-bit only."""
     assert parse_clip_id(raw) == expected
+
+
+def test_social_tables_constraints_and_cascades(initialized_db: Path) -> None:
+    """follows, comments, likes, and multi-clip rows enforce CHECKs, UNIQUEs, and ON DELETE CASCADE."""
+    from app.db import (
+        create_clip,
+        create_comment,
+        create_follow,
+        create_like,
+        create_user,
+        get_user_by_username,
+        list_clips,
+    )
+
+    alice = create_user(initialized_db, username="alice")
+    bob = create_user(initialized_db, username="bob")
+    assert alice.id == 2
+    assert bob.id == 3
+    assert get_user_by_username(initialized_db, "alice") == alice
+
+    # Multiple published clips per user are allowed while upload slot remains unique
+    c1 = create_clip(
+        initialized_db,
+        user_id=alice.id,
+        title="Clip 1",
+        description="desc",
+        transcript="txt",
+        mime_type="audio/wav",
+        original_filename="one.wav",
+        duration_seconds=5.0,
+        audio=b"WAV1",
+    )
+    c2 = create_clip(
+        initialized_db,
+        user_id=alice.id,
+        title="Clip 2",
+        description=None,
+        transcript=None,
+        mime_type="audio/mpeg",
+        original_filename="two.mp3",
+        duration_seconds=10.0,
+        audio=b"MP32",
+    )
+    assert c2.id > c1.id
+    all_clips, total = list_clips(initialized_db, page=1, page_size=10)
+    assert total == 2
+    assert len(all_clips) == 2
+
+    with closing(connect(initialized_db)) as conn:
+        # source='clip' requires non-blank title
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                """
+                INSERT INTO clips (
+                    owner_id, source, status, title, mime_type, original_filename,
+                    duration_seconds, byte_size, sha256, audio, created_at
+                ) VALUES (?, 'clip', 'published', '   ', 'audio/wav', 'a.wav', 5.0, 4, ?, ?, '2026-12-10T00:00:00Z')
+                """,
+                (alice.id, _sha256(b"ABCD"), b"ABCD"),
+            )
+        # Self-follow blocked at DB level
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO follows (follower_id, followed_id, created_at) VALUES (?, ?, '2026-12-10T00:00:00Z')",
+                (alice.id, alice.id),
+            )
+        # Blank comment text blocked at DB level
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO comments (user_id, clip_id, text, created_at) VALUES (?, ?, '   ', '2026-12-10T00:00:00Z')",
+                (bob.id, c1.id),
+            )
+
+    follow = create_follow(initialized_db, follower_id=bob.id, followed_id=alice.id)
+    assert follow.id >= 1
+    create_comment(initialized_db, user_id=bob.id, clip_id=c1.id, text="Nice!")
+    create_like(initialized_db, user_id=bob.id, clip_id=c1.id)
+
+    # Deleting user cascades clips, follows, comments, likes
+    with closing(connect(initialized_db)) as conn:
+        conn.execute("DELETE FROM users WHERE id = ?", (alice.id,))
+        assert conn.execute("SELECT COUNT(*) FROM clips WHERE owner_id = ?", (alice.id,)).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM follows").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM comments").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM likes").fetchone()[0] == 0
+
+
+def test_legacy_v1_schema_migrates_safely(tmp_path: Path) -> None:
+    """init_db upgrades a pre-revamp v1 database in-place preserving existing rows."""
+    db_path = tmp_path / "legacy_v1.db"
+    with closing(connect(db_path)) as conn:
+        conn.executescript(
+            """
+            CREATE TABLE users (
+              id           TEXT NOT NULL PRIMARY KEY CHECK (length(trim(id)) > 0),
+              display_name TEXT NOT NULL CHECK (length(trim(display_name)) > 0)
+            ) STRICT;
+            INSERT INTO users (id, display_name) VALUES ('user-1', 'Demo User');
+            CREATE TABLE clips (
+              id                INTEGER PRIMARY KEY AUTOINCREMENT,
+              owner_id          TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              source            TEXT    NOT NULL CHECK (source IN ('recording', 'upload')),
+              status            TEXT    NOT NULL DEFAULT 'unpublished' CHECK (status = 'unpublished'),
+              mime_type         TEXT    NOT NULL CHECK (length(trim(mime_type)) > 0),
+              original_filename TEXT        NULL,
+              duration_seconds  REAL    NOT NULL,
+              byte_size         INTEGER NOT NULL,
+              sha256            TEXT    NOT NULL,
+              audio             BLOB    NOT NULL,
+              created_at        TEXT    NOT NULL,
+              UNIQUE (owner_id, source)
+            ) STRICT;
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO clips (
+                owner_id, source, status, mime_type, original_filename,
+                duration_seconds, byte_size, sha256, audio, created_at
+            ) VALUES ('user-1', 'upload', 'unpublished', 'audio/wav', 'tone.wav', 5.0, ?, ?, ?, '2026-12-06T00:00:00Z')
+            """,
+            (6, _sha256(b"LEGACY"), b"LEGACY"),
+        )
+
+    init_db(db_path)
+
+    user = get_user(db_path, 1)
+    assert user is not None
+    assert user.id == 1
+    assert user.username == "demo_user"
+    migrated_clip = get_current_clip(db_path, source="upload")
+    assert migrated_clip is not None
+    assert migrated_clip.owner_id == 1
+    assert migrated_clip.original_filename == "tone.wav"
+
