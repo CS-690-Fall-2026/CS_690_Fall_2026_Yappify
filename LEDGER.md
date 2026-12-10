@@ -1936,3 +1936,35 @@ evidence: Deliverable 3 (architecture + diagram); Deliverable 11 (slide asset).
 risk: The diagram is hand-authored SVG, not generated from code, so it can drift again if routes or limits change; nothing tests it. The deck still carries the old image on the architecture slide until someone replaces it with `docs/architecture-slide.png`.
 
 commit: `Task 3 (AC-01, AC-07): replace the stale architecture diagram and update architecture.md`.
+
+## Entry 84
+
+artifact: Integration of the team backend/frontend branch (PR #1, `yappify-ben-updates`, commits `0fa53b8` backend + `be6c8d1` FE) onto `integration/ben-ui`, then into `main`. New: `docs/backend-design.md` §11 (contract v2). Changed: `tests/api/conftest.py`, `tests/api/test_ac01_ac07_basics.py` (two contract assertions), `backend/tests/unit/test_openapi_contract.py` (restored pin), `docs/openapi.json` (regenerated), `frontend/playwright.config.ts` (restored acceptance projects), `frontend/tests/acceptance/ac-01-record.spec.ts`, `ac-07-upload.spec.ts` (adapted to the tabbed surface), `frontend/tests/integration/new-ui.integration.spec.ts` (ownership step), `frontend/src/components/PublishClipForm.tsx` (ownership confirmation restored, Play control). Removed: `frontend/tests/rules/upload-rules.spec.ts`, `frontend/tests/integration/persistence.integration.spec.ts` (M2 scaffolding, superseded by the branch's new-UI E2E spec).
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10. Python 3.14 (`backend/.venv`, `python-multipart==0.0.34` added by the branch), Node 25, Playwright 1.56+.
+
+prompts: operator: "My teammate made changes and pushed… can you grab them?"; "we can discard our existing local branch and think again about our 'frozen' specs maybe?"; "we're likely to merge Ben's into main"; "start from his but make it so we can work in opendesign".
+
+review:
+- The branch tip moved between fetches: `origin/yappify-ben-updates` was `0fa53b8` at first, later `be6c8d1`; PR #1 carries both (`refs/pull/1/head`). The UI exists only in the second commit.
+- The source branch **deleted both graded acceptance specs**, the upload-rule spec, the persistence integration spec, and rewrote `playwright.config.ts` to drop the ac01/ac07 projects; it also deleted the committed-OpenAPI drift pin. All were restored. No frozen spec was weakened.
+- Contract v2 treats the integer-identity change as a contract change, not a test edit: `docs/backend-design.md` §11 documents it, and exactly two assertions changed (`ownerId` integer; E2 body and seeded `users` row). The v1 tag is not moved.
+- AC-1/AC-7 assertions are preserved; only navigation/labels changed (tabbed app, account required). AC-7's "unpublished" assertion was replaced by "published and visible in My Clips", because the new product publishes on upload — a recorded product change, not a silent drop.
+- Restored S-7 decision 13 (ownership confirmation) in the publish form, which the branch had hard-coded to `true`; recordings stay exempt because S-1/VR-02 has no ownership gate.
+- Characterisation suite (`tests/characterization/`, separate config) now diverges on 9 of 44 cases because `clips.ts` was replaced; it is not part of `npm test` and was left as the documented divergence baseline.
+
+checks:
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed (two v2 assertion sites).
+- `cd backend && .venv/bin/python -m pytest` -> 82 passed; `test_openapi_contract.py` 12 passed against the regenerated `docs/openapi.json`.
+- `cd frontend && npm test` -> 36 passed, 0 failed (restores + adaptations; includes ac-01, ac-07, the branch's new-UI spec, unit/property/integration).
+- `npx playwright test -c playwright.characterization.config.ts` -> 35 passed, 9 failed (documented divergence).
+
+evidence: PR #1; `docs/backend-design.md` §11; task commits `3fdda7d` (contract v2) and `217690a` (UI surface).
+
+risk:
+- The retag is a team decision: `api-tests-v2` / `ui-tests-v2` are proposed, not yet applied.
+- `AGENTS.md` still describes the v1 single-page UI and the old protection wording; it needs an authorized edit.
+- The branch's `X-User-Id` auth is header-only and admits any existing user id — acceptable only for the course demo.
+- `npm run test:coverage` was not re-measured for the new frontend.
+
+commit: `Task 15 (AC-01, AC-07): adopt the tabbed UI and restore graded evidence`.

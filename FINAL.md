@@ -601,3 +601,26 @@ Both stories now pass end to end: the React page calls the FastAPI backend, audi
 
 No backup demo recording was made; there is no link to record.
 
+
+---
+
+## 11. Surface v2 — teammate branch integration (2026-12-10)
+
+PR #1 (`yappify-ben-updates`) replaced the API identity model and the entire frontend
+(tabbed app: Home, Feed, Swipe, Upload, My Clips, Search, Profiles; accounts via `X-User-Id`;
+comments, likes, follows; published multi-clip uploads). It was integrated on
+`integration/ben-ui` and merged into `main`.
+
+What changed for the graded artifacts:
+
+- **`tests/api/`** — contract v2 documented in `docs/backend-design.md` §11. Exactly two
+  assertions changed (`ownerId` is an integer; E2 body and the seeded `users` row). 75/75 green.
+  The v1 tag `final-tests-locked` is not moved; a new `api-tests-v2` tag marks this state.
+- **AC-1 / AC-7 acceptance specs** — assertions preserved, navigation updated to the tabbed,
+  account-based app. AC-7 asserts publishing instead of the retired "unpublished" staging state.
+- **Restored after the branch deleted them** — both acceptance specs, `playwright.config.ts`
+  acceptance projects, and the committed-OpenAPI drift pin.
+- **Retired** — `upload-rules.spec.ts` and `persistence.integration.spec.ts` (M2 scaffolding for
+  the retired single-page data module; superseded by the branch's new-UI E2E spec).
+- **Characterization suite** — diverges on 9 of 44 cases because the legacy `clips.ts` was
+  replaced; it is outside `npm test` and remains the recorded divergence baseline.
