@@ -89,6 +89,13 @@ Publishing, liking and commenting need a user. Click **Sign In** (top right), ch
 Account**, enter a username and submit. There is no password: the app stores your numeric user id
 in `localStorage` and sends it as `X-User-Id`. The seeded demo user is `demo_user` (id `1`).
 
+### Browse as a guest
+
+Logged-out visitors can read the feed and play the bundled demo clip on Home ("Death sound
+(oof)"); liking, commenting and publishing need an account. `frontend/public/audio/oof.wav` is a
+locally synthesized placeholder — the original Roblox death sound is copyrighted — so replace
+that one file with a licensed copy if you have one; no code changes are needed.
+
 ### AC-1: record a clip (S-1)
 
 1. Open **Upload Clip**, then the **Record Audio** tab.

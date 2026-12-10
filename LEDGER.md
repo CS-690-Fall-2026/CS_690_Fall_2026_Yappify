@@ -2089,3 +2089,31 @@ risk:
 - The suite that runs per mutant is unit + property only; a regression in the E2E flows would not be caught by this score.
 
 commit: `Task 20: measure v2 mutation score and kill the two real survivors`.
+
+## Entry 89
+
+artifact: Guest demo clip. New: `frontend/src/components/GuestDemoClip.tsx`, `frontend/public/audio/oof.wav` (0.55 s, 48 KB, synthesized), `frontend/tests/integration/guest-demo-clip.integration.spec.ts`. Changed: `frontend/src/components/HomeView.tsx` (renders the card only when `!currentUser`), `frontend/src/styles/app.css` (`.demo-clip`), `README.md` (guest section and asset note).
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10. Audio synthesized with a Python stdlib script (pulse source through two moving formant resonators, 44.1 kHz mono PCM); verified with `ffprobe`.
+
+prompts: operator: "add the ROBLOX death sound (the oompf) as a mock audio clip for logged off users".
+
+review:
+- Interpreted as a guest-facing demo clip on Home rather than a seeded backend row: guests already browse the feed, and a local asset needs no account, no upload path and no schema change.
+- The original Roblox "oof" is a copyrighted sound effect. Bundling it in a public course repository would be a licensing risk, so the shipped file is a **locally synthesized placeholder** with the same role; swapping in a licensed file is a single-file replacement and is documented in the README and the component header.
+- Rendering is gated on `!currentUser`, which also keeps it out of the frozen acceptance specs (they sign in first, and `ac-01` resolves `/^play$/i`, which the demo's "Play demo" label would not match anyway).
+- The card is labelled "Death sound (oof)" with a "Demo" badge and an explicit "Demo clip — no account needed." line, so it does not claim to be a published user clip.
+
+checks:
+- `cd frontend && npm test` -> 33 passed (was 32; the new integration test covers visibility, the `/audio/oof.wav` src, real metadata duration, playback, and disappearance after sign-in).
+- `ffprobe -v error -show_entries format=duration,size public/audio/oof.wav` -> duration 0.550000, size 48554.
+- Not run: `npm run test:coverage` (the demo component is outside the measured story modules).
+
+evidence: `frontend/public/audio/oof.wav`; `README.md` guest section.
+
+risk:
+- The placeholder does not sound identical to the Roblox clip; it is a comedic descending "oof" by design.
+- The audio is a static asset under `public/`, so it is served without the backend's MIME/duration validation that real clips get.
+- If a real copyrighted file is dropped in, licensing becomes the repository owner's responsibility, as documented.
+
+commit: `Task 21 (unscoped): add a guest demo clip with the oof placeholder`.

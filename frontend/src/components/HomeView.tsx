@@ -10,6 +10,7 @@ import {
 } from "../data/api";
 import { extractTags } from "../utils/tags";
 import { ClipCard } from "./ClipCard";
+import { GuestDemoClip } from "./GuestDemoClip";
 
 export interface HomeViewProps {
   onOpenFeed: () => void;
@@ -105,6 +106,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           )}
         </div>
       </section>
+
+      {!currentUser && <GuestDemoClip />}
 
       <div className="home-grid">
         <section className="panel" aria-labelledby="home-recent-heading">

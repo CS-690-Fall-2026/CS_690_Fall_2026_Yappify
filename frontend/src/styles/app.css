@@ -1024,3 +1024,15 @@ select:focus {
     height: 190px;
   }
 }
+
+/* Guest-only demo clip: a bundled sample for logged-out visitors. */
+.demo-clip {
+  border-style: dashed;
+  margin: 1rem 0;
+}
+
+.demo-clip .badge {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+}
