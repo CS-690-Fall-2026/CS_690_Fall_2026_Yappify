@@ -115,7 +115,7 @@ export class RecordingLoadError extends Error {
 export async function getCurrentUser(): Promise<CurrentUser> {
   try {
     const user = await apiJson<CurrentUserResponse>("/api/users/me");
-    return { id: user.id, displayName: user.displayName };
+    return { id: String(user.id), displayName: user.displayName };
   } catch {
     throw new UploadFailedError();
   }
@@ -128,7 +128,7 @@ export async function getCurrentUser(): Promise<CurrentUser> {
 function toUploadMetadata(meta: UploadClipResponse): UnpublishedClipMetadata {
   return {
     id: meta.id,
-    ownerId: meta.ownerId,
+    ownerId: String(meta.ownerId),
     fileName: meta.fileName,
     durationSeconds: meta.durationSeconds,
     mimeType: meta.mimeType,
@@ -278,7 +278,7 @@ export async function removeUnpublishedClip(): Promise<void> {
 function toSavedRecording(meta: RecordingClipResponse): SavedRecording {
   return {
     id: meta.id,
-    ownerId: meta.ownerId,
+    ownerId: String(meta.ownerId),
     status: meta.status,
     mimeType: meta.mimeType,
     durationSeconds: meta.durationSeconds,

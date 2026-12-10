@@ -32,6 +32,13 @@ export type ErrorCode =
   | "INVALID_AUDIO"
   | "DURATION_LIMIT"
   | "CLIP_NOT_FOUND"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "USER_NOT_FOUND"
+  | "FOLLOW_NOT_FOUND"
+  | "COMMENT_NOT_FOUND"
+  | "LIKE_NOT_FOUND"
+  | "CONFLICT"
   | "STORAGE_FAILED"
   | "DECODER_UNAVAILABLE"
   | "INTERNAL_ERROR";
@@ -45,6 +52,13 @@ const ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   "INVALID_AUDIO",
   "DURATION_LIMIT",
   "CLIP_NOT_FOUND",
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "USER_NOT_FOUND",
+  "FOLLOW_NOT_FOUND",
+  "COMMENT_NOT_FOUND",
+  "LIKE_NOT_FOUND",
+  "CONFLICT",
   "STORAGE_FAILED",
   "DECODER_UNAVAILABLE",
   "INTERNAL_ERROR",
@@ -61,14 +75,72 @@ export interface ApiErrorBody {
 
 /** E2 response. */
 export interface CurrentUserResponse {
-  id: string;
+  id: number | string;
   displayName: string;
+}
+
+/** Full user account returned by /api/users endpoints. */
+export interface UserResponse {
+  id: number;
+  username: string;
+  displayName: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+/** Follow relationship record returned by /api/users/{id}/follow* endpoints. */
+export interface FollowResponse {
+  id: number;
+  followerId: number;
+  followedId: number;
+  createdAt: string;
+}
+
+/** Published audio clip metadata returned by /api/clips endpoints. */
+export interface ClipResponse {
+  id: string;
+  userId: number;
+  title: string;
+  description: string | null;
+  transcript: string | null;
+  mimeType: "audio/mpeg" | "audio/wav" | "audio/mp4";
+  fileName: string;
+  durationSeconds: number;
+  byteSize: number;
+  audioUrl: string;
+  createdAt: string;
+}
+
+/** Comment representation returned by /api/clips/{id}/comments endpoints. */
+export interface CommentResponse {
+  id: number;
+  userId: number;
+  clipId: string;
+  text: string;
+  createdAt: string;
+}
+
+/** Like representation returned by /api/clips/{id}/likes endpoints. */
+export interface LikeResponse {
+  id: number;
+  userId: number;
+  clipId: string;
+  createdAt: string;
+}
+
+/** Standard paginated list response wrapper. */
+export interface PaginatedResponse<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
 }
 
 /** E3/E4 response (UploadClipResponse, §7). */
 export interface UploadClipResponse {
   id: string;
-  ownerId: string;
+  ownerId: number | string;
   status: "unpublished";
   source: "upload";
   mimeType: "audio/mpeg" | "audio/wav" | "audio/mp4";
@@ -82,7 +154,7 @@ export interface UploadClipResponse {
 /** E6/E7 response (RecordingClipResponse, §7). */
 export interface RecordingClipResponse {
   id: string;
-  ownerId: string;
+  ownerId: number | string;
   status: "unpublished";
   source: "recording";
   mimeType: "audio/webm" | "audio/ogg" | "audio/mp4" | "audio/wav" | "audio/mpeg";
@@ -210,4 +282,270 @@ export async function blobsHaveSameBytes(a: Blob, b: Blob): Promise<boolean> {
 export function clipNumber(id: string): number | null {
   const match = /^clip-([1-9][0-9]*)$/.exec(id);
   return match ? Number(match[1]) : null;
+}
+
+/** Format any API or unknown error into a clear, user-facing string. */
+export function formatApiError(err: unknown, fallback = "Request failed. Please try again."): string {
+  if (err instanceof ApiRejectionError) {
+    if (err.code === "VALIDATION_ERROR" && err.details && Array.isArray(err.details.fields)) {
+      const firstField = err.details.fields[0] as { msg?: unknown; loc?: unknown } | undefined;
+      if (firstField && typeof firstField.msg === "string" && firstField.msg.trim()) {
+        return firstField.msg;
+      }
+    }
+    return err.message || fallback;
+  }
+  if (err instanceof Error && err.message.trim()) {
+    return err.message;
+  }
+  return fallback;
+}
+
+function authHeaders(authUserId?: number | null): Record<string, string> {
+  if (authUserId === undefined || authUserId === null) return {};
+  return { "X-User-Id": String(authUserId) };
+}
+
+function paginationQuery(page: number, pageSize: number): string {
+  return `page=${encodeURIComponent(page)}&pageSize=${encodeURIComponent(pageSize)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Users & Authentication
+// ---------------------------------------------------------------------------
+
+/** Register a new user account (POST /api/users). */
+export async function registerUser(payload: {
+  username: string;
+  displayName?: string;
+}): Promise<UserResponse> {
+  return apiJson<UserResponse>("/api/users", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Passwordless login by username or userId (POST /api/users/login). */
+export async function loginUser(payload: {
+  username?: string;
+  userId?: number;
+}): Promise<UserResponse> {
+  return apiJson<UserResponse>("/api/users/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+/** List paginated users (GET /api/users). */
+export async function listUsers(page = 1, pageSize = 20): Promise<PaginatedResponse<UserResponse>> {
+  return apiJson<PaginatedResponse<UserResponse>>(`/api/users?${paginationQuery(page, pageSize)}`);
+}
+
+/** Fetch a single user profile by ID (GET /api/users/{userId}). */
+export async function getUser(userId: number): Promise<UserResponse> {
+  return apiJson<UserResponse>(`/api/users/${encodeURIComponent(userId)}`);
+}
+
+/** Update the authenticated user's profile (PATCH /api/users/{userId}). */
+export async function updateUser(
+  userId: number,
+  payload: { username?: string; displayName?: string },
+  authUserId: number,
+): Promise<UserResponse> {
+  return apiJson<UserResponse>(`/api/users/${encodeURIComponent(userId)}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(authUserId),
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Delete the authenticated user's account (DELETE /api/users/{userId}). */
+export async function deleteUser(userId: number, authUserId: number): Promise<void> {
+  await apiFetch(`/api/users/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+    headers: authHeaders(authUserId),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Follows
+// ---------------------------------------------------------------------------
+
+/** Follow another user (POST /api/users/{userId}/follow). */
+export async function followUser(targetUserId: number, authUserId: number): Promise<FollowResponse> {
+  return apiJson<FollowResponse>(`/api/users/${encodeURIComponent(targetUserId)}/follow`, {
+    method: "POST",
+    headers: authHeaders(authUserId),
+  });
+}
+
+/** Unfollow another user (DELETE /api/users/{userId}/follow). */
+export async function unfollowUser(targetUserId: number, authUserId: number): Promise<void> {
+  await apiFetch(`/api/users/${encodeURIComponent(targetUserId)}/follow`, {
+    method: "DELETE",
+    headers: authHeaders(authUserId),
+  });
+}
+
+/** List paginated followers of a user (GET /api/users/{userId}/followers). */
+export async function listFollowers(
+  userId: number,
+  page = 1,
+  pageSize = 20,
+): Promise<PaginatedResponse<FollowResponse>> {
+  return apiJson<PaginatedResponse<FollowResponse>>(
+    `/api/users/${encodeURIComponent(userId)}/followers?${paginationQuery(page, pageSize)}`,
+  );
+}
+
+/** List paginated users followed by a user (GET /api/users/{userId}/following). */
+export async function listFollowing(
+  userId: number,
+  page = 1,
+  pageSize = 20,
+): Promise<PaginatedResponse<FollowResponse>> {
+  return apiJson<PaginatedResponse<FollowResponse>>(
+    `/api/users/${encodeURIComponent(userId)}/following?${paginationQuery(page, pageSize)}`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Published Clips
+// ---------------------------------------------------------------------------
+
+/** Upload a new published clip (POST /api/clips). */
+export async function uploadPublishedClip(
+  params: {
+    file: File;
+    title: string;
+    description?: string;
+    transcript?: string;
+  },
+  authUserId: number,
+): Promise<ClipResponse> {
+  const formData = new FormData();
+  formData.append("file", params.file);
+  formData.append("title", params.title);
+  if (params.description !== undefined && params.description.trim() !== "") {
+    formData.append("description", params.description);
+  }
+  if (params.transcript !== undefined && params.transcript.trim() !== "") {
+    formData.append("transcript", params.transcript);
+  }
+  return apiJson<ClipResponse>("/api/clips", {
+    method: "POST",
+    headers: authHeaders(authUserId),
+    body: formData,
+  });
+}
+
+/** List all published clips with pagination (GET /api/clips). */
+export async function listClips(page = 1, pageSize = 20): Promise<PaginatedResponse<ClipResponse>> {
+  return apiJson<PaginatedResponse<ClipResponse>>(`/api/clips?${paginationQuery(page, pageSize)}`);
+}
+
+/** List published clips for a specific user (GET /api/users/{userId}/clips). */
+export async function listUserClips(
+  userId: number,
+  page = 1,
+  pageSize = 20,
+): Promise<PaginatedResponse<ClipResponse>> {
+  return apiJson<PaginatedResponse<ClipResponse>>(
+    `/api/users/${encodeURIComponent(userId)}/clips?${paginationQuery(page, pageSize)}`,
+  );
+}
+
+/** Get metadata for a single clip (GET /api/clips/{clipId}). */
+export async function getClip(clipId: string): Promise<ClipResponse> {
+  return apiJson<ClipResponse>(`/api/clips/${encodeURIComponent(clipId)}`);
+}
+
+/** Delete an owned published clip (DELETE /api/clips/{clipId}). */
+export async function deleteClip(clipId: string, authUserId: number): Promise<void> {
+  await apiFetch(`/api/clips/${encodeURIComponent(clipId)}`, {
+    method: "DELETE",
+    headers: authHeaders(authUserId),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Comments & Likes
+// ---------------------------------------------------------------------------
+
+/** List paginated comments for a clip (GET /api/clips/{clipId}/comments). */
+export async function listClipComments(
+  clipId: string,
+  page = 1,
+  pageSize = 20,
+): Promise<PaginatedResponse<CommentResponse>> {
+  return apiJson<PaginatedResponse<CommentResponse>>(
+    `/api/clips/${encodeURIComponent(clipId)}/comments?${paginationQuery(page, pageSize)}`,
+  );
+}
+
+/** Create a comment on a clip (POST /api/clips/{clipId}/comments). */
+export async function createComment(
+  clipId: string,
+  text: string,
+  authUserId: number,
+): Promise<CommentResponse> {
+  return apiJson<CommentResponse>(`/api/clips/${encodeURIComponent(clipId)}/comments`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(authUserId),
+    },
+    body: JSON.stringify({ text }),
+  });
+}
+
+/** Delete a comment owned by the authenticated user (DELETE /api/comments/{commentId}). */
+export async function deleteComment(commentId: number, authUserId: number): Promise<void> {
+  await apiFetch(`/api/comments/${encodeURIComponent(commentId)}`, {
+    method: "DELETE",
+    headers: authHeaders(authUserId),
+  });
+}
+
+/** List paginated likes for a clip (GET /api/clips/{clipId}/likes). */
+export async function listClipLikes(
+  clipId: string,
+  page = 1,
+  pageSize = 20,
+): Promise<PaginatedResponse<LikeResponse>> {
+  return apiJson<PaginatedResponse<LikeResponse>>(
+    `/api/clips/${encodeURIComponent(clipId)}/likes?${paginationQuery(page, pageSize)}`,
+  );
+}
+
+/** List paginated likes created by a user (GET /api/users/{userId}/likes). */
+export async function listUserLikes(
+  userId: number,
+  page = 1,
+  pageSize = 20,
+): Promise<PaginatedResponse<LikeResponse>> {
+  return apiJson<PaginatedResponse<LikeResponse>>(
+    `/api/users/${encodeURIComponent(userId)}/likes?${paginationQuery(page, pageSize)}`,
+  );
+}
+
+/** Like a clip (POST /api/clips/{clipId}/likes). */
+export async function likeClip(clipId: string, authUserId: number): Promise<LikeResponse> {
+  return apiJson<LikeResponse>(`/api/clips/${encodeURIComponent(clipId)}/likes`, {
+    method: "POST",
+    headers: authHeaders(authUserId),
+  });
+}
+
+/** Remove the authenticated user's like from a clip (DELETE /api/clips/{clipId}/likes). */
+export async function unlikeClip(clipId: string, authUserId: number): Promise<void> {
+  await apiFetch(`/api/clips/${encodeURIComponent(clipId)}/likes`, {
+    method: "DELETE",
+    headers: authHeaders(authUserId),
+  });
 }

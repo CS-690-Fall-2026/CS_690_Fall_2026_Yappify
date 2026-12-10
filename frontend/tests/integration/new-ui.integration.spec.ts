@@ -1,0 +1,268 @@
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "../coverage-test";
+import { makeWav } from "../rules/wav";
+
+const recordingInput = fileURLToPath(new URL("../acceptance/fixtures/tone.wav", import.meta.url));
+
+test.use({
+  permissions: ["microphone"],
+  launchOptions: {
+    args: [
+      "--use-fake-ui-for-media-stream",
+      "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-audio-capture=${recordingInput}`,
+      "--autoplay-policy=no-user-gesture-required",
+    ],
+  },
+});
+
+test.beforeEach(async ({ page, request }) => {
+  expect((await request.post("/api/test/reset")).status()).toBe(204);
+  await page.goto("/");
+});
+
+function wavFile(name: string, seconds: number) {
+  return { name, mimeType: "audio/wav", buffer: makeWav(seconds) };
+}
+
+async function registerViaUi(page: Page, username: string, displayName?: string) {
+  await page.getByRole("button", { name: "Sign In" }).first().click();
+  await page.getByRole("tab", { name: "Create Account" }).click();
+  await page.getByLabel("Username *").fill(username);
+  if (displayName) {
+    await page.getByLabel("Display Name (optional)").fill(displayName);
+  }
+  await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page.getByText(`Authenticated via X-User-Id:`)).toBeVisible();
+}
+
+test.describe("New Yappify UI end-to-end flows", () => {
+  test("account creation, header auth persistence, login, and profile update", async ({ page }) => {
+    await registerViaUi(page, "alice_creator", "Alice Creator");
+    await expect(page.getByRole("status").filter({ hasText: /@alice_creator/i }).first()).toBeVisible();
+
+    // Persists across reload via localStorage + X-User-Id lookup
+    await page.reload();
+    const userPill = page.getByRole("banner").getByRole("button", { name: "@alice_creator", exact: true });
+    await expect(userPill).toBeVisible();
+
+    // Update display name (sends X-User-Id header)
+    await userPill.click();
+    await page.getByLabel("Display Name").fill("Alice Updated");
+    await page.getByRole("button", { name: "Save Changes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Profile updated." })).toBeVisible();
+
+    // Sign out and log back in by username
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await page.getByLabel("Username or User ID").fill("alice_creator");
+    await page.locator(".auth-panel").getByRole("button", { name: "Sign In", exact: true }).click();
+    await expect(page.getByText("Authenticated via X-User-Id:")).toBeVisible();
+  });
+
+  test("upload validation (60s limit & unsupported format) and My Clips pagination", async ({
+    page,
+  }) => {
+    await registerViaUi(page, "uploader_one", "Uploader One");
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Upload Clip" }).click();
+
+    // Unsupported format (.ogg) rejected with error alert
+    await page.locator("#publish-audio-file").setInputFiles({
+      name: "bad.ogg",
+      mimeType: "audio/ogg",
+      buffer: makeWav(2),
+    });
+    await expect(page.getByRole("alert").first()).toContainText("Unsupported audio format");
+
+    // >60s clip rejected on frontend before submission
+    await page.locator("#publish-audio-file").setInputFiles(wavFile("too-long.wav", 61));
+    await expect(page.locator("p.inline-error")).toContainText("60 seconds or shorter");
+
+    // Upload 6 valid clips so pagination (page size 5) triggers
+    for (let i = 1; i <= 6; i++) {
+      await page.getByLabel("Title *").fill(`Clip Number ${i}`);
+      await page.getByLabel("Description (supports #tags)").fill(`Sample clip ${i} #synth`);
+      await page.getByLabel("Tags (optional, comma or space separated)").fill("chill, beats");
+      if (i === 6) {
+        await page.getByLabel("Transcript (optional)").fill("Hello world from clip six.");
+      }
+      await page.locator("#publish-audio-file").setInputFiles(wavFile(`clip-${i}.wav`, 2));
+      await expect(page.getByRole("button", { name: "Publish Clip" })).toBeEnabled();
+      await page.getByRole("button", { name: "Publish Clip" }).click();
+      await expect(page.getByRole("heading", { name: "My Uploaded Clips" })).toBeVisible();
+      if (i < 6) {
+        await page.getByRole("button", { name: "+ Upload Clip" }).click();
+      }
+    }
+
+    // Page 1 shows 5 clips (newest first: 6..2), Page 2 shows Clip Number 1
+    await expect(page.getByText("Page 1 of 2 (6 total)")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Clip Number 6" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Clip Number 1" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("Page 2 of 2 (6 total)")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Clip Number 1" })).toBeVisible();
+  });
+
+  test("feed browsing, likes, comments add/delete, follow/unfollow, profiles, search, and swipe player with canvas visualizer + transcript", async ({
+    page,
+  }) => {
+    // 1. Register creator_a and publish 2 clips (1 with transcript, 1 without)
+    await registerViaUi(page, "creator_a", "Creator Alpha");
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Upload Clip" }).click();
+
+    await page.getByLabel("Title *").fill("Morning Synth Jam");
+    await page.getByLabel("Description (supports #tags)").fill("Warm analog pad #ambient");
+    await page.getByLabel("Transcript (optional)").fill("This is the spoken transcript for Morning Synth Jam.");
+    await page.locator("#publish-audio-file").setInputFiles(wavFile("jam.wav", 3));
+    await expect(page.getByRole("button", { name: "Publish Clip" })).toBeEnabled();
+    await page.getByRole("button", { name: "Publish Clip" }).click();
+    await expect(page.getByRole("heading", { name: "My Uploaded Clips" })).toBeVisible();
+
+    await page.getByRole("button", { name: "+ Upload Clip" }).click();
+    await page.getByLabel("Title *").fill("Midnight Drum Loop");
+    await page.getByLabel("Description (supports #tags)").fill("Crisp beat #drums");
+    await page.locator("#publish-audio-file").setInputFiles(wavFile("drums.wav", 2));
+    await expect(page.getByRole("button", { name: "Publish Clip" })).toBeEnabled();
+    await page.getByRole("button", { name: "Publish Clip" }).click();
+    await expect(page.getByRole("heading", { name: "My Uploaded Clips" })).toBeVisible();
+
+    // 2. Sign out and register listener_b
+    await page.getByRole("banner").getByRole("button", { name: "@creator_a", exact: true }).click();
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await page.getByRole("tab", { name: "Create Account" }).click();
+    await page.getByLabel("Username *").fill("listener_b");
+    await page.getByLabel("Display Name (optional)").fill("Listener Beta");
+    await page.getByRole("button", { name: "Create Account" }).click();
+    await expect(page.getByText("Authenticated via X-User-Id:")).toBeVisible();
+
+    // 3. Browse Feed (From Other Users), like, view likes, comment & delete comment, toggle transcript
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Feed", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Morning Synth Jam" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Midnight Drum Loop" })).toBeVisible();
+
+    const synthCard = page.locator("article.clip-card", { hasText: "Morning Synth Jam" });
+    await synthCard.getByRole("button", { name: /Like/i }).click();
+    await expect(synthCard.getByRole("button", { name: /Liked \(1\)/i })).toBeVisible();
+    await synthCard.getByRole("button", { name: "View likes" }).click();
+    await expect(synthCard.locator(".likers-panel")).toContainText("@listener_b");
+
+    // Collapsible transcript
+    await expect(synthCard.getByText("This is the spoken transcript for Morning Synth Jam.")).toHaveCount(0);
+    await synthCard.getByRole("button", { name: /Transcript/i }).click();
+    await expect(synthCard.getByText("This is the spoken transcript for Morning Synth Jam.")).toBeVisible();
+    await synthCard.getByRole("button", { name: /Transcript/i }).click();
+    await expect(synthCard.getByText("This is the spoken transcript for Morning Synth Jam.")).toHaveCount(0);
+
+    // Add & delete own comment
+    await synthCard.getByRole("button", { name: /Comments/i }).click();
+    await synthCard.getByLabel("Add a comment").fill("Awesome groove!");
+    await synthCard.getByRole("button", { name: "Post" }).click();
+    await expect(synthCard.getByText("Awesome groove!")).toBeVisible();
+    await synthCard.getByRole("button", { name: "Delete comment" }).click();
+    await expect(synthCard.getByText("Awesome groove!")).toHaveCount(0);
+
+    // Follow creator_a and check profile (clips, followers, following)
+    await synthCard.getByRole("button", { name: /^Follow$/ }).click();
+    await expect(synthCard.getByRole("button", { name: /Following/i })).toBeVisible();
+
+    await synthCard.locator(".author-pill").click();
+    await expect(page.getByRole("heading", { name: "Creator Alpha" })).toBeVisible();
+    await expect(page.locator(".follow-status-pill")).toHaveText("Following ✓");
+    await page.getByRole("tab", { name: /Followers \(1\)/i }).click();
+    await expect(page.locator(".follow-list")).toContainText("@listener_b");
+
+    // Unfollow from profile
+    await page.getByRole("button", { name: "Unfollow" }).click();
+    await expect(page.getByText("Not following")).toBeVisible();
+
+    // 4. Search by username, title, and tag
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Search" }).click();
+    await page.getByLabel("Search users and clips").fill("#ambient");
+    await expect(page.getByRole("heading", { name: "Morning Synth Jam" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Midnight Drum Loop" })).toHaveCount(0);
+
+    await page.getByLabel("Search users and clips").fill("creator_a");
+    await expect(page.getByRole("heading", { name: "Users (1)" })).toBeVisible();
+
+    // 5. Swipe Feed with Canvas Visualizer, Play/Pause, Skip, and Collapsible Transcript
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Swipe Feed" }).click();
+    await expect(page.getByRole("heading", { name: "Swipe Audio Feed" })).toBeVisible();
+    const canvas = page.locator("canvas.visualizer-canvas");
+    await expect(canvas).toBeVisible();
+    const box = await canvas.boundingBox();
+    expect(box?.width).toBeGreaterThan(100);
+    expect(box?.height).toBeGreaterThan(50);
+
+    // First clip in swipe feed is newest ("Midnight Drum Loop", no transcript)
+    await expect(page.getByRole("heading", { name: "Midnight Drum Loop" })).toBeVisible();
+    await page.getByRole("button", { name: /Play/i }).click();
+    await expect(page.getByRole("button", { name: /Pause/i })).toBeVisible();
+    await page.getByRole("button", { name: /Pause/i }).click();
+    await expect(page.getByRole("button", { name: /Play/i })).toBeVisible();
+
+    // Skip to next clip ("Morning Synth Jam", has transcript)
+    await page.getByRole("button", { name: /Skip/i }).click();
+    await expect(page.getByRole("heading", { name: "Morning Synth Jam" })).toBeVisible();
+    await page.getByRole("button", { name: /Transcript/i }).click();
+    await expect(page.getByText("This is the spoken transcript for Morning Synth Jam.")).toBeVisible();
+
+    // Swipe right (pointer drag across visualizer canvas) back to "Midnight Drum Loop"
+    const canvasBox = await canvas.boundingBox();
+    if (canvasBox) {
+      const startX = canvasBox.x + 60;
+      const startY = canvasBox.y + canvasBox.height / 2;
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(startX + 140, startY, { steps: 6 });
+      await page.mouse.up();
+    }
+    await expect(page.getByRole("heading", { name: "Midnight Drum Loop" })).toBeVisible();
+  });
+
+  test("mobile viewport renders responsive navigation without horizontal overflow", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/");
+
+    const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
+    await expect(mobileNav).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+  });
+
+  test("Home page renders hero, recent clips, creators, trending tags, and allows recording with metadata", async ({
+    page,
+  }) => {
+    await expect(page.getByRole("heading", { name: "Share 60-second audio moments" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Latest Clips/i })).toBeVisible();
+
+    await registerViaUi(page, "rec_publisher", "Recorder User");
+
+    // Record directly inside Upload Clip tab and publish with title/description/tags/transcript
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Upload Clip" }).click();
+    await page.getByRole("tab", { name: "Record Audio" }).click();
+    await page.getByRole("button", { name: "Start Recording" }).click();
+    await page.waitForTimeout(1_200);
+    await page.getByRole("button", { name: "Stop Recording" }).click();
+
+    await expect(page.getByText("recording.wav")).toBeVisible({ timeout: 10_000 });
+    await page.getByLabel("Title *").fill("Live Mic Take");
+    await page.getByLabel("Description (supports #tags)").fill("Recorded straight in the browser");
+    await page.getByLabel("Tags (optional, comma or space separated)").fill("voice, live");
+    await page.getByLabel("Transcript (optional)").fill("Testing one two three.");
+    await page.getByRole("button", { name: "Publish Clip" }).click();
+
+    await expect(page.getByRole("heading", { name: "My Uploaded Clips" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Live Mic Take" })).toBeVisible();
+
+    // Return to Home and verify the new clip, creator, and trending tags appear
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Home" }).click();
+    await expect(page.getByRole("heading", { name: "Welcome back, Recorder User" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Live Mic Take" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Community highlights" })).toContainText("@rec_publisher");
+    await expect(page.getByRole("complementary", { name: "Community highlights" })).toContainText("#voice");
+  });
+});
