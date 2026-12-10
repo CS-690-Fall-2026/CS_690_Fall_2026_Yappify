@@ -2109,7 +2109,7 @@ checks:
 - `ffprobe -v error -show_entries format=duration,size public/audio/oof.wav` -> duration 0.550000, size 48554.
 - Not run: `npm run test:coverage` (the demo component is outside the measured story modules).
 
-evidence: `frontend/public/audio/oof.wav`; `README.md` guest section.
+evidence: `frontend/public/audio/oof.wav`; `README.md` guest section; `evidence/guest-demo-clip.png` (Chromium, fresh profile, 1280×1000: card visible above "Latest Clips (0)").
 
 risk:
 - The placeholder does not sound identical to the Roblox clip; it is a comedic descending "oof" by design.
