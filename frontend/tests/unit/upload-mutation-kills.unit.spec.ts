@@ -87,6 +87,21 @@ test.beforeEach(async ({ page }) => {
 
 test.describe("AC-7 S-7 boundary and mutation-kill unit tests", () => {
   // AC-7 / Decision 9: missing MIME type undergoes extension validation + browser decoding
+  test("AC-7 (d4): uploadAudio resolves the extension of a leading-dot file name", async ({
+    page,
+  }) => {
+    // Kills the `dot <= 0` mutant in formatForFileName: ".mp3" has its dot at
+    // index 0, which is a valid extension match under the lastIndexOf rule.
+    const outcome = await runUploadAudio(page, {
+      name: ".mp3",
+      mimeType: "audio/mpeg",
+      buffer: makeWav(2),
+    });
+
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) expect(outcome.mimeType).toBe("audio/mpeg");
+  });
+
   test("AC-7 (d9): uploadAudio accepts valid .wav file when file.type is empty string", async ({
     page,
   }) => {

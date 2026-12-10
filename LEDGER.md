@@ -2058,3 +2058,34 @@ risk:
 - The README's fresh-clone claim (`npm ci`, Playwright browser install) was not re-run.
 
 commit: `Task 19: update README, architecture and the one-command scripts for v2`.
+
+## Entry 88
+
+artifact: Mutation measurement on the v2 modules plus survivor triage. New tests: one in `frontend/tests/unit/upload-mutation-kills.unit.spec.ts` (leading-dot file name) and one assertion block in `frontend/tests/integration/new-ui.integration.spec.ts` (picker `accept` attribute). No production source changed.
+
+tool: Stryker 10 (`command` runner, `commandRunner` → Playwright unit + property), Playwright 1.56+, Chromium; omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10.
+
+prompts: operator: "Go for it" (re-measure), "check them for common mutation test faults", "how long will I have to wait".
+
+review:
+- Result: **127 mutants, 114 killed, 13 survived, 0 timeout, 0 no-coverage → 89.76 %**, 2,718 s wall clock (45 min), 0.89 tests per mutant.
+- The 13 survivors triaged by reading each site, not by score alone:
+  - **Real gaps (2, now covered):** `constants.ts:20` `UPLOAD_ACCEPT` → `""` (nothing asserted the picker attribute); `upload.ts:81` `dot < 0` → `dot <= 0` (a leading-dot name such as `.mp3` changed from accepted to rejected, untested).
+  - **Equivalent (11):** `upload.ts:81` `dot < 0` → `false` (extensionless names still fall through to `null`); `upload.ts:99` `preload = "metadata"` → `""` (metadata loads either way for a detached probe); `upload.ts:116–117` the four `if (onLoaded/onError)` and both `removeEventListener` string mutants (cleanup on a discarded element is unobservable); `upload.ts:119` `removeAttribute("src")` → `""` and `upload.ts:120` `probe.load()` removed (resource hygiene after the promise settles); `formatDuration.ts:6` `seconds > 0` → `>= 0` (0 formats as `0:00` on both branches).
+- Both "real gap" mutants were **replayed by hand** (patched source, ran the new test, reverted): the leading-dot test fails under `dot <= 0`, and the picker assertion fails under an empty `UPLOAD_ACCEPT`. The tests are therefore proven killers, not assumed ones.
+- Projected score after these two tests: 116/127 = **91.34 %**, the remaining 11 being equivalent mutants. A full re-run was not paid for (45 min) because the kill was proven directly.
+
+checks:
+- `npx stryker run` -> 127 mutants, 114 killed / 13 survived / 0 timeout; `clear-text` and JSON reporters agree.
+- Manual replay of mutants 2 and 27 -> the corresponding test fails; source reverted after each.
+- `make test` -> backend 82 passed, API 75 passed, frontend 32 passed, "ALL GATING SUITES GREEN".
+- Not re-run: the full 45-minute mutation pass (projection stated as a projection).
+
+evidence: `/tmp/stryker-mutation.json` (run output), `frontend/stryker.config.mjs`, `backend-design.md` §11.
+
+risk:
+- The score covers three validator/formatter modules only; React views and `data/api.ts` have no mutation signal.
+- Equivalent-mutant calls are judgements recorded here, not machine proofs; a future refactor could turn one into a real gap.
+- The suite that runs per mutant is unit + property only; a regression in the E2E flows would not be caught by this score.
+
+commit: `Task 20: measure v2 mutation score and kill the two real survivors`.

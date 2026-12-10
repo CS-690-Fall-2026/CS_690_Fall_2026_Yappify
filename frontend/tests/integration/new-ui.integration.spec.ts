@@ -72,6 +72,12 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await registerViaUi(page, "uploader_one", "Uploader One");
     await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Upload Clip" }).click();
 
+    // The picker advertises the formats the validator accepts (decision 15).
+    await expect(page.locator("#publish-audio-file")).toHaveAttribute(
+      "accept",
+      /\.mp3.*\.wav.*\.m4a/,
+    );
+
     // Unsupported format (.ogg) rejected with error alert
     await confirmOwnership(page);
     await page.locator("#publish-audio-file").setInputFiles({
