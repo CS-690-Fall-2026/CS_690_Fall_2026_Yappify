@@ -1968,3 +1968,35 @@ risk:
 - `npm run test:coverage` was not re-measured for the new frontend.
 
 commit: `Task 15 (AC-01, AC-07): adopt the tabbed UI and restore graded evidence`.
+
+## Entry 85
+
+artifact: `AGENTS.md` rewritten to match the merged repository (still exactly 100 lines). No code, test, contract, or configuration file changed.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10.
+
+prompts: operator: "Ok, let's fix Agents.md truth errors before freezing the state. You have my permission." Permission explicitly covered this protected file.
+
+review:
+- Corrected the stack claim: the backend is implemented (FastAPI/Pydantic/SQLite, `backend/app` plus seven API modules), not "environment scaffolded, application code not yet written".
+- Corrected the layout: added `deps.py`, `errors.py`, `config.py`, `api/{system,users,follows,interactions,clips}`; replaced the frontend tree with the real `audio/`, `components/`, `context/`, `data/`, `styles/`, `utils/` structure; dropped the obsolete `dev-server.mjs` line and the v1-era entry-point description; recorded `docs/openapi.json` and `docs/evidence/`.
+- Added the two prerequisites the merge introduced: `ffmpeg`/`ffprobe` on `PATH`, and `python-multipart` (pinned in `requirements.txt`) for the form routes.
+- Replaced the stale "commands partially verified on 2026-12-06 / unverified until the backend is scaffolded" paragraph with the results actually observed on 2026-12-10 (82 backend, 75 API, 36 frontend, build succeeds) and named the two commands last verified on the 2026-12-08 fresh clone.
+- Contract section now points at §11 (v2) and states the amendment rule exercised in Entry 84: contract changes may require assertion updates, but every changed assertion must be recorded and the route must never be used to pass a failing test.
+- Testing rules list both baselines (v1 `m2-tests-locked`/`final-tests-locked`, v2 `ui-tests-v2`/`api-tests-v2`) and record that the characterization suite legitimately diverges on 9 of 44 cases.
+- Left the approval workflow, git/ledger rules, and protected-file list unchanged except for the tag names; those are team policy, not facts.
+
+checks:
+- `wc -l AGENTS.md` -> 100 (the deliverable-2a limit is preserved).
+- Every path named in the layout exists (checked with a loop over `backend/app/api`, `docs/{submission,design,plans,evidence}`, `frontend/src/styles/app.css`, `prompts/Ben updates`, `tests/api`, `tests/characterization`, `frontend/scripts/coverage.mjs`).
+- Gate results quoted in the document were re-run on this tree: `tests/api` 75 passed, backend 82 passed, `npm test` 36 passed, `npm run build` exit 0.
+- Not re-run: `npm ci` and `npx playwright install chromium` (documented as fresh-clone-only, last verified 2026-12-08).
+
+evidence: `AGENTS.md`; contract v2 in `docs/backend-design.md` §11; Entry 84.
+
+risk:
+- The approval workflow still says "stop and wait for explicit user approval"; the operator is currently working under a lighter rule. Changing team policy text was out of scope for this truth fix.
+- Tag names are documented before they exist; they are created immediately after this commit.
+- `docs/architecture.md` (15 lines) still describes the v1 single-page system and E1–E8 only; it is a separate task.
+
+commit: `Task 17: correct AGENTS.md for the merged v2 repository`.
