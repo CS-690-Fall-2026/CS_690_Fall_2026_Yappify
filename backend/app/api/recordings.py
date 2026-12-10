@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 from app import audio_validation, db
 from app.config import MAX_RECORDING_BYTES
-from app.db import ClipRecord
+from app.db import ClipRecord, UserRecord
+from app.deps import optional_current_user
 from app.errors import ApiError
 from app.schemas import ErrorResponse, RecordingClipResponse
 
@@ -93,7 +94,10 @@ def _record_to_recording_response(record: ClipRecord) -> RecordingClipResponse:
         },
     },
 )
-async def post_recording(request: Request) -> JSONResponse:
+async def post_recording(
+    request: Request,
+    current_user: UserRecord = Depends(optional_current_user),
+) -> JSONResponse:
     """E6: Validate and atomically store a completed audio recording following VR-02."""
     # VR-02 step 1: declared MIME syntax (audio/* or absent/application/octet-stream)
     declared_mime = audio_validation.parse_recording_declared_mime(
@@ -113,6 +117,7 @@ async def post_recording(request: Request) -> JSONResponse:
     # VR-02 step 7: atomic replace in recording slot with derived MIME
     record = db.replace_clip(
         request.app.state.db_path,
+        owner_id=current_user.id,
         source="recording",
         mime_type=validated.mime_type,
         original_filename=None,
@@ -132,13 +137,21 @@ async def post_recording(request: Request) -> JSONResponse:
     "/recordings/current",
     response_model=RecordingClipResponse,
     responses={
+        401: {"model": ErrorResponse, "description": "Invalid X-User-Id header"},
         404: {"model": ErrorResponse, "description": "No current recording"},
         500: {"model": ErrorResponse, "description": "Storage or internal error"},
     },
 )
-def get_current_recording(request: Request) -> RecordingClipResponse:
+def get_current_recording(
+    request: Request,
+    current_user: UserRecord = Depends(optional_current_user),
+) -> RecordingClipResponse:
     """E7: Retrieve metadata for the current unpublished recording."""
-    record = db.get_current_clip(request.app.state.db_path, source="recording")
+    record = db.get_current_clip(
+        request.app.state.db_path,
+        owner_id=current_user.id,
+        source="recording",
+    )
     if record is None:
         raise ApiError("CLIP_NOT_FOUND", 404)
     return _record_to_recording_response(record)

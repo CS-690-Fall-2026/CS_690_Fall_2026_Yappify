@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from app import audio_validation, db
-from app.errors import ApiError
+from app.db import UserRecord
+from app.deps import optional_current_user
 from app.schemas import CurrentUserResponse, ErrorResponse, HealthResponse
 
 router = APIRouter(prefix="/api", tags=["system"])
@@ -31,15 +32,15 @@ def get_health(request: Request) -> HealthResponse:
     "/users/me",
     response_model=CurrentUserResponse,
     responses={
+        401: {"model": ErrorResponse, "description": "Invalid X-User-Id header"},
         500: {"model": ErrorResponse, "description": "Storage or internal error"},
     },
 )
-def get_current_user(request: Request) -> CurrentUserResponse:
-    """E2: Return the server-owned mock current user."""
-    user = db.get_user(request.app.state.db_path)
-    if user is None:
-        raise ApiError("STORAGE_FAILED", 500)
-    return CurrentUserResponse(id=user.id, display_name=user.display_name)
+def get_current_user(
+    current_user: UserRecord = Depends(optional_current_user),
+) -> CurrentUserResponse:
+    """E2: Return the current user (from X-User-Id header or server-owned mock user)."""
+    return CurrentUserResponse(id=current_user.id, display_name=current_user.display_name)
 
 
 @test_router.post(

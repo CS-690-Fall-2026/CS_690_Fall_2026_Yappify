@@ -1,12 +1,14 @@
-"""Pydantic v2 request, response, and error schemas (docs/backend-design.md §7)."""
+"""Pydantic v2 request, response, and error schemas."""
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
+
+T = TypeVar("T")
 
 
 class CamelModel(BaseModel):
@@ -28,6 +30,13 @@ ErrorCode = Literal[
     "INVALID_AUDIO",
     "DURATION_LIMIT",
     "CLIP_NOT_FOUND",
+    "UNAUTHORIZED",
+    "FORBIDDEN",
+    "USER_NOT_FOUND",
+    "FOLLOW_NOT_FOUND",
+    "COMMENT_NOT_FOUND",
+    "LIKE_NOT_FOUND",
+    "CONFLICT",
     "STORAGE_FAILED",
     "DECODER_UNAVAILABLE",
     "INTERNAL_ERROR",
@@ -57,7 +66,7 @@ class HealthResponse(BaseModel):
 class CurrentUserResponse(CamelModel):
     """Mock current user response body for E2 GET /api/users/me."""
 
-    id: str = Field(min_length=1)
+    id: int = Field(ge=1)
     display_name: str = Field(min_length=1)
 
 
@@ -72,7 +81,7 @@ class ClipBase(CamelModel):
     """Fields shared by persisted upload and recording clip responses."""
 
     id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
-    owner_id: str = Field(min_length=1)
+    owner_id: int = Field(ge=1)
     status: Literal["unpublished"]
     audio_url: str
     created_at: datetime
@@ -101,3 +110,143 @@ class RecordingClipResponse(ClipBase):
     ]
     duration_seconds: float = Field(ge=0, allow_inf_nan=False)
     byte_size: int = Field(gt=0, le=52_428_800)
+
+
+def _strip_required(value: str, field_label: str) -> str:
+    stripped = value.strip()
+    if not stripped:
+        raise ValueError(f"{field_label} must not be blank")
+    return stripped
+
+
+class UserCreateRequest(CamelModel):
+    """Request body for registering or creating a user."""
+
+    username: str = Field(min_length=1, max_length=64)
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+
+    @field_validator("username")
+    @classmethod
+    def _validate_username(cls, value: str) -> str:
+        return _strip_required(value, "username")
+
+    @field_validator("display_name")
+    @classmethod
+    def _validate_display_name(cls, value: str | None) -> str | None:
+        return _strip_required(value, "displayName") if value is not None else None
+
+
+class UserLoginRequest(CamelModel):
+    """Request body for passwordless user login."""
+
+    username: str | None = Field(default=None, min_length=1, max_length=64)
+    user_id: int | None = Field(default=None, ge=1)
+
+    @field_validator("username")
+    @classmethod
+    def _validate_username(cls, value: str | None) -> str | None:
+        return _strip_required(value, "username") if value is not None else None
+
+    @model_validator(mode="after")
+    def _require_identifier(self) -> UserLoginRequest:
+        if self.username is None and self.user_id is None:
+            raise ValueError("Either username or userId must be provided")
+        return self
+
+
+class UserUpdateRequest(CamelModel):
+    """Request body for partial user updates (PATCH)."""
+
+    username: str | None = Field(default=None, min_length=1, max_length=64)
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+
+    @field_validator("username")
+    @classmethod
+    def _validate_username(cls, value: str | None) -> str | None:
+        return _strip_required(value, "username") if value is not None else None
+
+    @field_validator("display_name")
+    @classmethod
+    def _validate_display_name(cls, value: str | None) -> str | None:
+        return _strip_required(value, "displayName") if value is not None else None
+
+    @model_validator(mode="after")
+    def _require_any_field(self) -> UserUpdateRequest:
+        if self.username is None and self.display_name is None:
+            raise ValueError("At least one of username or displayName must be provided")
+        return self
+
+
+class UserResponse(CamelModel):
+    """User representation returned by user management endpoints."""
+
+    id: int = Field(ge=1)
+    username: str = Field(min_length=1)
+    display_name: str = Field(min_length=1)
+    created_at: datetime
+    last_login_at: datetime | None = None
+
+
+class FollowResponse(CamelModel):
+    """Follow relationship record."""
+
+    id: int = Field(ge=1)
+    follower_id: int = Field(ge=1)
+    followed_id: int = Field(ge=1)
+    created_at: datetime
+
+
+class ClipResponse(CamelModel):
+    """Metadata response for uploaded audio clips."""
+
+    id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
+    user_id: int = Field(ge=1)
+    title: str = Field(min_length=1)
+    description: str | None = None
+    transcript: str | None = None
+    mime_type: Literal["audio/mpeg", "audio/wav", "audio/mp4"]
+    file_name: str = Field(min_length=1)
+    duration_seconds: float = Field(gt=0, le=60, allow_inf_nan=False)
+    byte_size: int = Field(gt=0, le=20_971_520)
+    audio_url: str
+    created_at: datetime
+
+
+class CommentCreateRequest(CamelModel):
+    """Request body for posting a comment on a clip."""
+
+    text: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("text")
+    @classmethod
+    def _validate_text(cls, value: str) -> str:
+        return _strip_required(value, "text")
+
+
+class CommentResponse(CamelModel):
+    """Comment representation."""
+
+    id: int = Field(ge=1)
+    user_id: int = Field(ge=1)
+    clip_id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
+    text: str = Field(min_length=1)
+    created_at: datetime
+
+
+class LikeResponse(CamelModel):
+    """Like representation."""
+
+    id: int = Field(ge=1)
+    user_id: int = Field(ge=1)
+    clip_id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
+    created_at: datetime
+
+
+class PaginatedResponse(CamelModel, Generic[T]):
+    """Generic paginated list response."""
+
+    items: list[T]
+    page: int = Field(ge=1)
+    page_size: int = Field(ge=1, le=100)
+    total: int = Field(ge=0)
+    total_pages: int = Field(ge=0)

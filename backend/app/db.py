@@ -1,4 +1,4 @@
-"""SQLite STRICT schema, connection management, and atomic clip repository."""
+"""SQLite STRICT schema, connection management, and repository operations."""
 
 from __future__ import annotations
 
@@ -11,7 +11,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator, Literal
 
-from app.config import MOCK_USER_DISPLAY_NAME, MOCK_USER_ID
+from app.config import (
+    MOCK_USER_CREATED_AT,
+    MOCK_USER_DISPLAY_NAME,
+    MOCK_USER_ID,
+    MOCK_USER_USERNAME,
+)
 from app.errors import ApiError
 
 MIN_SQLITE_VERSION = (3, 37, 0)
@@ -20,21 +25,28 @@ MAX_INT64 = (1 << 63) - 1
 
 _CLIP_ID_RE = re.compile(r"clip-([1-9][0-9]{0,18})")
 
-ClipSource = Literal["recording", "upload"]
+ClipSource = Literal["recording", "upload", "clip"]
+ClipStatus = Literal["unpublished", "published"]
 
-_SCHEMA_SQL = """
+_USERS_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS users (
-  id           TEXT NOT NULL PRIMARY KEY CHECK (length(trim(id)) > 0),
-  display_name TEXT NOT NULL CHECK (length(trim(display_name)) > 0)
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  username      TEXT NOT NULL UNIQUE CHECK (length(trim(username)) > 0),
+  display_name  TEXT NOT NULL CHECK (length(trim(display_name)) > 0),
+  created_at    TEXT NOT NULL,
+  last_login_at TEXT NULL
 ) STRICT;
+"""
 
-INSERT OR IGNORE INTO users (id, display_name) VALUES ('user-1', 'Demo User');
-
+_CLIPS_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS clips (
   id                INTEGER PRIMARY KEY AUTOINCREMENT,
-  owner_id          TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  source            TEXT    NOT NULL CHECK (source IN ('recording', 'upload')),
-  status            TEXT    NOT NULL DEFAULT 'unpublished' CHECK (status = 'unpublished'),
+  owner_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source            TEXT    NOT NULL CHECK (source IN ('recording', 'upload', 'clip')),
+  status            TEXT    NOT NULL DEFAULT 'unpublished' CHECK (status IN ('unpublished', 'published')),
+  title             TEXT        NULL,
+  description       TEXT        NULL,
+  transcript        TEXT        NULL,
   mime_type         TEXT    NOT NULL CHECK (length(trim(mime_type)) > 0),
   original_filename TEXT        NULL,
   duration_seconds  REAL    NOT NULL CHECK (duration_seconds >= 0
@@ -45,15 +57,64 @@ CREATE TABLE IF NOT EXISTS clips (
   created_at        TEXT    NOT NULL,
 
   CHECK ((source = 'recording' AND original_filename IS NULL)
-      OR (source = 'upload'    AND original_filename IS NOT NULL
-                               AND length(trim(original_filename)) > 0)),
-  CHECK (source <> 'upload'    OR mime_type IN ('audio/mpeg', 'audio/wav', 'audio/mp4')),
+      OR (source IN ('upload', 'clip') AND original_filename IS NOT NULL
+                                       AND length(trim(original_filename)) > 0)),
+  CHECK (source IN ('recording', 'clip') OR status = 'unpublished'),
+  CHECK (source <> 'recording' OR status = 'unpublished'),
+  CHECK (source <> 'clip' OR (title IS NOT NULL AND length(trim(title)) > 0)),
+  CHECK (source NOT IN ('upload', 'clip') OR mime_type IN ('audio/mpeg', 'audio/wav', 'audio/mp4')),
   CHECK (source <> 'recording' OR mime_type IN ('audio/webm', 'audio/ogg', 'audio/mp4', 'audio/wav', 'audio/mpeg')),
-  CHECK (source <> 'upload'    OR (duration_seconds > 0 AND duration_seconds <= 60)),
-  CHECK (source <> 'upload'    OR byte_size <= 20971520),
-  CHECK (source <> 'recording' OR byte_size <= 52428800),
-  UNIQUE (owner_id, source)
+  CHECK (source NOT IN ('upload', 'clip') OR (duration_seconds > 0 AND duration_seconds <= 60)),
+  CHECK (source NOT IN ('upload', 'clip') OR byte_size <= 20971520),
+  CHECK (source <> 'recording' OR byte_size <= 52428800)
 ) STRICT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_clips_current_slot
+  ON clips(owner_id, source)
+  WHERE source IN ('recording', 'upload');
+"""
+
+_FOLLOWS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS follows (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  followed_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TEXT NOT NULL,
+  UNIQUE (follower_id, followed_id),
+  CHECK (follower_id <> followed_id)
+) STRICT;
+"""
+
+_COMMENTS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS comments (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  clip_id    INTEGER NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+  text       TEXT    NOT NULL CHECK (length(trim(text)) > 0),
+  created_at TEXT    NOT NULL
+) STRICT;
+"""
+
+_LIKES_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS likes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  clip_id    INTEGER NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+  created_at TEXT    NOT NULL,
+  UNIQUE (user_id, clip_id)
+) STRICT;
+"""
+
+_SCHEMA_SQL = f"""
+{_USERS_TABLE_SQL}
+
+INSERT OR IGNORE INTO users (id, username, display_name, created_at, last_login_at)
+VALUES ({MOCK_USER_ID}, '{MOCK_USER_USERNAME}', '{MOCK_USER_DISPLAY_NAME}', '{MOCK_USER_CREATED_AT}', NULL);
+
+{_CLIPS_TABLE_SQL}
+{_FOLLOWS_TABLE_SQL}
+{_COMMENTS_TABLE_SQL}
+{_LIKES_TABLE_SQL}
 """
 
 
@@ -61,8 +122,11 @@ CREATE TABLE IF NOT EXISTS clips (
 class UserRecord:
     """Row from the `users` table."""
 
-    id: str
+    id: int
     display_name: str
+    username: str = ""
+    created_at: str = ""
+    last_login_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -71,15 +135,18 @@ class ClipRecord:
 
     id: int
     clip_id: str
-    owner_id: str
+    owner_id: int
     source: ClipSource
-    status: Literal["unpublished"]
+    status: ClipStatus
     mime_type: str
     original_filename: str | None
     duration_seconds: float
     byte_size: int
     sha256: str
     created_at: str
+    title: str | None = None
+    description: str | None = None
+    transcript: str | None = None
 
 
 @dataclass(frozen=True)
@@ -88,11 +155,46 @@ class ClipAudio:
 
     id: int
     clip_id: str
-    owner_id: str
+    owner_id: int
     mime_type: str
     byte_size: int
     sha256: str
     audio: bytes
+
+
+@dataclass(frozen=True)
+class FollowRecord:
+    """Row from the `follows` table."""
+
+    id: int
+    follower_id: int
+    followed_id: int
+    created_at: str
+
+
+@dataclass(frozen=True)
+class CommentRecord:
+    """Row from the `comments` table."""
+
+    id: int
+    user_id: int
+    clip_id: str
+    text: str
+    created_at: str
+
+
+@dataclass(frozen=True)
+class LikeRecord:
+    """Row from the `likes` table."""
+
+    id: int
+    user_id: int
+    clip_id: str
+    created_at: str
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def ensure_sqlite_version() -> None:
@@ -150,11 +252,171 @@ def _rollback_quietly(conn: sqlite3.Connection) -> None:
             pass
 
 
+def _migrate_existing_tables(conn: sqlite3.Connection) -> None:
+    """Upgrade legacy TEXT-user-id / pre-revamp schemas to integer autoincrement PKs."""
+    tables = {
+        row["name"]
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+    }
+
+    if "users" not in tables:
+        return
+
+    user_info = {
+        row["name"]: row for row in conn.execute("PRAGMA table_info(users)").fetchall()
+    }
+    user_id_type = str(user_info["id"]["type"]).upper()
+    has_username = "username" in user_info
+
+    clip_cols: set[str] = set()
+    clip_owner_type = ""
+    if "clips" in tables:
+        clip_info = {
+            row["name"]: row
+            for row in conn.execute("PRAGMA table_info(clips)").fetchall()
+        }
+        clip_cols = set(clip_info.keys())
+        clip_owner_type = str(clip_info["owner_id"]["type"]).upper()
+
+    needs_user_rebuild = user_id_type != "INTEGER" or not has_username
+    needs_clip_rebuild = "clips" in tables and (
+        "title" not in clip_cols or clip_owner_type != "INTEGER"
+    )
+
+    if needs_user_rebuild or needs_clip_rebuild:
+        conn.execute("PRAGMA foreign_keys = OFF;")
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            id_map: dict[str, int] = {}
+            if needs_user_rebuild:
+                old_users = conn.execute("SELECT * FROM users").fetchall()
+                conn.execute(
+                    _USERS_TABLE_SQL.replace("CREATE TABLE IF NOT EXISTS users", "CREATE TABLE users_new")
+                )
+                next_id = 2
+                for row in old_users:
+                    raw_id = str(row["id"])
+                    if raw_id == "user-1" or raw_id == "1":
+                        new_id = MOCK_USER_ID
+                    else:
+                        new_id = int(raw_id) if raw_id.isdigit() else next_id
+                        if new_id >= next_id:
+                            next_id = new_id + 1
+                    id_map[raw_id] = new_id
+                    username = (
+                        str(row["username"])
+                        if has_username
+                        else (MOCK_USER_USERNAME if new_id == MOCK_USER_ID else raw_id)
+                    )
+                    created_at = (
+                        str(row["created_at"])
+                        if "created_at" in row.keys()
+                        else MOCK_USER_CREATED_AT
+                    )
+                    last_login_at = (
+                        row["last_login_at"] if "last_login_at" in row.keys() else None
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO users_new (id, username, display_name, created_at, last_login_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (new_id, username, str(row["display_name"]), created_at, last_login_at),
+                    )
+                conn.execute("DROP TABLE users;")
+                conn.execute("ALTER TABLE users_new RENAME TO users;")
+
+            if needs_clip_rebuild:
+                old_clips = conn.execute("SELECT * FROM clips").fetchall()
+                conn.execute(
+                    _CLIPS_TABLE_SQL.split("CREATE UNIQUE INDEX")[0].replace(
+                        "CREATE TABLE IF NOT EXISTS clips", "CREATE TABLE clips_new"
+                    )
+                )
+                for row in old_clips:
+                    raw_owner = str(row["owner_id"])
+                    mapped_owner = id_map.get(
+                        raw_owner,
+                        MOCK_USER_ID if raw_owner == "user-1" else int(raw_owner),
+                    )
+                    row_keys = set(row.keys())
+                    conn.execute(
+                        """
+                        INSERT INTO clips_new (
+                          id, owner_id, source, status, title, description, transcript,
+                          mime_type, original_filename, duration_seconds, byte_size, sha256, audio, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            int(row["id"]),
+                            mapped_owner,
+                            row["source"],
+                            row["status"],
+                            row["title"] if "title" in row_keys else None,
+                            row["description"] if "description" in row_keys else None,
+                            row["transcript"] if "transcript" in row_keys else None,
+                            row["mime_type"],
+                            row["original_filename"],
+                            row["duration_seconds"],
+                            row["byte_size"],
+                            row["sha256"],
+                            row["audio"],
+                            row["created_at"],
+                        ),
+                    )
+                conn.execute("DROP TABLE clips;")
+                conn.execute("ALTER TABLE clips_new RENAME TO clips;")
+                conn.execute(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS idx_clips_current_slot
+                      ON clips(owner_id, source)
+                      WHERE source IN ('recording', 'upload');
+                    """
+                )
+
+            conn.execute("COMMIT;")
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+        finally:
+            conn.execute("PRAGMA foreign_keys = ON;")
+
+    if "follows" in tables:
+        follow_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(follows)").fetchall()
+        }
+        if "id" not in follow_cols:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                conn.execute(
+                    _FOLLOWS_TABLE_SQL.replace(
+                        "CREATE TABLE IF NOT EXISTS follows", "CREATE TABLE follows_new"
+                    )
+                )
+                conn.execute(
+                    """
+                    INSERT INTO follows_new (follower_id, followed_id, created_at)
+                    SELECT CAST(follower_id AS INTEGER), CAST(followed_id AS INTEGER), created_at
+                    FROM follows;
+                    """
+                )
+                conn.execute("DROP TABLE follows;")
+                conn.execute("ALTER TABLE follows_new RENAME TO follows;")
+                conn.execute("COMMIT;")
+            except Exception:
+                _rollback_quietly(conn)
+                raise
+
+
 def init_db(db_path: Path) -> None:
-    """Create parent directory, apply STRICT schema, and idempotently seed user-1."""
+    """Create parent directory, migrate if needed, apply STRICT schema, and seed user 1."""
     ensure_sqlite_version()
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with _open_connection(db_path) as conn:
+        _migrate_existing_tables(conn)
         conn.executescript(_SCHEMA_SQL)
 
 
@@ -169,24 +431,374 @@ def check_health(db_path: Path) -> None:
             raise sqlite3.OperationalError("Seed user missing from users table")
 
 
-def get_user(db_path: Path, user_id: str = MOCK_USER_ID) -> UserRecord | None:
-    """Fetch a user record by id."""
+# ---------------------------------------------------------------------------
+# Users repository
+# ---------------------------------------------------------------------------
+
+def _row_to_user_record(row: sqlite3.Row) -> UserRecord:
+    return UserRecord(
+        id=int(row["id"]),
+        username=str(row["username"]),
+        display_name=str(row["display_name"]),
+        created_at=str(row["created_at"]),
+        last_login_at=(
+            str(row["last_login_at"]) if row["last_login_at"] is not None else None
+        ),
+    )
+
+
+def get_user(db_path: Path, user_id: int = MOCK_USER_ID) -> UserRecord | None:
+    """Fetch a user record by integer id."""
     with _open_connection(db_path) as conn:
         row = conn.execute(
-            "SELECT id, display_name FROM users WHERE id = ?",
+            "SELECT id, username, display_name, created_at, last_login_at FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
-        if row is None:
-            return None
-        return UserRecord(id=str(row["id"]), display_name=str(row["display_name"]))
+        return _row_to_user_record(row) if row is not None else None
 
+
+def get_user_by_username(db_path: Path, username: str) -> UserRecord | None:
+    """Fetch a user record by username."""
+    with _open_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT id, username, display_name, created_at, last_login_at FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+        return _row_to_user_record(row) if row is not None else None
+
+
+def create_user(
+    db_path: Path,
+    *,
+    username: str,
+    display_name: str | None = None,
+) -> UserRecord:
+    """Create a new user row with autoincrement id; raise ApiError(CONFLICT) on duplicate username."""
+    resolved_display = display_name if display_name is not None else username
+    created_at = _utc_now_iso()
+
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            existing_name = conn.execute(
+                "SELECT 1 FROM users WHERE username = ?", (username,)
+            ).fetchone()
+            if existing_name is not None:
+                raise ApiError("CONFLICT", 409, message="Username is already taken.")
+
+            cursor = conn.execute(
+                """
+                INSERT INTO users (username, display_name, created_at, last_login_at)
+                VALUES (?, ?, ?, NULL)
+                """,
+                (username, resolved_display, created_at),
+            )
+            new_id = cursor.lastrowid
+            if new_id is None:
+                raise ApiError("STORAGE_FAILED", 500)
+
+            row = conn.execute(
+                "SELECT id, username, display_name, created_at, last_login_at FROM users WHERE id = ?",
+                (new_id,),
+            ).fetchone()
+            if row is None:
+                raise ApiError("STORAGE_FAILED", 500)
+            conn.execute("COMMIT;")
+            return _row_to_user_record(row)
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def record_user_login(
+    db_path: Path,
+    *,
+    username: str | None = None,
+    user_id: int | None = None,
+) -> UserRecord | None:
+    """Update last_login_at for a user identified by username or id and return the updated row."""
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            if user_id is not None:
+                row = conn.execute(
+                    "SELECT id FROM users WHERE id = ?", (user_id,)
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT id FROM users WHERE username = ?", (username,)
+                ).fetchone()
+            if row is None:
+                conn.execute("ROLLBACK;")
+                return None
+
+            target_id = int(row["id"])
+            login_at = _utc_now_iso()
+            conn.execute(
+                "UPDATE users SET last_login_at = ? WHERE id = ?",
+                (login_at, target_id),
+            )
+            updated = conn.execute(
+                "SELECT id, username, display_name, created_at, last_login_at FROM users WHERE id = ?",
+                (target_id,),
+            ).fetchone()
+            if updated is None:
+                raise ApiError("STORAGE_FAILED", 500)
+            conn.execute("COMMIT;")
+            return _row_to_user_record(updated)
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def list_users(
+    db_path: Path,
+    *,
+    page: int,
+    page_size: int,
+) -> tuple[list[UserRecord], int]:
+    """Return a page of users and the total user count."""
+    offset = (page - 1) * page_size
+    with _open_connection(db_path) as conn:
+        total = int(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0])
+        rows = conn.execute(
+            """
+            SELECT id, username, display_name, created_at, last_login_at
+            FROM users
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+            """,
+            (page_size, offset),
+        ).fetchall()
+        return [_row_to_user_record(r) for r in rows], total
+
+
+def update_user(
+    db_path: Path,
+    *,
+    user_id: int,
+    username: str | None = None,
+    display_name: str | None = None,
+) -> UserRecord | None:
+    """Update username and/or display_name for a user."""
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            existing = conn.execute(
+                "SELECT id, username, display_name, created_at, last_login_at FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+            if existing is None:
+                conn.execute("ROLLBACK;")
+                return None
+
+            new_username = username if username is not None else str(existing["username"])
+            new_display = (
+                display_name
+                if display_name is not None
+                else (
+                    username
+                    if username is not None
+                    and str(existing["display_name"]) == str(existing["username"])
+                    else str(existing["display_name"])
+                )
+            )
+
+            if new_username != str(existing["username"]):
+                collision = conn.execute(
+                    "SELECT 1 FROM users WHERE username = ? AND id <> ?",
+                    (new_username, user_id),
+                ).fetchone()
+                if collision is not None:
+                    raise ApiError("CONFLICT", 409, message="Username is already taken.")
+
+            conn.execute(
+                "UPDATE users SET username = ?, display_name = ? WHERE id = ?",
+                (new_username, new_display, user_id),
+            )
+            updated = conn.execute(
+                "SELECT id, username, display_name, created_at, last_login_at FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+            if updated is None:
+                raise ApiError("STORAGE_FAILED", 500)
+            conn.execute("COMMIT;")
+            return _row_to_user_record(updated)
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def delete_user(db_path: Path, *, user_id: int) -> bool:
+    """Delete a user by id (cascading clips, follows, comments, likes)."""
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            cursor = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            conn.execute("COMMIT;")
+            return cursor.rowcount > 0
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+# ---------------------------------------------------------------------------
+# Follows repository
+# ---------------------------------------------------------------------------
+
+def _row_to_follow_record(row: sqlite3.Row) -> FollowRecord:
+    return FollowRecord(
+        id=int(row["id"]),
+        follower_id=int(row["follower_id"]),
+        followed_id=int(row["followed_id"]),
+        created_at=str(row["created_at"]),
+    )
+
+
+def create_follow(
+    db_path: Path,
+    *,
+    follower_id: int,
+    followed_id: int,
+) -> FollowRecord:
+    """Create a follow relationship between two distinct existing users."""
+    if follower_id == followed_id:
+        raise ApiError("VALIDATION_ERROR", 422, message="Users cannot follow themselves.")
+
+    created_at = _utc_now_iso()
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            target = conn.execute(
+                "SELECT 1 FROM users WHERE id = ?", (followed_id,)
+            ).fetchone()
+            if target is None:
+                raise ApiError("USER_NOT_FOUND", 404)
+
+            existing = conn.execute(
+                "SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?",
+                (follower_id, followed_id),
+            ).fetchone()
+            if existing is not None:
+                raise ApiError("CONFLICT", 409, message="Already following this user.")
+
+            cursor = conn.execute(
+                "INSERT INTO follows (follower_id, followed_id, created_at) VALUES (?, ?, ?)",
+                (follower_id, followed_id, created_at),
+            )
+            new_id = cursor.lastrowid
+            if new_id is None:
+                raise ApiError("STORAGE_FAILED", 500)
+            row = conn.execute(
+                "SELECT id, follower_id, followed_id, created_at FROM follows WHERE id = ?",
+                (new_id,),
+            ).fetchone()
+            if row is None:
+                raise ApiError("STORAGE_FAILED", 500)
+            conn.execute("COMMIT;")
+            return _row_to_follow_record(row)
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def delete_follow(
+    db_path: Path,
+    *,
+    follower_id: int,
+    followed_id: int,
+) -> bool:
+    """Remove a follow relationship; raises USER_NOT_FOUND if target user doesn't exist."""
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            target = conn.execute(
+                "SELECT 1 FROM users WHERE id = ?", (followed_id,)
+            ).fetchone()
+            if target is None:
+                raise ApiError("USER_NOT_FOUND", 404)
+
+            cursor = conn.execute(
+                "DELETE FROM follows WHERE follower_id = ? AND followed_id = ?",
+                (follower_id, followed_id),
+            )
+            conn.execute("COMMIT;")
+            return cursor.rowcount > 0
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def list_followers(
+    db_path: Path,
+    *,
+    user_id: int,
+    page: int,
+    page_size: int,
+) -> tuple[list[FollowRecord], int]:
+    """List follow records where `followed_id == user_id`."""
+    offset = (page - 1) * page_size
+    with _open_connection(db_path) as conn:
+        if conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
+            raise ApiError("USER_NOT_FOUND", 404)
+        total = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM follows WHERE followed_id = ?", (user_id,)
+            ).fetchone()[0]
+        )
+        rows = conn.execute(
+            """
+            SELECT id, follower_id, followed_id, created_at
+            FROM follows
+            WHERE followed_id = ?
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+            """,
+            (user_id, page_size, offset),
+        ).fetchall()
+        return [_row_to_follow_record(r) for r in rows], total
+
+
+def list_following(
+    db_path: Path,
+    *,
+    user_id: int,
+    page: int,
+    page_size: int,
+) -> tuple[list[FollowRecord], int]:
+    """List follow records where `follower_id == user_id`."""
+    offset = (page - 1) * page_size
+    with _open_connection(db_path) as conn:
+        if conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
+            raise ApiError("USER_NOT_FOUND", 404)
+        total = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM follows WHERE follower_id = ?", (user_id,)
+            ).fetchone()[0]
+        )
+        rows = conn.execute(
+            """
+            SELECT id, follower_id, followed_id, created_at
+            FROM follows
+            WHERE follower_id = ?
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+            """,
+            (user_id, page_size, offset),
+        ).fetchall()
+        return [_row_to_follow_record(r) for r in rows], total
+
+
+# ---------------------------------------------------------------------------
+# Clips repository (legacy E3-E8 slots + revamped multi-clip uploads)
+# ---------------------------------------------------------------------------
 
 def _row_to_clip_record(row: sqlite3.Row) -> ClipRecord:
     numeric_id = int(row["id"])
     return ClipRecord(
         id=numeric_id,
         clip_id=format_clip_id(numeric_id),
-        owner_id=str(row["owner_id"]),
+        owner_id=int(row["owner_id"]),
         source=row["source"],
         status=row["status"],
         mime_type=str(row["mime_type"]),
@@ -199,14 +811,50 @@ def _row_to_clip_record(row: sqlite3.Row) -> ClipRecord:
         byte_size=int(row["byte_size"]),
         sha256=str(row["sha256"]),
         created_at=str(row["created_at"]),
+        title=str(row["title"]) if row["title"] is not None else None,
+        description=(
+            str(row["description"]) if row["description"] is not None else None
+        ),
+        transcript=str(row["transcript"]) if row["transcript"] is not None else None,
     )
+
+
+def _verify_inserted_clip(
+    conn: sqlite3.Connection,
+    new_id: int,
+    *,
+    expected_byte_size: int,
+    expected_digest: str,
+) -> ClipRecord:
+    row = conn.execute(
+        """
+        SELECT id, owner_id, source, status, title, description, transcript,
+               mime_type, original_filename, duration_seconds, byte_size,
+               sha256, audio, created_at
+        FROM clips
+        WHERE id = ?
+        """,
+        (new_id,),
+    ).fetchone()
+    if row is None:
+        raise ApiError("STORAGE_FAILED", 500)
+
+    stored_bytes = bytes(row["audio"])
+    stored_digest = hashlib.sha256(stored_bytes).hexdigest()
+    if (
+        len(stored_bytes) != expected_byte_size
+        or str(row["sha256"]) != expected_digest
+        or stored_digest != expected_digest
+    ):
+        raise ApiError("STORAGE_FAILED", 500)
+    return _row_to_clip_record(row)
 
 
 def replace_clip(
     db_path: Path,
     *,
-    owner_id: str = MOCK_USER_ID,
-    source: ClipSource,
+    owner_id: int = MOCK_USER_ID,
+    source: Literal["recording", "upload"],
     mime_type: str,
     original_filename: str | None,
     duration_seconds: float,
@@ -219,7 +867,7 @@ def replace_clip(
         raise ApiError("STORAGE_FAILED", 500)
 
     byte_size = len(audio)
-    created_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    created_at = _utc_now_iso()
 
     with _open_connection(db_path) as conn:
         conn.execute("BEGIN IMMEDIATE;")
@@ -231,17 +879,10 @@ def replace_clip(
             cursor = conn.execute(
                 """
                 INSERT INTO clips (
-                    owner_id,
-                    source,
-                    status,
-                    mime_type,
-                    original_filename,
-                    duration_seconds,
-                    byte_size,
-                    sha256,
-                    audio,
-                    created_at
-                ) VALUES (?, ?, 'unpublished', ?, ?, ?, ?, ?, ?, ?)
+                    owner_id, source, status, title, description, transcript,
+                    mime_type, original_filename, duration_seconds,
+                    byte_size, sha256, audio, created_at
+                ) VALUES (?, ?, 'unpublished', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     owner_id,
@@ -259,29 +900,176 @@ def replace_clip(
             if new_id is None:
                 raise ApiError("STORAGE_FAILED", 500)
 
-            row = conn.execute(
+            record = _verify_inserted_clip(
+                conn,
+                new_id,
+                expected_byte_size=byte_size,
+                expected_digest=digest,
+            )
+            conn.execute("COMMIT;")
+            return record
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def create_clip(
+    db_path: Path,
+    *,
+    user_id: int,
+    title: str,
+    description: str | None,
+    transcript: str | None,
+    mime_type: str,
+    original_filename: str,
+    duration_seconds: float,
+    audio: bytes,
+    expected_sha256: str | None = None,
+) -> ClipRecord:
+    """Persist a new uploaded audio clip with SHA-256 read-back verification."""
+    digest = hashlib.sha256(audio).hexdigest()
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise ApiError("STORAGE_FAILED", 500)
+
+    byte_size = len(audio)
+    created_at = _utc_now_iso()
+
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            cursor = conn.execute(
                 """
-                SELECT id, owner_id, source, status, mime_type, original_filename,
-                       duration_seconds, byte_size, sha256, audio, created_at
-                FROM clips
-                WHERE id = ?
+                INSERT INTO clips (
+                    owner_id, source, status, title, description, transcript,
+                    mime_type, original_filename, duration_seconds,
+                    byte_size, sha256, audio, created_at
+                ) VALUES (?, 'clip', 'published', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (new_id,),
+                (
+                    user_id,
+                    title,
+                    description,
+                    transcript,
+                    mime_type,
+                    original_filename,
+                    duration_seconds,
+                    byte_size,
+                    digest,
+                    sqlite3.Binary(audio),
+                    created_at,
+                ),
+            )
+            new_id = cursor.lastrowid
+            if new_id is None:
+                raise ApiError("STORAGE_FAILED", 500)
+
+            record = _verify_inserted_clip(
+                conn,
+                new_id,
+                expected_byte_size=byte_size,
+                expected_digest=digest,
+            )
+            conn.execute("COMMIT;")
+            return record
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def get_clip(
+    db_path: Path,
+    *,
+    clip_id: int,
+    only_published_clips: bool = True,
+) -> ClipRecord | None:
+    """Fetch metadata for a clip by numeric id."""
+    with _open_connection(db_path) as conn:
+        where = "id = ? AND source = 'clip'" if only_published_clips else "id = ?"
+        row = conn.execute(
+            f"""
+            SELECT id, owner_id, source, status, title, description, transcript,
+                   mime_type, original_filename, duration_seconds, byte_size,
+                   sha256, created_at
+            FROM clips
+            WHERE {where}
+            """,
+            (clip_id,),
+        ).fetchone()
+        return _row_to_clip_record(row) if row is not None else None
+
+
+def list_clips(
+    db_path: Path,
+    *,
+    page: int,
+    page_size: int,
+    user_id: int | None = None,
+) -> tuple[list[ClipRecord], int]:
+    """Return a paginated list of uploaded clips (optionally filtered by user_id)."""
+    offset = (page - 1) * page_size
+    with _open_connection(db_path) as conn:
+        if user_id is not None:
+            if conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
+                raise ApiError("USER_NOT_FOUND", 404)
+            total = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM clips WHERE source = 'clip' AND owner_id = ?",
+                    (user_id,),
+                ).fetchone()[0]
+            )
+            rows = conn.execute(
+                """
+                SELECT id, owner_id, source, status, title, description, transcript,
+                       mime_type, original_filename, duration_seconds, byte_size,
+                       sha256, created_at
+                FROM clips
+                WHERE source = 'clip' AND owner_id = ?
+                ORDER BY id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (user_id, page_size, offset),
+            ).fetchall()
+        else:
+            total = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM clips WHERE source = 'clip'"
+                ).fetchone()[0]
+            )
+            rows = conn.execute(
+                """
+                SELECT id, owner_id, source, status, title, description, transcript,
+                       mime_type, original_filename, duration_seconds, byte_size,
+                       sha256, created_at
+                FROM clips
+                WHERE source = 'clip'
+                ORDER BY id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (page_size, offset),
+            ).fetchall()
+        return [_row_to_clip_record(r) for r in rows], total
+
+
+def delete_clip(
+    db_path: Path,
+    *,
+    clip_id: int,
+    user_id: int,
+) -> None:
+    """Delete a clip by numeric id after verifying existence and ownership."""
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            row = conn.execute(
+                "SELECT owner_id FROM clips WHERE id = ? AND source = 'clip'",
+                (clip_id,),
             ).fetchone()
             if row is None:
-                raise ApiError("STORAGE_FAILED", 500)
-
-            stored_bytes = bytes(row["audio"])
-            stored_digest = hashlib.sha256(stored_bytes).hexdigest()
-            if (
-                len(stored_bytes) != byte_size
-                or str(row["sha256"]) != digest
-                or stored_digest != digest
-            ):
-                raise ApiError("STORAGE_FAILED", 500)
-
+                raise ApiError("CLIP_NOT_FOUND", 404)
+            if int(row["owner_id"]) != user_id:
+                raise ApiError("FORBIDDEN", 403)
+            conn.execute("DELETE FROM clips WHERE id = ?", (clip_id,))
             conn.execute("COMMIT;")
-            return _row_to_clip_record(row)
         except Exception:
             _rollback_quietly(conn)
             raise
@@ -290,15 +1078,16 @@ def replace_clip(
 def get_current_clip(
     db_path: Path,
     *,
-    owner_id: str = MOCK_USER_ID,
-    source: ClipSource,
+    owner_id: int = MOCK_USER_ID,
+    source: Literal["recording", "upload"],
 ) -> ClipRecord | None:
     """Fetch the current clip metadata for (owner_id, source), or None."""
     with _open_connection(db_path) as conn:
         row = conn.execute(
             """
-            SELECT id, owner_id, source, status, mime_type, original_filename,
-                   duration_seconds, byte_size, sha256, created_at
+            SELECT id, owner_id, source, status, title, description, transcript,
+                   mime_type, original_filename, duration_seconds, byte_size,
+                   sha256, created_at
             FROM clips
             WHERE owner_id = ? AND source = ?
             """,
@@ -312,8 +1101,8 @@ def get_current_clip(
 def delete_current_clip(
     db_path: Path,
     *,
-    owner_id: str = MOCK_USER_ID,
-    source: ClipSource,
+    owner_id: int = MOCK_USER_ID,
+    source: Literal["recording", "upload"],
 ) -> bool:
     """Idempotently delete the current clip for (owner_id, source) in one transaction."""
     with _open_connection(db_path) as conn:
@@ -334,15 +1123,15 @@ def get_clip_audio(
     db_path: Path,
     *,
     clip_id: int,
-    owner_id: str = MOCK_USER_ID,
+    owner_id: int = MOCK_USER_ID,
 ) -> ClipAudio | None:
-    """Fetch audio bytes for an owned clip, verifying stored SHA-256 before returning."""
+    """Fetch audio bytes for a published clip or an owned slot clip, verifying SHA-256."""
     with _open_connection(db_path) as conn:
         row = conn.execute(
             """
             SELECT id, owner_id, mime_type, byte_size, sha256, audio
             FROM clips
-            WHERE id = ? AND owner_id = ?
+            WHERE id = ? AND (source = 'clip' OR owner_id = ?)
             """,
             (clip_id, owner_id),
         ).fetchone()
@@ -360,7 +1149,7 @@ def get_clip_audio(
         return ClipAudio(
             id=numeric_id,
             clip_id=format_clip_id(numeric_id),
-            owner_id=str(row["owner_id"]),
+            owner_id=int(row["owner_id"]),
             mime_type=str(row["mime_type"]),
             byte_size=expected_size,
             sha256=expected_sha256,
@@ -368,15 +1157,337 @@ def get_clip_audio(
         )
 
 
-def reset_db(db_path: Path) -> None:
-    """Clear all clips and ensure the default mock user seed exists (test mode only)."""
+# ---------------------------------------------------------------------------
+# Comments and Likes repositories
+# ---------------------------------------------------------------------------
+
+def _row_to_comment_record(row: sqlite3.Row) -> CommentRecord:
+    return CommentRecord(
+        id=int(row["id"]),
+        user_id=int(row["user_id"]),
+        clip_id=format_clip_id(int(row["clip_id"])),
+        text=str(row["text"]),
+        created_at=str(row["created_at"]),
+    )
+
+
+def _row_to_like_record(row: sqlite3.Row) -> LikeRecord:
+    return LikeRecord(
+        id=int(row["id"]),
+        user_id=int(row["user_id"]),
+        clip_id=format_clip_id(int(row["clip_id"])),
+        created_at=str(row["created_at"]),
+    )
+
+
+def create_comment(
+    db_path: Path,
+    *,
+    user_id: int,
+    clip_id: int,
+    text: str,
+) -> CommentRecord:
+    """Add a comment to a clip."""
+    created_at = _utc_now_iso()
     with _open_connection(db_path) as conn:
         conn.execute("BEGIN IMMEDIATE;")
         try:
-            conn.execute("DELETE FROM clips;")
+            clip_row = conn.execute(
+                "SELECT 1 FROM clips WHERE id = ? AND source = 'clip'", (clip_id,)
+            ).fetchone()
+            if clip_row is None:
+                raise ApiError("CLIP_NOT_FOUND", 404)
+
+            cursor = conn.execute(
+                "INSERT INTO comments (user_id, clip_id, text, created_at) VALUES (?, ?, ?, ?)",
+                (user_id, clip_id, text, created_at),
+            )
+            new_id = cursor.lastrowid
+            if new_id is None:
+                raise ApiError("STORAGE_FAILED", 500)
+            row = conn.execute(
+                "SELECT id, user_id, clip_id, text, created_at FROM comments WHERE id = ?",
+                (new_id,),
+            ).fetchone()
+            if row is None:
+                raise ApiError("STORAGE_FAILED", 500)
+            conn.execute("COMMIT;")
+            return _row_to_comment_record(row)
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def list_clip_comments(
+    db_path: Path,
+    *,
+    clip_id: int,
+    page: int,
+    page_size: int,
+) -> tuple[list[CommentRecord], int]:
+    """List paginated comments for a clip."""
+    offset = (page - 1) * page_size
+    with _open_connection(db_path) as conn:
+        if (
             conn.execute(
-                "INSERT OR IGNORE INTO users (id, display_name) VALUES (?, ?)",
-                (MOCK_USER_ID, MOCK_USER_DISPLAY_NAME),
+                "SELECT 1 FROM clips WHERE id = ? AND source = 'clip'", (clip_id,)
+            ).fetchone()
+            is None
+        ):
+            raise ApiError("CLIP_NOT_FOUND", 404)
+        total = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM comments WHERE clip_id = ?", (clip_id,)
+            ).fetchone()[0]
+        )
+        rows = conn.execute(
+            """
+            SELECT id, user_id, clip_id, text, created_at
+            FROM comments
+            WHERE clip_id = ?
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+            """,
+            (clip_id, page_size, offset),
+        ).fetchall()
+        return [_row_to_comment_record(r) for r in rows], total
+
+
+def list_user_comments(
+    db_path: Path,
+    *,
+    user_id: int,
+    page: int,
+    page_size: int,
+) -> tuple[list[CommentRecord], int]:
+    """List paginated comments authored by a user."""
+    offset = (page - 1) * page_size
+    with _open_connection(db_path) as conn:
+        if conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
+            raise ApiError("USER_NOT_FOUND", 404)
+        total = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM comments WHERE user_id = ?", (user_id,)
+            ).fetchone()[0]
+        )
+        rows = conn.execute(
+            """
+            SELECT id, user_id, clip_id, text, created_at
+            FROM comments
+            WHERE user_id = ?
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+            """,
+            (user_id, page_size, offset),
+        ).fetchall()
+        return [_row_to_comment_record(r) for r in rows], total
+
+
+def delete_comment(
+    db_path: Path,
+    *,
+    comment_id: int,
+    user_id: int,
+) -> None:
+    """Delete a comment by id after verifying authorship."""
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            row = conn.execute(
+                "SELECT user_id FROM comments WHERE id = ?", (comment_id,)
+            ).fetchone()
+            if row is None:
+                raise ApiError("COMMENT_NOT_FOUND", 404)
+            if int(row["user_id"]) != user_id:
+                raise ApiError("FORBIDDEN", 403)
+            conn.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
+            conn.execute("COMMIT;")
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def create_like(
+    db_path: Path,
+    *,
+    user_id: int,
+    clip_id: int,
+) -> LikeRecord:
+    """Like a clip on behalf of user_id."""
+    created_at = _utc_now_iso()
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            clip_row = conn.execute(
+                "SELECT 1 FROM clips WHERE id = ? AND source = 'clip'", (clip_id,)
+            ).fetchone()
+            if clip_row is None:
+                raise ApiError("CLIP_NOT_FOUND", 404)
+
+            existing = conn.execute(
+                "SELECT 1 FROM likes WHERE user_id = ? AND clip_id = ?",
+                (user_id, clip_id),
+            ).fetchone()
+            if existing is not None:
+                raise ApiError("CONFLICT", 409, message="Clip already liked by this user.")
+
+            cursor = conn.execute(
+                "INSERT INTO likes (user_id, clip_id, created_at) VALUES (?, ?, ?)",
+                (user_id, clip_id, created_at),
+            )
+            new_id = cursor.lastrowid
+            if new_id is None:
+                raise ApiError("STORAGE_FAILED", 500)
+            row = conn.execute(
+                "SELECT id, user_id, clip_id, created_at FROM likes WHERE id = ?",
+                (new_id,),
+            ).fetchone()
+            if row is None:
+                raise ApiError("STORAGE_FAILED", 500)
+            conn.execute("COMMIT;")
+            return _row_to_like_record(row)
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def list_clip_likes(
+    db_path: Path,
+    *,
+    clip_id: int,
+    page: int,
+    page_size: int,
+) -> tuple[list[LikeRecord], int]:
+    """List paginated likes for a clip."""
+    offset = (page - 1) * page_size
+    with _open_connection(db_path) as conn:
+        if (
+            conn.execute(
+                "SELECT 1 FROM clips WHERE id = ? AND source = 'clip'", (clip_id,)
+            ).fetchone()
+            is None
+        ):
+            raise ApiError("CLIP_NOT_FOUND", 404)
+        total = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM likes WHERE clip_id = ?", (clip_id,)
+            ).fetchone()[0]
+        )
+        rows = conn.execute(
+            """
+            SELECT id, user_id, clip_id, created_at
+            FROM likes
+            WHERE clip_id = ?
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+            """,
+            (clip_id, page_size, offset),
+        ).fetchall()
+        return [_row_to_like_record(r) for r in rows], total
+
+
+def list_user_likes(
+    db_path: Path,
+    *,
+    user_id: int,
+    page: int,
+    page_size: int,
+) -> tuple[list[LikeRecord], int]:
+    """List paginated likes created by a user."""
+    offset = (page - 1) * page_size
+    with _open_connection(db_path) as conn:
+        if conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
+            raise ApiError("USER_NOT_FOUND", 404)
+        total = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM likes WHERE user_id = ?", (user_id,)
+            ).fetchone()[0]
+        )
+        rows = conn.execute(
+            """
+            SELECT id, user_id, clip_id, created_at
+            FROM likes
+            WHERE user_id = ?
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+            """,
+            (user_id, page_size, offset),
+        ).fetchall()
+        return [_row_to_like_record(r) for r in rows], total
+
+
+def delete_like_by_id(
+    db_path: Path,
+    *,
+    like_id: int,
+    user_id: int,
+) -> None:
+    """Delete a like by id after verifying ownership."""
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            row = conn.execute(
+                "SELECT user_id FROM likes WHERE id = ?", (like_id,)
+            ).fetchone()
+            if row is None:
+                raise ApiError("LIKE_NOT_FOUND", 404)
+            if int(row["user_id"]) != user_id:
+                raise ApiError("FORBIDDEN", 403)
+            conn.execute("DELETE FROM likes WHERE id = ?", (like_id,))
+            conn.execute("COMMIT;")
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def delete_like_by_user_clip(
+    db_path: Path,
+    *,
+    user_id: int,
+    clip_id: int,
+) -> None:
+    """Delete the current user's like on a specific clip."""
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            clip_row = conn.execute(
+                "SELECT 1 FROM clips WHERE id = ? AND source = 'clip'", (clip_id,)
+            ).fetchone()
+            if clip_row is None:
+                raise ApiError("CLIP_NOT_FOUND", 404)
+            cursor = conn.execute(
+                "DELETE FROM likes WHERE user_id = ? AND clip_id = ?",
+                (user_id, clip_id),
+            )
+            if cursor.rowcount == 0:
+                raise ApiError("LIKE_NOT_FOUND", 404)
+            conn.execute("COMMIT;")
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def reset_db(db_path: Path) -> None:
+    """Clear all mutable rows and ensure the default mock user seed exists (test mode only)."""
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            conn.execute("DELETE FROM likes;")
+            conn.execute("DELETE FROM comments;")
+            conn.execute("DELETE FROM follows;")
+            conn.execute("DELETE FROM clips;")
+            conn.execute("DELETE FROM users WHERE id <> ?;", (MOCK_USER_ID,))
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO users (id, username, display_name, created_at, last_login_at)
+                VALUES (?, ?, ?, ?, NULL)
+                """,
+                (
+                    MOCK_USER_ID,
+                    MOCK_USER_USERNAME,
+                    MOCK_USER_DISPLAY_NAME,
+                    MOCK_USER_CREATED_AT,
+                ),
             )
             conn.execute("COMMIT;")
         except Exception:
