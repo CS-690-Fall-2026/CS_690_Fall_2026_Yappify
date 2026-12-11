@@ -126,7 +126,7 @@ def test_system_endpoints_e1_e2_and_test_reset(
         assert r_503.json()["error"]["code"] == "DECODER_UNAVAILABLE"
 
 
-def test_clips_e8_audio_delivery_404_200_range_ignored_and_500_corruption(
+def test_clips_e8_audio_delivery_404_200_and_206_and_500_corruption(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """E8 serves exact bytes with Cache-Control: no-store, 404 on bad/missing IDs, 500 on corruption."""
@@ -157,13 +157,22 @@ def test_clips_e8_audio_delivery_404_200_range_ignored_and_500_corruption(
         clip_id = up.json()["id"]
         audio_url = up.json()["audioUrl"]
 
-        # Range header must be ignored and always return 200 full bytes
-        r_audio = client.get(audio_url, headers={"Range": "bytes=0-10"})
+        # No Range header: the complete body with 200 and exact metadata.
+        r_audio = client.get(audio_url)
         assert r_audio.status_code == 200
         assert r_audio.content == wav_bytes
         assert r_audio.headers["content-type"] == "audio/wav"
         assert r_audio.headers["content-length"] == str(len(wav_bytes))
         assert r_audio.headers["cache-control"] == "no-store"
+        assert r_audio.headers["accept-ranges"] == "bytes"
+
+        # Single satisfiable Range: 206 with exactly the requested bytes.
+        r_range = client.get(audio_url, headers={"Range": "bytes=0-10"})
+        assert r_range.status_code == 206
+        assert r_range.content == wav_bytes[:11]
+        assert r_range.headers["content-range"] == f"bytes 0-10/{len(wav_bytes)}"
+        assert r_range.headers["content-type"] == "audio/wav"
+        assert r_range.headers["cache-control"] == "no-store"
 
         # Tamper stored hash -> 500 STORAGE_FAILED
         numeric_id = int(clip_id.split("-", 1)[1])

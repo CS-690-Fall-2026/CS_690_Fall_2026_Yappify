@@ -2330,3 +2330,44 @@ risk:
 - `README.md` still describes the previous like behaviour; it is protected and was not touched.
 
 commit: `Task 26: make the feed a card list with ephemeral likes`.
+
+## Entry 96
+
+artifact: Byte-range audio delivery (contract amendment) so a clip card's player shows the real duration.
+
+- `backend/app/api/clips.py`: `GET /api/clips/{clipId}/audio` honours a single satisfiable `Range` (`bytes=<s>-<e>`, `bytes=<s>-`, `bytes=-<n>`) with `206`, `Content-Range`, exact `Content-Length` and `Accept-Ranges: bytes`; no `Range`, or an unsatisfiable/malformed/multi-range header, still returns the complete `200` body with `Cache-Control: no-store`. SHA-256 verification is unchanged and runs before any byte is served.
+- `frontend/src/components/ClipCard.tsx`: card player back to `preload="metadata"`, so it renders the real duration instead of `0:00`.
+- `docs/backend-design.md` §11: new "Byte-range audio delivery (2026-12-11, supersedes the OQ-10 deferral)" section with the measured rationale, the accepted header forms and the changed assertion.
+- `docs/openapi.json` regenerated (206 documented).
+- New: `backend/tests/unit/test_audio_ranges.py` (full body, three satisfiable forms, clamp, six fallback headers).
+
+**Changed assertion (documented amendment — ratified contract change)**
+
+- `tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_audio_bytes_roundtrip_identical`: was
+  `Range: bytes=0-15` → `200` + full payload. Now → `206` + `payload[:16]` + `Content-Range: bytes 0-15/<total>` + `Accept-Ranges: bytes`. The preceding no-Range block still pins the complete-body `200` path byte-for-byte, so the E8 delivery guarantee is unchanged; only the deferral of Range was reversed.
+- `backend/tests/unit/test_api_endpoints_coverage.py::test_clips_e8_audio_delivery_404_200_and_206_and_500_corruption` (renamed from `..._200_range_ignored_...`): now asserts 200 + `Accept-Ranges` for the plain request and 206 + slice for `bytes=0-10`.
+- Ratification recorded in `docs/backend-design.md` §11: operator, 2026-12-11 — "If it forces a noticeable degradation then we have good reason to change the contract. I would like for the player to reflect the real duration." Every other assertion in `tests/api/` is untouched.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-11. Chromium against the isolated stack for the transfer and duration measurement.
+
+review:
+- Measured, not assumed: with the old `200`-only contract and `preload="none"` a card's player read `0:00`; with `preload="metadata"` the browser would have had to pull the entire file to learn the duration (up to 20 MiB per visible card, `no-store` so no reuse). That is the noticeable degradation the operator asked about.
+- With ranges, a 60 s / 5.49 MiB clip reached `readyState 4` with `duration = 60` while Chrome buffered only 12.3 s (≈1.2 MiB) and then aborted the open-ended request — the whole file is no longer required for metadata.
+- Unsatisfiable ranges deliberately fall back to `200` rather than `416`: no new error code, no new error-envelope case, and the frozen suite's remaining body-content assertions keep their meaning.
+- The endpoint still verifies SHA-256 over the stored bytes before slicing, so a corrupted clip cannot leak a partial body.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest` -> 89 passed (86 + 3 range tests).
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed with the amended assertion (frozen suite still 75/75).
+- `cd frontend && npm test` -> 34 passed (1.1m).
+- `cd frontend && npm run build` -> exit 0, 353.75 kB (135.82 kB gzip).
+- Chromium, 60 s / 5,760,044 B clip: `readyState 4`, `duration 60`, `buffered 12.327 s`; backend logged `GET /api/clips/clip-5/audio -> 206 Partial Content`.
+
+evidence: `backend/app/api/clips.py` (`_parse_byte_range`), `docs/backend-design.md` §11 "Byte-range audio delivery", `backend/tests/unit/test_audio_ranges.py`.
+
+risk:
+- `preload="metadata"` now costs a partial fetch per visible card (≈1 MiB for a 60 s file, less for short clips); a long feed of long clips still transfers real bytes. `preload="none"` trades that back for a blank duration.
+- Multi-range requests (`bytes=0-1,4-5`) are not honoured; they receive the full body. Browsers use single ranges for media.
+- `Cache-Control: no-store` is unchanged, so re-opening a clip refetches; that is a separate contract decision.
+
+commit: `Task 27: honour byte ranges on clip audio so cards show the real duration`.

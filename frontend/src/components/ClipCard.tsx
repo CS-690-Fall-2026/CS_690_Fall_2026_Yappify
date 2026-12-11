@@ -224,7 +224,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
         ) : (
           <audio
             controls
-            preload="none"
+            preload="metadata"
             src={clip.audioUrl}
             onError={() => setAudioFailed(true)}
           />

@@ -531,18 +531,41 @@ free of orphan rows.
 - The client imports its stored clips once per user, then purges the store. A failed import keeps
   the records and reports the failure, so a crashed sign-in never drops a like.
 
-**Audio delivery unchanged**
-
-- `GET /api/clips/{clipId}/audio` still ignores `Range` and returns the complete body with `200`
-  (§5, E8). Clip cards therefore render a native player with `preload="none"`: no card fetches audio
-  until the listener presses play, and the card's duration comes from `durationSeconds`.
-
 **Test impact (auditable)**
 
-- No assertion in `tests/api/` changed; the frozen suite stays 75/75 (including the "Range ignored"
-  case in `test_ac01_ac07_audio.py`).
 - New: `backend/tests/unit/test_ephemeral_likes.py` (config validation, `create_like` refusal,
   import idempotency, auth/malformed-body guards) and
   `frontend/tests/integration/ephemeral-likes.integration.spec.ts` (guest like, reload persistence,
   no backend write, conversion and purge on sign-in).
 - `docs/openapi.json` regenerated and re-pinned (`/api/likes/import` added).
+
+### Byte-range audio delivery (2026-12-11, supersedes the OQ-10 deferral)
+
+OQ-10 deferred `Range` on `GET /api/clips/{clipId}/audio`, so every response was the complete body
+with `200`, no `Accept-Ranges`, and `Cache-Control: no-store`. Measured consequence: a native
+`<audio preload="metadata">` has no byte window to request, so the browser downloads an entire clip
+(up to 20 MiB) just to read its duration — multiplied by every visible card in a scrollable feed,
+with no cache reuse. With `preload="none"` the transfer drops to zero but the player reads `0:00`
+until first play and cannot seek outside what it downloaded.
+
+The contract now honours a **single** satisfiable range:
+
+- `Range: bytes=<start>-<end>`, `bytes=<start>-`, `bytes=-<suffix>` → `206` with exactly those
+  bytes, `Content-Range: bytes <start>-<end>/<total>`, matching `Content-Length`, and
+  `Accept-Ranges: bytes`.
+- No `Range` header → unchanged `200` with the complete body, exact `Content-Length`,
+  `Cache-Control: no-store`. Integrity still verified against SHA-256 before any byte is served.
+- Malformed, multi-range, zero-length suffix, reversed, or unsatisfiable ranges fall back to the
+  complete `200` body; there is no `416`.
+
+**Changed assertion (documented amendment, not a fix to make a test pass)**
+
+- `tests/api/test_ac01_ac07_audio.py::test_ac01_ac07_audio_bytes_roundtrip_identical` previously
+  asserted `200` plus the full payload for `Range: bytes=0-15`. It now asserts `206`, the 16-byte
+  slice, `Content-Range: bytes 0-15/<total>`, and `Accept-Ranges: bytes`. The preceding no-Range
+  block still pins the complete-body `200` path byte-for-byte.
+- `backend/tests/unit/test_api_endpoints_coverage.py` carries the same two cases and was updated
+  with it; `backend/tests/unit/test_audio_ranges.py` covers the parsing edges.
+- Ratified by the operator on 2026-12-11: "If it forces a noticeable degradation then we have good
+  reason to change the contract. I would like for the player to reflect the real duration."
+  Recorded in `LEDGER.md` Entry 96.

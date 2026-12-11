@@ -1367,6 +1367,17 @@
             },
             "description": "Complete original audio bytes"
           },
+          "206": {
+            "content": {
+              "audio/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Partial bytes for a single satisfiable Range request"
+          },
           "401": {
             "content": {
               "application/json": {

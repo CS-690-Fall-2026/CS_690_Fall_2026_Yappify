@@ -37,7 +37,7 @@ EXPECTED_RESPONSES: dict[tuple[str, str], set[str]] = {
     ("delete", "/api/uploads/current"): {"204", "500"},
     ("post", "/api/recordings"): {"201", "400", "413", "415", "422", "500", "503"},
     ("get", "/api/recordings/current"): {"200", "404", "500"},
-    ("get", "/api/clips/{clipId}/audio"): {"200", "404", "500"},
+    ("get", "/api/clips/{clipId}/audio"): {"200", "206", "404", "500"},
 }
 
 

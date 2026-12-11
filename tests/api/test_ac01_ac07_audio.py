@@ -22,7 +22,8 @@ def test_ac01_ac07_audio_bytes_roundtrip_identical(
     """AC-1 & AC-7 (INV-08; AM-07; OQ-10; §5 E3, E6, E8): Stored and served bytes via
     GET /api/clips/{clipId}/audio are byte-identical to original WAV, MP3, M4A uploads
     and WebM/Ogg recordings, with exact Content-Type, Content-Length, Cache-Control: no-store,
-    and full 200 response even when a Range header is sent.
+    a full 200 response when no Range header is sent, and a 206 slice for a single
+    satisfiable Range header (amended 2026-12-11; see docs/backend-design.md §11).
     """
     upload_cases = [
         ("tone.wav", "audio/wav", audio_fixtures.wav_5s, "audio/wav"),
@@ -67,10 +68,14 @@ def test_ac01_ac07_audio_bytes_roundtrip_identical(
         assert audio_resp.headers.get("cache-control") == "no-store"
         assert audio_resp.content == payload
 
-        # OQ-10 / §5 E8: HTTP Range is deferred; no 206 or 416 responses.
+        # Amended 2026-12-11 (docs/backend-design.md §11 "Byte-range audio delivery"):
+        # OQ-10 deferred Range so the browser had to download a whole clip to learn its
+        # duration. A single satisfiable Range now returns exactly those bytes with 206.
         range_resp = client.get(clip["audioUrl"], headers={"Range": "bytes=0-15"})
-        assert range_resp.status_code == 200
-        assert range_resp.content == payload
+        assert range_resp.status_code == 206
+        assert range_resp.content == payload[:16]
+        assert range_resp.headers.get("content-range") == f"bytes 0-15/{len(payload)}"
+        assert range_resp.headers.get("accept-ranges") == "bytes"
 
 
 @pytest.mark.parametrize(

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from fastapi import APIRouter, Depends, File, Form, Path as PathParam, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
@@ -22,6 +24,37 @@ from app.schemas import ClipResponse, ErrorResponse, PaginatedResponse
 router = APIRouter(prefix="/api", tags=["clips"])
 
 _UPLOAD_READ_CHUNK_BYTES = 65_536
+_RANGE_HEADER_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
+
+
+def _parse_byte_range(raw: str, size: int) -> tuple[int, int] | None:
+    """Parse a single `Range: bytes=…` header into inclusive offsets.
+
+    Returns None for an absent, malformed, multi-range, or unsatisfiable header, so the
+    caller falls back to the complete body with 200 (docs/backend-design.md §11).
+    """
+    if size <= 0:
+        return None
+    match = _RANGE_HEADER_RE.fullmatch(raw.strip())
+    if match is None:
+        return None
+    start_raw, end_raw = match.group(1), match.group(2)
+    if start_raw == "" and end_raw == "":
+        return None
+    if start_raw == "":
+        suffix = int(end_raw)
+        if suffix <= 0:
+            return None
+        return max(size - suffix, 0), size - 1
+    start = int(start_raw)
+    if start >= size:
+        return None
+    if end_raw == "":
+        return start, size - 1
+    end = int(end_raw)
+    if end < start:
+        return None
+    return start, min(end, size - 1)
 
 
 def _clip_to_response(record: ClipRecord) -> ClipResponse:
@@ -282,6 +315,14 @@ def delete_clip_by_id(
                 }
             },
         },
+        206: {
+            "description": "Partial bytes for a single satisfiable Range request",
+            "content": {
+                "audio/*": {
+                    "schema": {"type": "string", "format": "binary"},
+                }
+            },
+        },
         401: {"model": ErrorResponse, "description": "Invalid X-User-Id header"},
         404: {
             "model": ErrorResponse,
@@ -314,12 +355,26 @@ def get_clip_audio(
     if clip_audio is None:
         raise ApiError("CLIP_NOT_FOUND", 404)
 
+    body = clip_audio.audio
+    total = len(body)
+    headers = {"Accept-Ranges": "bytes", "Cache-Control": "no-store"}
+    byte_range = _parse_byte_range(request.headers.get("range", ""), total)
+    if byte_range is not None:
+        start, end = byte_range
+        chunk = body[start : end + 1]
+        return Response(
+            content=chunk,
+            status_code=206,
+            media_type=clip_audio.mime_type,
+            headers={
+                **headers,
+                "Content-Length": str(len(chunk)),
+                "Content-Range": f"bytes {start}-{end}/{total}",
+            },
+        )
     return Response(
-        content=clip_audio.audio,
+        content=body,
         status_code=200,
         media_type=clip_audio.mime_type,
-        headers={
-            "Content-Length": str(clip_audio.byte_size),
-            "Cache-Control": "no-store",
-        },
+        headers={**headers, "Content-Length": str(total)},
     )
