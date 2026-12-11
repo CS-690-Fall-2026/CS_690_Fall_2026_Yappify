@@ -16,6 +16,7 @@ Source: team Milestone 1 working document, section 4 (exported 2026-11-09). Stor
 | S-8 | As an audio creator, I want to give my clip a title so that other people can identify it before listening. | Assumption A-2. Clarifying question: Do listeners need a title, image, or description to identify clips? |
 | S-9 | As an audio creator, I want to select a segment of a longer recording so that I can share only the relevant portion. | Assumption A-1; E-16; A-4. Clarifying question: Would users cut segments from longer recordings, or would they mainly share complete files? |
 | S-10 | As an audio listener, I want to find clips I previously listened to so that I can return to audio I enjoyed. | E-2; A-2. Interviewee valued YouTube remembering repeatedly played music; A-2 extends discoverability to saved clips. |
+| S-11 | As a user, I want recorded and uploaded audio clips to be automatically transcribed so that I can read their content without having to listen to the entire clip. | Assumption A-5 (added 2026-12-11, post-submission extension): listeners sometimes want to scan a clip's content as text before or instead of listening. No interview evidence yet. Clarifying question: Would listeners read a transcript instead of, or in addition to, playing the clip? |
 
 ## 4c. INVEST check
 
@@ -31,8 +32,9 @@ Source: team Milestone 1 working document, section 4 (exported 2026-11-09). Stor
 | S-8 | Pass | Pass | Pass | Pass | Pass | Pass |
 | S-9 | Fail | Pass | Pass | Fail | Fail | Pass |
 | S-10 | Pass | Pass | Pass | Pass | Pass | Pass |
+| S-11 | Fail | Pass | Pass | Pass | Fail | Pass |
 
-Specific failures: S-3 — Independent: The proposed recording-preview workflow depends on S-1 providing a recording to preview. S-4 — Independent: Re-recording depends on S-1 providing the recording workflow. S-5 — Independent: Sharing a playable clip depends on S-2's playback capability being available to recipients. S-9 — Independent: Trimming an existing recording depends on the file-import workflow in S-7. S-9 — Estimable: The supported source formats and editing restrictions have not been defined, preventing a reliable estimate. S-9 — Small: Importing, displaying a selectable audio range, trimming, and exporting the result together make the proposed story too broad for a small development task.
+Specific failures: S-3 — Independent: The proposed recording-preview workflow depends on S-1 providing a recording to preview. S-4 — Independent: Re-recording depends on S-1 providing the recording workflow. S-5 — Independent: Sharing a playable clip depends on S-2's playback capability being available to recipients. S-9 — Independent: Trimming an existing recording depends on the file-import workflow in S-7. S-9 — Estimable: The supported source formats and editing restrictions have not been defined, preventing a reliable estimate. S-9 — Small: Importing, displaying a selectable audio range, trimming, and exporting the result together make the proposed story too broad for a small development task. S-11 — Independent: Transcription depends on S-1 and S-7 (or the published-clip upload) having saved audio to transcribe. S-11 — Small: Background processing, persistence, and UI states make the story too large for one task; `docs/design/S-11.md` §11 splits it into Tasks 27–35.
 
 ## 4d. Acceptance criteria
 
@@ -48,6 +50,7 @@ Specific failures: S-3 — Independent: The proposed recording-preview workflow 
 | S-8 — Add a clip title | AC-8 | Given the user has an unpublished audio clip, When the user enters a title and publishes the clip, Then the published clip displays that title alongside its playback control. |
 | S-9 — Trim a recording | AC-9 | Given the user has imported a recording longer than the segment they want to share, When the user selects a start and end position and applies Trim, Then the preview plays only the selected segment. Any resulting clip must comply with the still-undecided MAX_CLIP_DURATION ; music publication remains subject to AUDIO_LICENSE_POLICY . |
 | S-10 — Revisit previously played clips | AC-10 | Given a signed-in user has previously played an audio clip that remains available, When the user opens Listening History, Then that clip appears in the history and can be played again. |
+| S-11 — Automatic audio transcription | AC-11.1–AC-11.13 | Thirteen criteria covering automatic transcription after save, non-blocking saving and playback, display under the player, the pending/processing/completed/failed states, copy, owner retry, no-speech handling, language detection, backfill of existing clips, replacement and deletion, failure isolation, restart recovery, a single model load, and the disabled notice. Full Given/When/Then text: `docs/design/S-11.md` §9.1. |
 
 ## 4e. Ranking and final-release cut line
 
@@ -64,3 +67,4 @@ Specific failures: S-3 — Independent: The proposed recording-preview workflow 
 | 8 | S-8 — Add clip titles | Deferred | Based on an unvalidated discoverability assumption. |
 | 9 | S-10 — Listening history | Deferred | Useful for repeat listening, but less essential than the core recording and sharing workflows. |
 | 10 | S-9 — Trim recordings | Deferred | Requires further validation and splitting into smaller implementation stories. |
+| 11 | S-11 — Automatic audio transcription | Post-submission extension | Added 2026-12-11 after the final release on branch `feature/automatic-transcription`; based on assumption A-5, not interview evidence. Does not change the final-release cut line. |

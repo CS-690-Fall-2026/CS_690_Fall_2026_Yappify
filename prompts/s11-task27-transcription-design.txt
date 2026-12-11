@@ -1,0 +1,136 @@
+# S-11 Task 27 (AC-11.1–AC-11.13): automatic transcription design prompts
+# Numbering note: the prompts below call this work "Task 17" and the next step "Task 18". After the
+# rebase onto origin/main f99c1ef (which already used Tasks 17–26), they are Task 27 and Task 28; the
+# prompt text itself is unchanged.
+# Saved at the time of the task, verbatim. Only Claude Code's <pasted_content> wrapper was removed.
+# Dates: 2026-12-10 (prompt 1), 2026-12-11 (prompts 2, 3, and 4)
+# Tool: Claude Code, model claude-opus-5-5. No subagents.
+# Four prompts, in order: (1) S-11 design request, (2) approval with decisions and Task 17 scope,
+# (3) approval of the Task 17 documentation with verification, commit, and remote-main inspection steps,
+# (4) approval of the backup, rebase, and renumbering.
+
+===== Prompt 1 — S-11 design request (2026-12-10) =====
+
+I want to extend Yappify by introducing automatic audio transcription using the locally hosted faster-whisper library.
+
+This should be a new user story, S-11 — Automatic Audio Transcription.
+
+As a user, I want recorded and uploaded audio clips to be automatically transcribed so that I can read their content without having to listen to the entire clip.
+
+**Functional requirements:**
+
+- Automatically generate a transcription after a recording or upload is successfully saved.
+- Support both S-1 and S-7.
+- Use faster-whisper with a configurable model, initially defaulting to the base model.
+- Perform transcription asynchronously without blocking audio recording, uploading, or playback.
+- Store transcriptions persistently in SQLite and associate them with their corresponding audio clips.
+- Display the transcription underneath the corresponding audio player.
+- Display pending, processing, completed, and failed transcription states.
+- Allow users to copy the generated transcription.
+- Allow users to retry failed transcriptions.
+- Handle silent audio and audio without recognizable speech appropriately.
+- Support automatic language detection.
+- Ensure existing saved clips can also be transcribed without being uploaded again.
+
+**Architectural requirements:**
+
+- Introduce a dedicated transcription service in the backend.
+- Keep the transcription model separate from API routes and database access.
+- Reuse the existing stored audio bytes.
+- Preserve the original audio without modifying it.
+- Evaluate a separate transcriptions table with a foreign key to clips.
+- Ensure replacing or deleting a clip cannot leave stale transcriptions associated with another clip.
+- Avoid loading the Whisper model for every request.
+- Ensure transcription failures do not invalidate successfully saved audio clips.
+- Handle pending transcription jobs appropriately after backend restarts.
+- Update the API contract and OpenAPI documentation.
+
+**Testing requirements:**
+
+- Preserve all existing locked acceptance tests.
+- Introduce new acceptance criteria and tests for S-11.
+- Mock the transcription engine in automated tests to avoid requiring expensive model inference for every test run.
+- Test successful transcription, failed transcription, silent audio, retries, clip replacement, clip deletion, and persistence after backend restarts.
+- Provide separate manual verification using real audio and the actual Whisper model.
+
+First, inspect the current repository, architecture, database schema, API contract, frontend components, and existing tests.
+
+Evaluate faster-whisper compatibility with the project's Python version and development environment.
+
+Produce a design document, proposed architecture, database migration strategy, API endpoints, acceptance criteria, and a phased implementation plan.
+
+Do not introduce Redis, Celery, or additional infrastructure unless justified by the requirements. Explain the trade-offs of the proposed background processing approach.
+
+Do not modify files, install dependencies, download models, commit, or push anything until I approve the plan.
+
+===== Prompt 2 — approval with decisions; Task 17 only (2026-12-11) =====
+
+I approve the general S-11 architecture and phased implementation approach, subject to the following decisions and adjustments.
+
+**Decisions:**
+
+1. Use a separate tests/api_s11/ directory for new API acceptance tests. Preserve all original locked acceptance tests and their associated tags.
+2. Place faster-whisper and its additional dependencies in an optional backend/requirements-transcription.txt file. The existing application must remain functional without transcription dependencies installed.
+3. Default the transcription engine to off. Enable faster-whisper explicitly through environment configuration. Automated tests must use the fake engine or disable transcription.
+4. Automatically backfill existing clips when transcription is enabled.
+5. Preserve the existing creator-entered transcript and display the automatically generated transcript separately.
+6. Request approval before modifying protected files.
+7. Use the base Whisper model initially, with CPU int8 inference and configurable model, device, and compute type.
+8. Use the proposed single background worker and durable SQLite queue. Do not introduce Redis or Celery.
+
+**Additional requirements:**
+
+- Preserve the original submitted version of Yappify.
+- Create a separate feature branch named feature/automatic-transcription after verifying the current Git status.
+- Do not push changes to main.
+- When transcription is disabled, the UI must not display indefinitely pending jobs.
+- Ensure real Whisper inference never runs during the existing automated regression suites.
+- Bound decoded audio memory consumption, particularly for recordings that do not have a maximum duration.
+- Clearly document that inference timeouts are soft timeouts and may not interrupt a blocked native inference operation.
+- Ensure worker shutdown, test resets, clip replacement, and database migrations cannot produce stale transcription results.
+- Preserve the existing FFmpeg-based audio validation. Installing PyAV as a faster-whisper dependency must not replace the existing validation implementation.
+- Prioritize a working end-to-end transcription feature before introducing additional UI enhancements.
+
+Proceed with Task 17 only: prepare the S-11 design document, architecture decision record, acceptance criteria, backlog addition, and traceability updates.
+
+Document the proposed API contract additions separately until the required team approval is obtained.
+
+Do not install dependencies, download models, implement production code, or begin Task 18.
+
+Show the documentation changes and Git diff for review before committing.
+
+===== Prompt 3 — approval of Task 17 documentation with verification steps (2026-12-11) =====
+
+I approve the Task 17 documentation changes, subject to the following verification steps.
+
+1. Repair the existing backend virtual environment by installing the missing pinned dependency, python-multipart==0.0.34. Do not modify requirements.txt or install faster-whisper yet.
+
+2. Run the existing verification suites:
+   - Frontend tests
+   - Backend tests
+   - API acceptance tests
+   - Characterization tests
+
+3. Verify that the locked acceptance tests remain unchanged and that the Task 17 changes are documentation only.
+
+4. Preserve the original prompts in a dedicated prompt record under prompts/ and reference it in Ledger Entry 85.
+
+5. If the verification gates pass, commit Task 17 using the proposed commit message on feature/automatic-transcription.
+
+6. Fetch origin/main and inspect the differences between the feature branch's base commit 70ff2bd and the latest remote main.
+
+7. Identify whether the remote changes affect the proposed transcription architecture, database schema, API contract, frontend components, ledger numbering, or task numbering.
+
+8. Propose a safe approach to updating the feature branch with the latest main. Do not merge or rebase until I approve.
+
+Do not push anything, install Whisper dependencies, download models, modify production code, or begin Task 18.
+
+Report the verification results, commit SHA if successful, and any conflicts or design changes required by the newer remote commits.
+
+===== Prompt 4 — approval of backup, rebase, and renumbering (2026-12-11) =====
+
+Approved. Proceed with the backup, rebase, ledger renumbering, task renumbering, documentation updates, and verification suites as proposed.
+
+Preserve all existing team changes, leave main and v1.0 untouched, and do not push anything.
+
+Report the final commit SHA, test results, and working tree status. Do not begin Task 28 until I approve.
