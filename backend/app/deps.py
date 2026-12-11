@@ -124,3 +124,10 @@ def build_paginated_response(
         total=total,
         total_pages=total_pages,
     )
+
+
+def notify_clip_saved(request: Request, clip_id: int) -> None:
+    """S-11: queue automatic transcription for a committed clip. Never raises (docs/design/S-11.md §6.1)."""
+    service = getattr(request.app.state, "transcription", None)
+    if service is not None:
+        service.enqueue_after_save(clip_id)

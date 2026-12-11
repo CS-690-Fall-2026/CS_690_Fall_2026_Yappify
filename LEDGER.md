@@ -2437,3 +2437,23 @@ checks:
 risk: the inference timeout is soft (checked between segments); a blocked native call is not interrupted (docs/design/S-11.md §6.5).
 
 commit: `Task 31 (S-11, AC-11.7, AC-11.8, AC-11.13): add transcription engine, fake engine, and bounded decoder`.
+
+## Entry 100
+
+artifact: Task 32 (S-11, AC-11.1, AC-11.2, AC-11.9–AC-11.12) — transcription service, worker and save hooks. New: `backend/app/transcription/service.py` (`TranscriptionService`: `enqueue_after_save` never raises; one daemon worker on a `threading.Event` with a 30 s idle poll; startup recovery → integrity sweep → backfill; SHA-256 verification before decoding; duration pre-check; fenced result writes; `stop()` and `abandon_current()` so shutdown and test reset write nothing). Changed: `backend/app/main.py` (lifespan starts and stops the service; the service is built per app instance), `backend/app/deps.py` (`notify_clip_saved`), `backend/app/api/{uploads,recordings,clips}.py` (one call after the committed save; response bodies, status codes and validation order unchanged), `backend/app/api/system.py` (test reset abandons the in-flight job and clears the fake script). New tests: `backend/tests/unit/test_transcription_service.py` (17). Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`.
+
+review:
+- With the engine `off` (the default) the service holds no engine, starts no thread and enqueues nothing, so the locked suites run exactly as before.
+- Routes reach the service only through `request.app.state.transcription`; no route imports the engine.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest tests/unit/test_transcription_service.py -q` → **17 passed**.
+- `cd backend && .venv/bin/python -m pytest -q` → **146 passed**.
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q` → 17 failed (expected: the T1/T2 endpoints arrive in Task 33).
+
+commit: `Task 32 (S-11, AC-11.1, AC-11.2, AC-11.9–AC-11.12): add transcription service, worker lifespan, and save hooks`.

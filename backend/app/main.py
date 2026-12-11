@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 
@@ -17,6 +18,8 @@ from app.api.uploads import router as uploads_router
 from app.api.users import router as users_router
 from app.config import Settings, load_settings
 from app.errors import error_response, register_exception_handlers
+from app.transcription import build_engine
+from app.transcription.service import TranscriptionService
 
 TEST_FAULT_HEADER = "X-Test-Fault"
 
@@ -63,6 +66,17 @@ def _document_contract_exceptions(app: FastAPI) -> None:
     app.openapi = openapi_without_unreachable_422  # type: ignore[method-assign]
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """S-11: recover and start the transcription worker (only when enabled); stop it on shutdown."""
+    service: TranscriptionService = app.state.transcription
+    service.start()
+    try:
+        yield
+    finally:
+        service.stop()
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure a FastAPI application instance."""
     resolved_settings = settings if settings is not None else load_settings()
@@ -78,11 +92,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
+        lifespan=_lifespan,
     )
     app.state.settings = resolved_settings
     app.state.db_path = resolved_settings.db_path
 
     db.init_db(resolved_settings.db_path)
+    app.state.transcription = TranscriptionService(resolved_settings, build_engine(resolved_settings))
     register_exception_handlers(app)
 
     # system_router must precede users_router so /api/users/me matches before /api/users/{userId}.

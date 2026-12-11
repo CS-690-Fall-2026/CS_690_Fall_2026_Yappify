@@ -50,5 +50,11 @@ def get_current_user(
 )
 def reset_test_database(request: Request) -> Response:
     """Test-only route (YAPPIFY_TEST_MODE=1): clear clips and re-seed default user."""
+    service = getattr(request.app.state, "transcription", None)
+    if service is not None:
+        service.abandon_current()  # S-11: an in-flight job must not outlive the reset
+        clear_script = getattr(service.engine, "clear", None)  # fake engine only
+        if callable(clear_script):
+            clear_script()
     db.reset_db(request.app.state.db_path)
     return Response(status_code=204)
