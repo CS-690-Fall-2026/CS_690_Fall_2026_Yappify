@@ -36,6 +36,8 @@ ERROR_MESSAGES: dict[ErrorCode, str] = {
     "STORAGE_FAILED": "The audio file could not be loaded. Please try again.",
     "DECODER_UNAVAILABLE": "The audio file could not be loaded. Please try again.",
     "INTERNAL_ERROR": "The audio file could not be loaded. Please try again.",
+    "TRANSCRIPTION_NOT_RETRYABLE": "This transcription cannot be retried in its current state.",
+    "TRANSCRIPTION_DISABLED": "Automatic transcription is turned off on this server.",
 }
 
 _HTTP_STATUS_TO_CODE: dict[int, ErrorCode] = {

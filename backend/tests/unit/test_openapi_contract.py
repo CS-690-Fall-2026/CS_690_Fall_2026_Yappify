@@ -38,6 +38,9 @@ EXPECTED_RESPONSES: dict[tuple[str, str], set[str]] = {
     ("post", "/api/recordings"): {"201", "400", "413", "415", "422", "500", "503"},
     ("get", "/api/recordings/current"): {"200", "404", "500"},
     ("get", "/api/clips/{clipId}/audio"): {"200", "404", "500"},
+    # S-11 (docs/design/S-11-api-contract-proposal.md §5)
+    ("get", "/api/clips/{clipId}/transcription"): {"200", "401", "404", "500"},
+    ("post", "/api/clips/{clipId}/transcription"): {"202", "401", "403", "404", "409", "500", "503"},
 }
 
 

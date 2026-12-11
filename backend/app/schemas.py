@@ -40,6 +40,8 @@ ErrorCode = Literal[
     "STORAGE_FAILED",
     "DECODER_UNAVAILABLE",
     "INTERNAL_ERROR",
+    "TRANSCRIPTION_NOT_RETRYABLE",
+    "TRANSCRIPTION_DISABLED",
 ]
 
 
@@ -250,3 +252,60 @@ class PaginatedResponse(CamelModel, Generic[T]):
     page_size: int = Field(ge=1, le=100)
     total: int = Field(ge=0)
     total_pages: int = Field(ge=0)
+
+
+# ---------------------------------------------------------------------------
+# S-11 automatic transcription (docs/design/S-11-api-contract-proposal.md §3)
+# ---------------------------------------------------------------------------
+
+TranscriptionStatus = Literal["pending", "processing", "completed", "failed", "disabled"]
+
+TranscriptionErrorCode = Literal[
+    "ENGINE_UNAVAILABLE",
+    "AUDIO_INTEGRITY",
+    "AUDIO_TOO_LONG",
+    "AUDIO_DECODE_FAILED",
+    "TIMEOUT",
+    "INFERENCE_FAILED",
+    "INTERRUPTED",
+]
+
+
+class TranscriptionFailure(CamelModel):
+    """Why an automatic transcription failed; the message is shown to users."""
+
+    code: TranscriptionErrorCode
+    message: str = Field(min_length=1)
+
+
+class TranscriptionResponse(CamelModel):
+    """Automatic transcription state for one clip (separate from the creator-entered transcript)."""
+
+    clip_id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
+    status: TranscriptionStatus
+    text: str | None
+    no_speech: bool
+    language: str | None
+    language_probability: float | None = Field(default=None, ge=0, le=1)
+    model: str | None
+    error: TranscriptionFailure | None
+    attempts: int = Field(ge=0)
+    updated_at: datetime | None
+    completed_at: datetime | None
+
+
+class FakeTranscriptionOutcome(CamelModel):
+    """Test-mode only: one scripted fake-engine outcome."""
+
+    text: str | None = None
+    no_speech: bool = False
+    language: str | None = None
+    language_probability: float | None = Field(default=None, ge=0, le=1)
+    fail_with: TranscriptionErrorCode | None = None
+    delay_seconds: float = Field(default=0.0, ge=0, le=600)
+
+
+class FakeTranscriptionScript(CamelModel):
+    """Test-mode only: body of POST /api/test/transcription-script."""
+
+    outcomes: list[FakeTranscriptionOutcome]

@@ -2457,3 +2457,21 @@ checks:
 - `backend/.venv/bin/python -m pytest tests/api_s11 -q` → 17 failed (expected: the T1/T2 endpoints arrive in Task 33).
 
 commit: `Task 32 (S-11, AC-11.1, AC-11.2, AC-11.9–AC-11.12): add transcription service, worker lifespan, and save hooks`.
+
+## Entry 101
+
+artifact: Task 33 (S-11, AC-11.1–AC-11.13) — transcription API (implements the **proposed** contract in `docs/design/S-11-api-contract-proposal.md`; `docs/backend-design.md` is unchanged pending team ratification). New: `backend/app/api/transcriptions.py` (T1 `GET` and T2 `POST /api/clips/{clipId}/transcription`, status reporting rules including the response-only `disabled` status, user-facing failure messages; the test-mode route `POST /api/test/transcription-script` exists only with `YAPPIFY_TEST_MODE=1` and the fake engine, and is hidden from the schema). Changed: `backend/app/schemas.py` (`TranscriptionResponse`, `TranscriptionFailure`, two new `ErrorCode` values), `backend/app/errors.py` (their messages), `backend/app/main.py` (router, `transcriptions` tag, 422 removed from T1/T2), `docs/openapi.json` (regenerated), `backend/tests/unit/test_openapi_contract.py` (T1/T2 statuses pinned). Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`; follow-up: "The previous test command was hanging for over 9 minutes. Diagnose the issue and safely stop any leftover test processes. … Use bounded test timeouts …".
+
+review:
+- A test run was interrupted after hanging for more than 9 minutes. No `pytest`, `uvicorn` or `ffmpeg` processes were left behind. The hang could not be reproduced: every S-11 test passed alone and the whole directory passed three times (about 18 s each) with `faulthandler_timeout`. Every wait in the new code is bounded (SQLite busy timeout, worker join of 5 s, decode watchdog, test polling loops). All later runs use a hard `perl -e 'alarm N; exec @ARGV'` limit (no `timeout` command on macOS) plus `-o faulthandler_timeout`.
+
+checks:
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q` → **17 passed** (red → green).
+- `cd backend && .venv/bin/python -m pytest -q` → **148 passed**.
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+
+commit: `Task 33 (S-11, AC-11.1–AC-11.13): add transcription API endpoints and OpenAPI`.

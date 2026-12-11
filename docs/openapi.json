@@ -243,7 +243,9 @@
               "CONFLICT",
               "STORAGE_FAILED",
               "DECODER_UNAVAILABLE",
-              "INTERNAL_ERROR"
+              "INTERNAL_ERROR",
+              "TRANSCRIPTION_NOT_RETRYABLE",
+              "TRANSCRIPTION_DISABLED"
             ],
             "title": "Code",
             "type": "string"
@@ -660,6 +662,161 @@
           "byteSize"
         ],
         "title": "RecordingClipResponse",
+        "type": "object"
+      },
+      "TranscriptionFailure": {
+        "additionalProperties": false,
+        "description": "Why an automatic transcription failed; the message is shown to users.",
+        "properties": {
+          "code": {
+            "enum": [
+              "ENGINE_UNAVAILABLE",
+              "AUDIO_INTEGRITY",
+              "AUDIO_TOO_LONG",
+              "AUDIO_DECODE_FAILED",
+              "TIMEOUT",
+              "INFERENCE_FAILED",
+              "INTERRUPTED"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "TranscriptionFailure",
+        "type": "object"
+      },
+      "TranscriptionResponse": {
+        "additionalProperties": false,
+        "description": "Automatic transcription state for one clip (separate from the creator-entered transcript).",
+        "properties": {
+          "attempts": {
+            "minimum": 0.0,
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "clipId": {
+            "pattern": "^clip-[1-9][0-9]*$",
+            "title": "Clipid",
+            "type": "string"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TranscriptionFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "languageProbability": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languageprobability"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "noSpeech": {
+            "title": "Nospeech",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "processing",
+              "completed",
+              "failed",
+              "disabled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          }
+        },
+        "required": [
+          "clipId",
+          "status",
+          "text",
+          "noSpeech",
+          "language",
+          "model",
+          "error",
+          "attempts",
+          "updatedAt",
+          "completedAt"
+        ],
+        "title": "TranscriptionResponse",
         "type": "object"
       },
       "UploadClipResponse": {
@@ -1820,6 +1977,200 @@
         "summary": "Like Clip",
         "tags": [
           "likes"
+        ]
+      }
+    },
+    "/api/clips/{clipId}/transcription": {
+      "get": {
+        "description": "T1: Automatic transcription state of a clip (separate from the creator-entered transcript).",
+        "operationId": "get_clip_transcription_api_clips__clipId__transcription_get",
+        "parameters": [
+          {
+            "description": "Clip identifier formatted as clip-<positive_int>; invalid or unknown IDs return 404 CLIP_NOT_FOUND.",
+            "in": "path",
+            "name": "clipId",
+            "required": true,
+            "schema": {
+              "description": "Clip identifier formatted as clip-<positive_int>; invalid or unknown IDs return 404 CLIP_NOT_FOUND.",
+              "title": "Clipid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+            "in": "header",
+            "name": "X-User-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid X-User-Id header"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Clip not found or not visible"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Storage or internal error"
+          }
+        },
+        "summary": "Get Clip Transcription",
+        "tags": [
+          "transcriptions"
+        ]
+      },
+      "post": {
+        "description": "T2: Queue a transcription for a clip without one, or retry a failed one (owner only).",
+        "operationId": "request_clip_transcription_api_clips__clipId__transcription_post",
+        "parameters": [
+          {
+            "description": "Clip identifier formatted as clip-<positive_int>; invalid or unknown IDs return 404 CLIP_NOT_FOUND.",
+            "in": "path",
+            "name": "clipId",
+            "required": true,
+            "schema": {
+              "description": "Clip identifier formatted as clip-<positive_int>; invalid or unknown IDs return 404 CLIP_NOT_FOUND.",
+              "title": "Clipid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Authenticated user ID (positive integer).",
+            "in": "header",
+            "name": "X-User-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Authenticated user ID (positive integer).",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid X-User-Id header"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not the clip owner"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Clip not found or not visible"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Transcription is pending, processing or completed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Storage or internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Automatic transcription is turned off"
+          }
+        },
+        "summary": "Request Clip Transcription",
+        "tags": [
+          "transcriptions"
         ]
       }
     },
@@ -3789,6 +4140,10 @@
     {
       "description": "Health check and mock current user endpoints.",
       "name": "system"
+    },
+    {
+      "description": "Automatic speech-to-text transcription of clips (S-11, local faster-whisper).",
+      "name": "transcriptions"
     }
   ]
 }
