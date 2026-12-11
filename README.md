@@ -8,6 +8,7 @@
 - Browse a feed, a swipe player and search; play clips inline with a visualizer.
 - Accounts (username only, no password), likes with persistent counts, comments.
 - Follow creators and view their clips, followers and following on their profiles.
+- Optional automatic transcription (S-11): clips are transcribed in the background with a local [faster-whisper](https://github.com/SYSTRAN/faster-whisper) model and the text is shown under each player. Off by default; see [Automatic transcription](#automatic-transcription-optional).
 
 ## Tech stack
 
@@ -77,6 +78,54 @@ npm run dev
 ```
 
 Open `http://localhost:5173`. Vite forwards every `/api` request to the backend at `http://127.0.0.1:8000`. Set `YAPPIFY_API_URL` before `npm run dev` to use a different backend address.
+
+## Automatic transcription (optional)
+
+Yappify can transcribe every recorded, uploaded and published clip on your own machine with the
+multilingual Whisper `base` model (CPU, int8). Nothing is sent to an external service. The text appears
+under the clip's player, together with the detected language, a **Copy text** button and, for the clip
+owner, a **Retry** button if transcription failed. The creator's own transcript stays separate.
+Transcription is **off by default**: the app and every test suite run without the extra packages.
+
+**1. Install the optional packages and download the model once** (about 205 MB of packages plus 145 MB
+for the model, stored in the Hugging Face cache in your home directory, not in the repository):
+
+```bash
+cd backend
+.venv/bin/python -m pip install -r requirements.txt -r requirements-transcription.txt
+.venv/bin/python ../scripts/download_whisper_model.py          # downloads "base"
+```
+
+On Windows use `.venv\Scripts\python` instead of `.venv/bin/python`.
+
+**2. Start the backend with transcription enabled** (then start the frontend as usual):
+
+```bash
+cd backend
+YAPPIFY_TRANSCRIPTION_ENGINE=faster-whisper .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Windows PowerShell: `$env:YAPPIFY_TRANSCRIPTION_ENGINE="faster-whisper"; .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+
+When enabled, clips saved earlier (or while transcription was off) are transcribed automatically in
+the background. Jobs survive restarts. Saving and playing audio never waits for transcription.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `YAPPIFY_TRANSCRIPTION_ENGINE` | `off` | `off` or `faster-whisper` |
+| `YAPPIFY_WHISPER_MODEL` | `base` | Model name (`tiny`, `base`, `small`, …) or a local model directory |
+| `YAPPIFY_WHISPER_DEVICE` / `YAPPIFY_WHISPER_COMPUTE_TYPE` | `cpu` / `int8` | Passed to faster-whisper |
+| `YAPPIFY_WHISPER_CPU_THREADS` | `4` | Inference threads |
+| `YAPPIFY_WHISPER_ALLOW_DOWNLOAD` | `0` | `1` lets the server download a missing model; by default it never goes online |
+| `YAPPIFY_TRANSCRIPTION_MAX_AUDIO_SECONDS` | `600` | Longer clips fail with "too long" (bounds memory) |
+| `YAPPIFY_TRANSCRIPTION_TIMEOUT_SECONDS` | `300` | **Soft** limit, checked between segments; it cannot interrupt a running native call |
+| `YAPPIFY_TRANSCRIPTION_MAX_ATTEMPTS` | `3` | Times one job may be started (for example across crashes) before it is marked failed |
+
+Platform status: **verified end to end on macOS (Apple silicon) with Python 3.13.2.** Windows and Linux
+(x86_64, aarch64) on Python 3.13/3.14 resolve to prebuilt wheels but have **not been run**; Intel Macs
+need Python 3.13 or older. Run one backend process only (`uvicorn --workers 1`, the default). Using a
+different model than `base` requires downloading it first with
+`scripts/download_whisper_model.py --model <name>`.
 
 ## Try the story
 
@@ -185,7 +234,7 @@ export YAPPIFY_DB_PATH="$(mktemp -d)/pytest.db"
 1. **Frontend:** `cd frontend && npm test`. Playwright starts its own backend (temporary database, test mode, port 8001) and Vite (port 5174), then runs the AC-1 and AC-7 acceptance tests, the new-UI end-to-end spec, and the unit and property suites.
 2. **Characterization (expected divergence):** `make characterize`. It records the retired v1 `clips.ts` module and currently diverges on 9 of 44 cases.
 3. **Backend:** `cd backend && .venv/bin/python -m pytest`.
-4. **API acceptance** (from the repository root): `backend/.venv/bin/python -m pytest tests/api`.
+4. **API acceptance** (from the repository root): `backend/.venv/bin/python -m pytest tests/api`, and for S-11 `backend/.venv/bin/python -m pytest tests/api_s11`. Automated tests never load a real Whisper model: they use a scripted fake engine or keep transcription off.
 5. **Coverage (optional):** `cd frontend && npm run test:coverage`, and `cd backend && .venv/bin/python -m pytest --cov=app --cov-report=term-missing`. Backend coverage fails below 80%.
 
 ## Project goals

@@ -1,21 +1,25 @@
-# Optional S-11 automatic-transcription dependencies (docs/design/S-11.md §4.4, Task 28).
+# Optional S-11 automatic-transcription dependencies (docs/design/S-11.md §4.4).
 #
-# Install ON TOP OF the base requirements, never instead of them:
-#   cd backend && .venv/bin/python -m pip install -r requirements.txt -r requirements-transcription.txt
+# Install ON TOP OF the base requirements, never instead of them (any OS):
+#   cd backend
+#   macOS/Linux:  .venv/bin/python -m pip install -r requirements.txt -r requirements-transcription.txt
+#   Windows:      .venv\Scripts\python -m pip install -r requirements.txt -r requirements-transcription.txt
 #
-# The application, backend/tests/, tests/api/ and `npm test` must keep working WITHOUT this file
-# installed; transcription is off unless YAPPIFY_TRANSCRIPTION_ENGINE=faster-whisper is set.
+# The application, backend/tests/, tests/api/ and `npm test` keep working WITHOUT this file installed;
+# transcription is off unless YAPPIFY_TRANSCRIPTION_ENGINE=faster-whisper is set.
 #
-# Resolved and verified 2026-12-11 with Python 3.13.2 on macOS 15.4.1 arm64, using backend/requirements.txt
-# as constraints: no base pin changed and `pip check` reported no broken requirements. Every package
-# installed from a prebuilt wheel. Not yet verified on Python 3.14 / Linux x86_64 or on Intel Macs
-# (onnxruntime 1.32.0 publishes no macOS x86_64 wheel).
+# Platform support (see docs/design/S-11-dependency-verification.md):
+# - Installed and verified end to end: macOS 15 arm64, CPython 3.13.2.
+# - Resolves to prebuilt wheels (pip --dry-run --only-binary=:all:), NOT run: Windows x86_64 and
+#   Linux x86_64/aarch64 on CPython 3.13 and 3.14; macOS arm64 on CPython 3.14; Intel macOS on
+#   CPython 3.13 (uses the older onnxruntime pin below).
+# - Not supported: Intel macOS on CPython 3.14 (no onnxruntime wheel exists).
 #
 # PyAV (`av`) is installed only because faster-whisper requires it. Yappify does not use it: audio
-# validation stays on the FFmpeg/FFprobe command-line tools (app/audio_validation.py).
+# validation and transcription decoding use the FFmpeg/FFprobe command-line tools.
 #
 # The Whisper model is NOT downloaded by pip. Fetch it explicitly with:
-#   backend/.venv/bin/python scripts/download_whisper_model.py
+#   python scripts/download_whisper_model.py   (using the backend venv's python)
 
 # Direct dependency
 faster-whisper==1.2.1
@@ -24,7 +28,9 @@ faster-whisper==1.2.1
 av==19.0.2
 ctranslate2==4.9.2
 huggingface_hub==2.7.0
-onnxruntime==1.32.0
+onnxruntime==1.32.0; sys_platform != "darwin" or platform_machine != "x86_64"
+# Intel macOS: onnxruntime 1.23.2 is the newest release with an x86_64 macOS wheel (CPython <= 3.13)
+onnxruntime==1.23.2; sys_platform == "darwin" and platform_machine == "x86_64"
 tokenizers==0.23.3
 tqdm==4.70.1
 
@@ -32,10 +38,19 @@ tqdm==4.70.1
 filelock==4.5.0
 flatbuffers==25.12.19
 fsspec==2026.9.0
-hf-xet==1.8.2
+hf-xet==1.8.2; platform_machine == "x86_64" or platform_machine == "amd64" or platform_machine == "AMD64" or platform_machine == "arm64" or platform_machine == "ARM64" or platform_machine == "aarch64"
 httpcore2==2.18.1
 httpx2==2.18.1
 numpy==2.5.5
 protobuf==7.37.0
 PyYAML==6.0.4
 truststore==0.10.5
+
+# Windows only (required by tqdm on Windows)
+colorama==0.4.6; sys_platform == "win32"
+
+# Intel macOS only (dependencies of onnxruntime 1.23.2)
+coloredlogs==15.0.1; sys_platform == "darwin" and platform_machine == "x86_64"
+humanfriendly==10.1; sys_platform == "darwin" and platform_machine == "x86_64"
+mpmath==1.3.0; sys_platform == "darwin" and platform_machine == "x86_64"
+sympy==1.14.0; sys_platform == "darwin" and platform_machine == "x86_64"

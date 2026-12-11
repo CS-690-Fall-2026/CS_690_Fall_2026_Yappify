@@ -136,3 +136,15 @@ were taken from the resulting `pip freeze`.
    the planned transcription decode use the `ffmpeg`/`ffprobe` binaries on `PATH`.
 7. **Setup docs not updated yet.** `README.md` and `AGENTS.md` (protected) do not mention the optional
    install yet; that is planned for Task 35, subject to approval.
+
+## Task 35 update (2026-12-11)
+
+- `requirements-transcription.txt` gained platform markers. A `pip install --dry-run --only-binary=:all:`
+  check per target resolved prebuilt wheels for Windows x86_64 and Linux x86_64/aarch64 (CPython 3.13
+  and 3.14), macOS arm64 (3.13, 3.14) and Intel macOS (3.13, with `onnxruntime==1.23.2`). Intel macOS
+  on CPython 3.14 cannot be supported (no onnxruntime wheel). Only macOS arm64 / CPython 3.13.2 was
+  actually installed and run.
+- Real end-to-end results and the SQLite 3.51.0 deadlock fix: `docs/evidence/s11-manual-verification.md`.
+- The transcription decoder drains FFmpeg pipes with threads, so it does not depend on `selectors` on
+  pipes. The existing upload validation (`app/audio_validation.py`, unchanged) does use `selectors` on
+  pipes, which does not work on Windows; that limitation predates S-11.

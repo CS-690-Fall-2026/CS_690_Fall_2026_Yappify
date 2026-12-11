@@ -2495,3 +2495,28 @@ checks:
 - `npm run build` → succeeds; strict `tsc --noEmit` on the changed components → 0 errors.
 
 commit: `Task 34 (S-11, AC-11.3–AC-11.6, AC-11.13): add transcription panel under clip players`.
+
+## Entry 103
+
+artifact: Task 35 (S-11, AC-11.1–AC-11.13) — real end-to-end verification, SQLite deadlock fix, cross-platform pins and docs. Changed: `backend/app/db.py` (raw `sqlite3.connect()`/`close()` serialized by a process-wide lock; queries are not), `backend/requirements-transcription.txt` (platform markers: Intel-macOS onnxruntime 1.23.2, Windows colorama, hf-xet machine marker; verified vs resolvable vs unsupported platforms), `README.md` (authorized by the user's request for install and startup instructions: feature bullet, "Automatic transcription (optional)" section, S-11 test command), `scripts/test.sh` (gate runs `tests/api_s11`), `docs/architecture.md`, `docs/design/S-11.md` (§6.4 measured memory), `docs/design/S-11-dependency-verification.md`. New: `backend/tests/db/test_sqlite_open_close_lock.py`, `docs/evidence/s11-manual-verification.md`. Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2, SQLite 3.51.0 (Homebrew).
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`; follow-up: "The previous test command was hanging for over 9 minutes. Diagnose the issue … Resume from where you stopped and finish the transcription feature, including frontend integration. Use bounded test timeouts, minimize documentation and repeated testing, and prioritize a working end-to-end implementation. Run final verification once the feature is complete. Do not restart from scratch, revert existing work, or push anything."
+
+review:
+- Real-model verification (script outside the repository, real `uvicorn`, `base`/cpu/int8, offline): backfill, recording, upload, publish, English/French detection, silence, restart persistence, failure + retry, kill recovery; results in `docs/evidence/s11-manual-verification.md`.
+- Root cause of the hangs: a native stack sample of a stuck server showed two request threads blocked in SQLite's unix VFS (`sqlite3WalClose` → `unixLock` and `openDatabase` → `findReusableFd`), the deadlock in SQLite 3.51.0 fixed in 3.51.2. A low-concurrency stress script hung on the previous `db.py` (killed by an 80 s alarm) and completed 32,135 operations after the fix. One leftover `uvicorn` from the hung run was stopped (SIGTERM was ignored while it waited on the deadlocked request; SIGKILL).
+- AGENTS.md was not changed (protected; its verified-counts paragraph is now stale: backend 150, tests/api 75, tests/api_s11 17, npm test 38).
+- `docs/backend-design.md` was not changed: T1/T2 follow the proposal pending team ratification.
+
+checks (all bounded with `perl -e 'alarm N; exec @ARGV'`):
+- `cd backend && .venv/bin/python -m pytest -q` → **150 passed**.
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q` → **17 passed**.
+- `cd frontend && npx playwright test` (`npm test`) → **38 passed**.
+- `cd frontend && npx playwright test -c playwright.characterization.config.ts` → 44 failed (unchanged, retired suite; not repaired).
+- `git diff --stat origin/main -- tests/api tests/characterization frontend/tests/acceptance/ac-01-record.spec.ts frontend/tests/acceptance/ac-07-upload.spec.ts AGENTS.md .gitignore .github frontend/package-lock.json backend/requirements.txt docs/backend-design.md` → empty.
+- `pip install --dry-run` of both requirement files → nothing to install; `pip check` → no broken requirements.
+
+commit: `Task 35 (S-11, AC-11.1–AC-11.13): verify real Whisper end to end, fix SQLite open/close deadlock, and document setup`.

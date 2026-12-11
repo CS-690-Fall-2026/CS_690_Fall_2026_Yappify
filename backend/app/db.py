@@ -5,8 +5,9 @@ from __future__ import annotations
 import hashlib
 import re
 import sqlite3
+import threading
 import uuid
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -270,25 +271,41 @@ def parse_clip_id(raw: str) -> int | None:
     return numeric_id
 
 
+# SQLite 3.51.0 and 3.51.1 can deadlock in the unix VFS when one thread opens the database while another
+# closes it (fixed in 3.51.2, https://sqlite.org/news.html). Every call here opens its own connection, and
+# the S-11 worker runs alongside request threads, so the raw open and close calls are serialized. Queries
+# are not: the lock is held only for the duration of sqlite3.connect() and Connection.close().
+_OPEN_CLOSE_LOCK = threading.Lock()
+
+
+def _close(conn: sqlite3.Connection) -> None:
+    with _OPEN_CLOSE_LOCK:
+        conn.close()
+
+
 def connect(db_path: Path) -> sqlite3.Connection:
     """Open a SQLite connection configured with WAL, foreign keys, and busy timeout."""
     ensure_sqlite_version()
-    conn = sqlite3.connect(db_path, isolation_level=None)
+    with _OPEN_CLOSE_LOCK:
+        conn = sqlite3.connect(db_path, isolation_level=None)
     try:
         conn.row_factory = sqlite3.Row
         conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};")
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.execute("PRAGMA journal_mode = WAL;")
     except Exception:
-        conn.close()
+        _close(conn)
         raise
     return conn
 
 
 @contextmanager
 def _open_connection(db_path: Path) -> Iterator[sqlite3.Connection]:
-    with closing(connect(db_path)) as conn:
+    conn = connect(db_path)
+    try:
         yield conn
+    finally:
+        _close(conn)
 
 
 def _rollback_quietly(conn: sqlite3.Connection) -> None:
