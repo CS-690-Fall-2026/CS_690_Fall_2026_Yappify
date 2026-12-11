@@ -2327,4 +2327,44 @@ evidence: S-11 (assumption A-5); AC-11.1–AC-11.13; `docs/design/S-11.md`; `doc
 
 risk: Everything in S-11 is planned and unverified. faster-whisper compatibility rests on PyPI metadata only (Intel-Mac onnxruntime gap; huggingface-hub 2.x compatibility unknown). The API additions cannot be implemented (Task 23) until the team approves the contract. The branch is now based on `origin/main` `f99c1ef`. The local `main` branch (`70ff2bd`) was left behind it on purpose, and nothing was pushed. The characterization suite is fully red on `f99c1ef` because of the remote deletion of `clips.ts`, so it cannot detect S-11 regressions until the team decides whether to retire or rewrite it.
 
-commit: `Task 27 (S-11, AC-11.1–AC-11.13): add automatic transcription design, ADR 0003, and contract proposal` on `feature/automatic-transcription` (not pushed). Rebased from `a7a14fc` (kept on `backup/s11-task17-pre-rebase`). The new SHA cannot appear in its own commit; it is reported to the reviewer and can be backfilled later.
+commit: `Task 27 (S-11, AC-11.1–AC-11.13): add automatic transcription design, ADR 0003, and contract proposal` on `feature/automatic-transcription` (not pushed). Rebased from `a7a14fc` (kept on `backup/s11-task17-pre-rebase`). SHA: `f66748f` (backfilled in Task 28).
+
+## Entry 96
+
+artifact: Task 28 (S-11, AC-11.13) — optional faster-whisper dependencies and compatibility verification on `feature/automatic-transcription`. New: `backend/requirements-transcription.txt` (faster-whisper 1.2.1 plus 16 pinned dependencies, installed on top of the base set), `scripts/download_whisper_model.py` (explicit, configurable model download into the Hugging Face cache outside the repository; `--dry-run` contacts no server; refuses a cache inside the repository), `docs/design/S-11-dependency-verification.md` (environment, versions, compatibility findings, base-only check, script behavior, commands, risks), `prompts/s11-task28-dependency-verification.txt`. Changed: `docs/design/S-11.md` §4.4 (the compatibility bullet now cites the verification), `LEDGER.md` (this entry). Local environment only, not committed: `backend/.venv` gained the 17 optional packages. Not changed: `backend/requirements.txt`, `backend/app/`, `docs/backend-design.md`, `docs/openapi.json`, all tests, all protected files.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11. No subagents. pip 25.0 in `backend/.venv` (CPython 3.13.2, macOS 15.4.1 arm64). A temporary base-only venv was created under `/tmp` with Homebrew CPython 3.13.2 and deleted afterwards. No Whisper model was downloaded.
+
+prompts: `prompts/s11-task28-dependency-verification.txt`, verbatim: (1) the Task 28 request; (2) "continue" after an interrupted turn; (3) the commit approval, which keeps AC-11.13 and asks for the Entry 95 SHA backfill.
+
+review:
+- Resolution method: `pip install --dry-run --report` with `-c backend/requirements.txt` first, then the same install for real. The constraints guarantee no base pin moves; the before/after `pip freeze` comparison shows 17 added packages and 0 changed or removed. The pins in `requirements-transcription.txt` are exactly those 17, and `pip install --dry-run -r requirements.txt -r requirements-transcription.txt` installs nothing.
+- huggingface-hub 2.x compatibility (open in Task 27): resolved for the calls faster-whisper makes. `faster_whisper.utils.download_model` passes `local_files_only`, `allow_patterns`, `tqdm_class`, `revision`, `cache_dir`/`local_dir`, and maps `use_auth_token` to `token`; all are parameters of `huggingface_hub.snapshot_download` 2.7.0.
+- `int8` CPU support is verified at the CTranslate2 level (`get_supported_compute_types("cpu")`). End-to-end Whisper inference is **not** verified, because it needs the model, whose download is not approved; it is deferred to Task 35.
+- The download script adds no new Yappify setting: it uses Hugging Face's standard cache variables, which the runtime loader will also read. This is consistent with `YAPPIFY_WHISPER_ALLOW_DOWNLOAD=0` (S-11 §4.3).
+- The 16 s cold import time is recorded as a design input: faster-whisper must be imported lazily in the engine loader (S-11 §6.2).
+- Characterization was not repaired, as instructed.
+- AC tag: Task 28 is enabling infrastructure; it is tagged AC-11.13 (single model load / transcription disabled) because it establishes the optional install and the offline-load failure path that AC-11.13 and the `ENGINE_UNAVAILABLE` state rely on.
+- SHA backfill: as approved in prompt 3, this commit records the Task 27 SHA `f66748f` in Entry 95. That is the only change to an earlier entry.
+- Human decisions: the Task 28 scope and restrictions, keeping the AC-11.13 tag, and the commit approval (student reviewer, 2026-12-11). No team decision was required.
+
+checks:
+- Preconditions: `git branch --show-current` → `feature/automatic-transcription`; `git rev-parse --short HEAD` → `f66748f`; `git status --porcelain` → empty.
+- `backend/.venv/bin/python -m pip check` → No broken requirements found.
+- Imports of `faster_whisper` 1.2.1, `ctranslate2` 4.9.2, `onnxruntime` 1.32.0, `av` 19.0.2, `tokenizers` 0.23.3, `huggingface_hub` 2.7.0, `numpy` 2.5.5, `tqdm` 4.70.1 → all succeed (16.38 s cold, 0.48 s warm).
+- `ctranslate2.get_supported_compute_types("cpu")` → `float32`, `int8`, `int8_float32`; `get_cuda_device_count()` → 0.
+- Bundled Silero VAD: `get_speech_timestamps(3 s of zeros)` → `[]`.
+- `HF_HUB_OFFLINE=1`, `WhisperModel("base", device="cpu", compute_type="int8", local_files_only=True)` → `LocalEntryNotFoundError` immediately; no download.
+- `scripts/download_whisper_model.py`: seven cases (dry-run default and via env var, unknown model, cache inside the repository, offline real run, local directory, missing dependency) → exit codes 0, 0, 2, 4, 5, 0, 3, as documented. Afterwards `~/.cache/huggingface/hub` has 0 Whisper entries and `backend/data/` has only `yappify.db`.
+- `grep -rlE 'faster_whisper|ctranslate2|^import av|^from av' backend/app` → no files; no `YAPPIFY_TRANSCRIPTION_*` or `YAPPIFY_WHISPER_*` variable was set during the runs (transcription disabled; no transcription code exists yet).
+- With the optional packages installed (`backend/.venv`): `cd backend && .venv/bin/python -m pytest -q` → **82 passed**; `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**; `cd frontend && npm test` → **33 passed**.
+- Base-only venv (`/tmp/yappify-base-venv.*`, only `backend/requirements.txt`; `faster_whisper` and `av` not importable; `pip check` clean): backend → **82 passed**; `tests/api` → **75 passed**; download script `--dry-run` → exit 3 with install instructions. Venv deleted.
+- Characterization (record only, not repaired): `npx playwright test -c playwright.characterization.config.ts` → **44 failed, 0 passed**, each with `Failed to fetch dynamically imported module: …/src/data/clips.ts` (module deleted on `origin/main` by `d674a5a`), the same as Entry 95.
+- `git diff --stat -- backend/requirements.txt frontend/tests/acceptance tests/api tests/characterization backend/app docs/backend-design.md` → empty.
+- Not run: coverage, mutation testing, any Whisper inference.
+
+evidence: `docs/design/S-11-dependency-verification.md`; `backend/requirements-transcription.txt`; `scripts/download_whisper_model.py`.
+
+risk: Only Python 3.13.2 on macOS arm64 is verified. Python 3.14 on Linux x86_64 is unverified, and Intel Macs would need an older onnxruntime because 1.32.0 publishes no macOS x86_64 wheel. `backend/requirements.txt` and `AGENTS.md` name Python 3.14 while this venv is 3.13.2. No inference, model load time, or memory has been measured (Task 35). faster-whisper 1.2.1 is about 13 months old. The optional set adds about 205 MB to the venv plus about 145 MB for the `base` model. PyAV bundles its own FFmpeg libraries, which Yappify does not use. README and AGENTS.md setup instructions are pending protected-file approval (Task 35).
+
+commit: `Task 28 (S-11, AC-11.13): add optional faster-whisper dependencies, model download script, and compatibility verification` on `feature/automatic-transcription` (not pushed). The SHA is reported to the reviewer.

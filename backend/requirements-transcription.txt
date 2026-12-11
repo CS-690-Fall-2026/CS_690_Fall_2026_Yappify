@@ -1,0 +1,41 @@
+# Optional S-11 automatic-transcription dependencies (docs/design/S-11.md §4.4, Task 28).
+#
+# Install ON TOP OF the base requirements, never instead of them:
+#   cd backend && .venv/bin/python -m pip install -r requirements.txt -r requirements-transcription.txt
+#
+# The application, backend/tests/, tests/api/ and `npm test` must keep working WITHOUT this file
+# installed; transcription is off unless YAPPIFY_TRANSCRIPTION_ENGINE=faster-whisper is set.
+#
+# Resolved and verified 2026-12-11 with Python 3.13.2 on macOS 15.4.1 arm64, using backend/requirements.txt
+# as constraints: no base pin changed and `pip check` reported no broken requirements. Every package
+# installed from a prebuilt wheel. Not yet verified on Python 3.14 / Linux x86_64 or on Intel Macs
+# (onnxruntime 1.32.0 publishes no macOS x86_64 wheel).
+#
+# PyAV (`av`) is installed only because faster-whisper requires it. Yappify does not use it: audio
+# validation stays on the FFmpeg/FFprobe command-line tools (app/audio_validation.py).
+#
+# The Whisper model is NOT downloaded by pip. Fetch it explicitly with:
+#   backend/.venv/bin/python scripts/download_whisper_model.py
+
+# Direct dependency
+faster-whisper==1.2.1
+
+# Required by faster-whisper
+av==19.0.2
+ctranslate2==4.9.2
+huggingface_hub==2.7.0
+onnxruntime==1.32.0
+tokenizers==0.23.3
+tqdm==4.70.1
+
+# Transitive dependencies (pinned from pip freeze after install)
+filelock==4.5.0
+flatbuffers==25.12.19
+fsspec==2026.9.0
+hf-xet==1.8.2
+httpcore2==2.18.1
+httpx2==2.18.1
+numpy==2.5.5
+protobuf==7.37.0
+PyYAML==6.0.4
+truststore==0.10.5
