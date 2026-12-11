@@ -90,6 +90,25 @@ def test_demo_clip_is_a_normal_published_clip(seeded: tuple[TestClient, Path]) -
     assert len(audio.content) == demo["byteSize"]
 
 
+def test_demo_clip_ships_as_no_speech_and_is_never_queued(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fixture has no speech, so it ships completed with empty text, not a pending job."""
+    monkeypatch.setenv("YAPPIFY_DB_PATH", str(tmp_path / "speechless.db"))
+    monkeypatch.setenv("YAPPIFY_TRANSCRIPTION_ENGINE", "fake")
+    monkeypatch.delenv("YAPPIFY_TEST_MODE", raising=False)
+    with TestClient(create_app()) as client:
+        demo = _find_demo_clip(client)
+        body = client.get(f"/api/clips/{demo['id']}/transcription").json()
+
+        assert body["status"] == "completed"
+        assert body["text"] == ""
+        assert body["noSpeech"] is True
+        assert body["language"] is None
+        # backfill must skip it: a seeded fixture should never reach the engine.
+        assert body["attempts"] == 1
+
+
 def test_seeding_is_idempotent(seeded: tuple[TestClient, Path]) -> None:
     client, db_path = seeded
     seed.ensure_demo_content(db_path)
@@ -111,6 +130,10 @@ def test_seeding_is_idempotent(seeded: tuple[TestClient, Path]) -> None:
 
     likes = client.get(f"/api/clips/{clip_ids[0]}/likes").json()
     assert likes["total"] == 1, "re-seeding must not duplicate the demo like"
+
+    transcription = client.get(f"/api/clips/{clip_ids[0]}/transcription").json()
+    assert transcription["status"] == "completed"
+    assert transcription["noSpeech"] is True
 
 
 def test_reset_restores_the_demo_clip(

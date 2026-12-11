@@ -173,6 +173,19 @@ def ensure_demo_content(db_path: Path) -> None:
         else:
             clip_id = int(clip_row["id"])
 
+        # The fixture contains no speech, and the schema models that as a first-class state:
+        # a completed job with `no_speech = 1`, empty text and no detected language. Seeding the
+        # row also stops `backfill_transcriptions` from queueing the fixture on every start.
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO transcriptions (
+                clip_id, audio_sha256, status, claim_token, text, no_speech, language,
+                language_probability, model, error_code, attempts, created_at, updated_at,
+                started_at, completed_at
+            ) VALUES (?, ?, 'completed', NULL, '', 1, NULL, NULL, 'fixture', NULL, 1, ?, ?, ?, ?)
+            """,
+            (clip_id, digest, DEMO_CREATED_AT, DEMO_CREATED_AT, DEMO_CREATED_AT, DEMO_CREATED_AT),
+        )
         conn.execute(
             """
             INSERT OR IGNORE INTO likes (user_id, clip_id, created_at)

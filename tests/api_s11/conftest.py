@@ -33,6 +33,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.config import MOCK_USER_ID  # noqa: E402
+from app.seed import SERVICE_USERNAME  # noqa: E402
 
 FAKE_ENV = {"YAPPIFY_TEST_MODE": "1", "YAPPIFY_TRANSCRIPTION_ENGINE": "fake"}
 TERMINAL = {"completed", "failed"}
@@ -192,6 +193,21 @@ def numeric(clip_id: str) -> int:
     return int(clip_id.split("-", 1)[1])
 
 
+FIXTURE_CLIP_IDS_SQL = (
+    "SELECT c.id FROM clips c JOIN users u ON u.id = c.owner_id WHERE u.username = ?"
+)
+
+
 def transcription_rows(db: Path) -> list[tuple[Any, ...]]:
+    """Rows belonging to the clips under test.
+
+    The seeded `yappify` demo fixture always carries a completed no-speech row, so it is excluded
+    here rather than in every assertion: these tests are about what the worker does to their own
+    clips.
+    """
     with sqlite3.connect(db) as conn:
-        return conn.execute("SELECT clip_id, status FROM transcriptions ORDER BY clip_id").fetchall()
+        return conn.execute(
+            "SELECT clip_id, status FROM transcriptions "
+            f"WHERE clip_id NOT IN ({FIXTURE_CLIP_IDS_SQL}) ORDER BY clip_id",
+            (SERVICE_USERNAME,),
+        ).fetchall()

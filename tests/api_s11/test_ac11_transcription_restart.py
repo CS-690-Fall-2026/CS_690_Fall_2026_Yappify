@@ -20,7 +20,7 @@ from typing import Any
 
 import httpx
 
-from .conftest import BACKEND_DIR, FAKE_ENV, MOCK_USER_ID
+from .conftest import BACKEND_DIR, FAKE_ENV, MOCK_USER_ID, SERVICE_USERNAME
 
 TERMINAL = {"completed", "failed"}
 
@@ -150,7 +150,13 @@ def test_ac11_existing_clips_backfilled_with_bytes_unchanged(db_path, speech_wav
             assert client.get(f"/api/clips/{clip['id']}/transcription").json()["status"] == "disabled"
     with sqlite3.connect(db_path) as conn:
         before = dict(conn.execute("SELECT id, sha256 FROM clips").fetchall())
-        assert conn.execute("SELECT COUNT(*) FROM transcriptions").fetchone()[0] == 0
+        # The seeded demo fixture ships completed, so count only the clips created here.
+        counted = conn.execute(
+            "SELECT COUNT(*) FROM transcriptions WHERE clip_id NOT IN "
+            "(SELECT c.id FROM clips c JOIN users u ON u.id = c.owner_id WHERE u.username = ?)",
+            (SERVICE_USERNAME,),
+        ).fetchone()[0]
+        assert counted == 0
 
     with server(db_path, FAKE_ENV) as (client, _):
         for clip, no_speech in ((up, False), (rec, True), (pub, False)):

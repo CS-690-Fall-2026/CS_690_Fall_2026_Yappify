@@ -19,7 +19,6 @@ from app.config import (
     MOCK_USER_DISPLAY_NAME,
     MOCK_USER_ID,
     MOCK_USER_USERNAME,
-    SERVICE_USER_ID,
     get_ephemeral_user_id,
 )
 from app.errors import ApiError
@@ -1358,22 +1357,17 @@ def enqueue_transcription(db_path: Path, *, clip_id: int) -> bool:
 
 
 def backfill_transcriptions(db_path: Path) -> int:
-    """Create pending jobs for every clip that has none (reads ids and digests, never audio).
-
-    The seeded `yappify` service account is skipped: its clip is an authored fixture, so queuing
-    it would spend an inference on every start and give the fake test engine a phantom consumer.
-    """
+    """Create pending jobs for every clip that has none (reads ids and digests, never audio)."""
     now = _utc_now_iso()
     with _open_connection(db_path) as conn:
         cursor = conn.execute(
             """
             INSERT OR IGNORE INTO transcriptions (clip_id, audio_sha256, status, created_at, updated_at)
             SELECT c.id, c.sha256, 'pending', ?, ? FROM clips c
-            WHERE c.owner_id <> ?
-              AND NOT EXISTS (SELECT 1 FROM transcriptions t WHERE t.clip_id = c.id)
+            WHERE NOT EXISTS (SELECT 1 FROM transcriptions t WHERE t.clip_id = c.id)
             ORDER BY c.id
             """,
-            (now, now, SERVICE_USER_ID),
+            (now, now),
         )
         return max(cursor.rowcount, 0)
 

@@ -2782,3 +2782,40 @@ risk:
 - Merging again later will re-run these resolutions; `rerere` is enabled so the six conflicts replay without intervention.
 
 commit: `Merge origin/main: adopt the S-11 transcription block`.
+
+## Entry 105
+
+artifact: The seeded demo fixture now declares its own emptiness: no speech, empty transcript.
+
+The schema already modelled this, in two independent ways: `clips.transcript` holds the creator's text (nullable), and `transcriptions` is a 1:1 automatic record whose CHECK constraint encodes the no-speech case exactly — `status = 'completed'` requires either `no_speech = 1 AND text = '' AND language IS NULL`, or real text after trimming. No schema change was needed.
+
+- `backend/app/seed.py`: `ensure_demo_content` inserts a completed no-speech `transcriptions` row for the fixture (`text = ''`, `no_speech = 1`, `language = NULL`, `model = 'fixture'`, `attempts = 1`), `INSERT OR IGNORE` so re-seeding changes nothing.
+- `backend/app/db.py`: `backfill_transcriptions` no longer filters by `SERVICE_USER_ID`; the seeded row makes the `NOT EXISTS` guard skip the fixture on its own. One mechanism instead of two, and it also covers migrated databases where the `yappify` account kept a `uuid5` id and never matched that constant.
+- `backend/app/config.py`: `SERVICE_USER_ID` stays (the seeder needs it); `db` no longer imports it.
+- `backend/tests/unit/test_demo_seed.py`: new test `test_demo_clip_ships_as_no_speech_and_is_never_queued` asserts the recorded state (`completed`, `''`, `noSpeech`, no language, one attempt); the idempotency test also asserts the row survives re-seeding.
+- `tests/api_s11/conftest.py`, `tests/api_s11/test_ac11_transcription_restart.py`: `transcription_rows()` and the backfill test's inline count now exclude the fixture's clip, because four S-11 assertions encoded "the database has no transcription rows at all" — true before the fixture had one, wrong as a general invariant. Their intent, "nothing was enqueued for these clips", is preserved.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- Empty transcript is a fact about the audio, not an error, so it belongs in `transcriptions` with `no_speech = 1`, not in `clips.transcript`: an empty creator transcript would be falsy in the card and render nothing at all.
+- The route returns a stored completed row even while the engine is disabled (disabled blocks new requests, T2), so the panel shows "No speech detected." without turning transcription on.
+- Removing the owner filter trades a hardcoded identity constant for a data-level fact, which is the better invariant and fixes the migrated-database gap recorded in Entry 104.
+- The four S-11 test edits are the teammate's tests. They assert a global absence that the seeded fixture legitimately violates; scoping them to the clips each test creates keeps the assertions meaningful instead of weakening them.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest -q` -> 151 passed, 10 skipped.
+- `backend/.venv/bin/python -m pytest tests/api -q` -> 75 passed (frozen suite, untouched).
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q` -> 17 passed.
+- `cd frontend && npm test` -> 38 passed.
+- Live check, engine off: `GET /api/clips/clip-1/transcription` -> `{"status":"completed","text":"","noSpeech":true,"language":null,"model":"fixture","attempts":1}`.
+- Chromium 1280×900, logged out: the fixture card renders with `Like 1` and its panel reads "No speech detected."
+
+evidence: `/tmp/no-speech.png`.
+
+risk:
+- Any future assertion of "no transcription rows exist" must scope to its own clips; the fixture's row is permanent by design.
+- `model = 'fixture'` is a label, not an engine name; nothing in the UI displays it for the no-speech branch.
+- A clip deleted and re-created by the reset route loses its old row and gets a fresh one on the next `ensure_demo_content`, which is the intended behaviour.
+
+commit: `Task 43: seed the demo fixture with a no-speech transcript`.
