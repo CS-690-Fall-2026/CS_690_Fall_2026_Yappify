@@ -2744,3 +2744,41 @@ checks (all bounded with `perl -e 'alarm N; exec @ARGV'`):
 - `pip install --dry-run` of both requirement files → nothing to install; `pip check` → no broken requirements.
 
 commit: `Task 35 (S-11, AC-11.1–AC-11.13): verify real Whisper end to end, fix SQLite open/close deadlock, and document setup`.
+
+## Entry 104
+
+artifact: Integrated the S-11 transcription block (Tasks 27–35, already on `origin/main`) into the feed/identity branch, and renumbered this branch's tasks so the ledger has one unambiguous sequence.
+
+- Renumbering: `Task 26–31` → `Task 36–41` (feed card list, audio byte ranges, seeded service account, fixture survival, UUIDv7 identity, feed refresh removal). The S-11 block already owns 27–35 on `main`; the six commits were unpushed, so the messages were rewritten rather than re-publishing duplicate numbers. Nothing else was renumbered.
+- Merge conflicts (all "both added", no competing intent): `backend/app/config.py` (kept the transcription constants and the UUID `MOCK_USER_ID`), `backend/app/main.py` (seed line + transcription service line), `backend/app/api/system.py` (test reset drops transcription state and re-seeds fixtures), `backend/tests/unit/test_openapi_contract.py` (union: `206` on audio plus the two transcription routes), `frontend/src/components/ClipCard.tsx` (meta pills stay in the player box, `TranscriptionPanel` follows it, the transcript box stays where it already was), `LEDGER.md` (both sides kept).
+- Semantic breakage the auto-merge hid: `db.get_visible_clip_owner` still coerced `int(row["owner_id"])`, which raises on a UUID; `backend/tests/db/test_transcriptions_schema.py` and `tests/api_s11` sent integer user ids and were rejected with 401 by the ratified UUID contract; `db.backfill_transcriptions` queued the seeded fixture, which then consumed the fake engine's scripted outcomes and shifted every S-11 test by one clip.
+- `backend/app/config.py`: `SERVICE_USER_ID` moved out of `seed.py` so `db` can reference it without importing the seeder; `db.backfill_transcriptions` skips that account. Its clip carries authored text, so queueing it would spend an inference on every start.
+- `docs/openapi.json` regenerated: both branches changed the API surface.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- The renumber is history rewriting, done only because every affected commit was unpushed; the branch rule about never rewriting published history still holds for `origin/main`.
+- Recording both sides then fixing the numbers keeps the ledger append-only apart from the six `commit:` lines that name a rewritten message.
+- The transcription tests are the teammate's; they carried the pre-ratification integer identity. Updating their call sites follows the amendment rule (the contract changed first) and alters no assertion of behaviour — only the identity value.
+- Excluding the fixture from transcription is a product call: a seeded demo is not user content, and its transcript is already written in the clip description.
+- Kept `TranscriptionPanel` under the demo clip even though the fixture is not transcribed; the panel correctly reports that transcription is off on this server.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest -q` -> 150 passed, 10 skipped.
+- `backend/.venv/bin/python -m pytest tests/api -q` -> 75 passed (frozen suite, untouched).
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q` -> 17 passed.
+- `cd frontend && npm test` -> 38 passed (1.5m), including `ac-11-transcription.spec.ts`.
+- `cd frontend && npm run build` -> exit 0, 291.03 kB (87.27 kB gzip).
+- Chromium 1280×900 against the merged stack, logged out: the fixture card renders with `Like 1`, its native player reads `0:00 / 0:01`, and the transcription panel below reports transcription is off.
+- Fresh database: `GET /api/clips` returns the fixture as `clip-1`; `transcriptions` stays empty, proving the fixture is no longer queued.
+
+evidence: `/tmp/merged-feed.png`.
+
+risk:
+- Two subjects now claim Task 27–35 region only in history: this branch's 27–31 never reached `main`, so no published commit is ambiguous.
+- Their acceptance test and mine both run in `npm test`; a future change to the feed's card structure can now break `ac-11` too, because the panel is rendered by `ClipCard`.
+- `tests/api_s11` is not a frozen suite. It is the teammate's, and this entry changed its identity plumbing only.
+- Merging again later will re-run these resolutions; `rerere` is enabled so the six conflicts replay without intervention.
+
+commit: `Merge origin/main: adopt the S-11 transcription block`.
