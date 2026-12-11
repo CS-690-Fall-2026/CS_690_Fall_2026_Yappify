@@ -87,14 +87,19 @@ tabbed shell: Feed, Upload Clip, My Clips, Search and Profiles. The feed is the 
 
 Publishing, liking and commenting need a user. Click **Sign In** (top right), choose **Create
 Account**, enter a username and submit. There is no password: the app stores your numeric user id
-in `localStorage` and sends it as `X-User-Id`. The seeded demo user is `demo_user` (id `1`).
+in `localStorage` and sends it as `X-User-Id`. The seeded demo user is `demo_user` (id `1`); `yappify` is the service account that
+publishes the demo clip.
 
 ### Browse as a guest
 
-Logged-out visitors can read the feed and play the bundled demo clip at the top of the Feed ("oof"); liking, commenting and publishing need an account. `frontend/src/assets/oof.ts` is a
-generated, locally synthesized placeholder (`node frontend/scripts/make-oof.mjs`) — the original Roblox death sound is copyrighted. To use a licensed recording,
-point `OOF_DATA_URI` at a data URI built from that file (or swap the generator's
-output); the component reads only that constant.
+Logged-out visitors can read the feed, play every clip and like them on this device; commenting
+and publishing need an account. Likes made while signed out are stored locally and imported into
+your account when you sign in.
+
+The first card, "oof" by the seeded service account `yappify`, is a real published clip — same
+card, player and like button as any other. `backend/app/seed.py` synthesizes a 1.1 s placeholder WAV
+on startup and seeds the clip plus one like; the original Roblox death sound is copyrighted, so the
+tone is generated, not sampled. Delete the row and it is re-created on the next start.
 
 ### AC-1: record a clip (S-1)
 

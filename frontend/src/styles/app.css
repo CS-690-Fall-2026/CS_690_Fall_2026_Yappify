@@ -986,17 +986,6 @@ select:focus {
   }
 }
 
-/* Guest-only demo clip: a bundled sample for logged-out visitors. */
-.demo-clip {
-  border-style: dashed;
-  margin: 1rem 0;
-}
-
-.demo-clip .badge {
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.7rem;
-}
 
 /* ---------------------------------------------------------------------------
  * Feed list, clip cards, and likes
@@ -1080,17 +1069,6 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-}
-
-.badge {
-  align-self: flex-start;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.1rem 0.4rem;
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 @media (max-width: 640px) {

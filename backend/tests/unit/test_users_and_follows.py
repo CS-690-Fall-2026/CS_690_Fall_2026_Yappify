@@ -30,19 +30,20 @@ def test_users_crud_autoincrement_login_and_header_auth(client: TestClient) -> N
     assert client.post("/api/auth/register", json={"username": "alice"}).status_code == 404
     assert client.post("/api/auth/login", json={"username": "alice"}).status_code == 404
 
-    # Create user via POST /api/users -> autoincrement id 2 (seed user is 1)
+    # Create user via POST /api/users -> the next autoincrement id after the seed rows
     reg = client.post(
         "/api/users",
         json={"username": "alice", "displayName": "Alice A"},
     )
     assert reg.status_code == 201
     alice = reg.json()
-    assert alice["id"] == 2
+    alice_id = alice["id"]
+    assert alice_id > 1
     assert alice["username"] == "alice"
     assert alice["displayName"] == "Alice A"
     assert alice["createdAt"].endswith("Z")
     assert alice["lastLoginAt"] is None
-    assert reg.headers["location"] == "/api/users/2"
+    assert reg.headers["location"] == f"/api/users/{alice_id}"
 
     # Duplicate username -> 409 CONFLICT
     dup = client.post("/api/users", json={"username": "alice"})
@@ -53,11 +54,11 @@ def test_users_crud_autoincrement_login_and_header_auth(client: TestClient) -> N
     login = client.post("/api/users/login", json={"username": "alice"})
     assert login.status_code == 200
     logged = login.json()
-    assert logged["id"] == 2
+    assert logged["id"] == alice_id
     assert logged["lastLoginAt"] is not None
 
     # Login by userId also works; unknown or mismatched user -> 404
-    assert client.post("/api/users/login", json={"userId": 2}).status_code == 200
+    assert client.post("/api/users/login", json={"userId": alice_id}).status_code == 200
     assert client.post("/api/users/login", json={"username": "nobody"}).status_code == 404
     assert (
         client.post(
@@ -67,11 +68,12 @@ def test_users_crud_autoincrement_login_and_header_auth(client: TestClient) -> N
         == 404
     )
 
-    # Create second user -> autoincrement id 3
+    # Create second user -> next autoincrement id
     bob_resp = client.post("/api/users", json={"username": "bob"})
     assert bob_resp.status_code == 201
     bob = bob_resp.json()
-    assert bob["id"] == 3
+    bob_id = bob["id"]
+    assert bob_id == alice_id + 1
     assert bob["displayName"] == "bob"
 
     # GET /api/users paginated & GET /api/users/{userId}
@@ -80,19 +82,20 @@ def test_users_crud_autoincrement_login_and_header_auth(client: TestClient) -> N
     page1 = listed.json()
     assert page1["page"] == 1
     assert page1["pageSize"] == 2
-    assert page1["total"] == 3  # seed user 1 + alice (2) + bob (3)
+    # demo_user (1) + the seeded service account + alice + bob
+    assert page1["total"] == 4
     assert page1["totalPages"] == 2
     assert len(page1["items"]) == 2
 
-    assert client.get("/api/users/2").json()["username"] == "alice"
+    assert client.get(f"/api/users/{alice_id}").json()["username"] == "alice"
     assert client.get("/api/users/999").status_code == 404
 
     # Header auth checks on PATCH /api/users/{userId}
-    assert client.patch("/api/users/2", json={"displayName": "X"}).status_code == 401
+    assert client.patch(f"/api/users/{alice_id}", json={"displayName": "X"}).status_code == 401
     for bad_header in ("   ", "abc", "0", "-1", "999"):
         assert (
             client.patch(
-                "/api/users/2",
+                f"/api/users/{alice_id}",
                 json={"displayName": "X"},
                 headers={"X-User-Id": bad_header},
             ).status_code
@@ -102,9 +105,9 @@ def test_users_crud_autoincrement_login_and_header_auth(client: TestClient) -> N
     # Cross-user PATCH -> 403 FORBIDDEN
     assert (
         client.patch(
-            "/api/users/2",
+            f"/api/users/{alice_id}",
             json={"displayName": "Hacked"},
-            headers={"X-User-Id": "3"},
+            headers={"X-User-Id": str(bob_id)},
         ).status_code
         == 403
     )
@@ -113,41 +116,49 @@ def test_users_crud_autoincrement_login_and_header_auth(client: TestClient) -> N
         client.patch(
             "/api/users/999",
             json={"displayName": "X"},
-            headers={"X-User-Id": "3"},
+            headers={"X-User-Id": str(bob_id)},
         ).status_code
         == 404
     )
     # PATCH own account username collision -> 409
     assert (
         client.patch(
-            "/api/users/2",
+            f"/api/users/{alice_id}",
             json={"username": "bob"},
-            headers={"X-User-Id": "2"},
+            headers={"X-User-Id": str(alice_id)},
         ).status_code
         == 409
     )
 
     # Successful PATCH
     patched = client.patch(
-        "/api/users/2",
+        f"/api/users/{alice_id}",
         json={"username": "alice2", "displayName": "Alice Two"},
-        headers={"X-User-Id": "2"},
+        headers={"X-User-Id": str(alice_id)},
     )
     assert patched.status_code == 200
     assert patched.json()["username"] == "alice2"
     assert patched.json()["displayName"] == "Alice Two"
 
     # GET /api/users/me respects X-User-Id if provided and validates invalid header
-    me_alice = client.get("/api/users/me", headers={"X-User-Id": "2"})
+    me_alice = client.get("/api/users/me", headers={"X-User-Id": str(alice_id)})
     assert me_alice.status_code == 200
-    assert me_alice.json() == {"id": 2, "displayName": "Alice Two"}
+    assert me_alice.json() == {"id": alice_id, "displayName": "Alice Two"}
     assert client.get("/api/users/me", headers={"X-User-Id": "999"}).status_code == 401
 
     # DELETE /api/users/{userId}: cross-user -> 403, missing -> 404, own -> 204
-    assert client.delete("/api/users/2", headers={"X-User-Id": "3"}).status_code == 403
-    assert client.delete("/api/users/999", headers={"X-User-Id": "3"}).status_code == 404
-    assert client.delete("/api/users/2", headers={"X-User-Id": "2"}).status_code == 204
-    assert client.get("/api/users/2").status_code == 404
+    assert (
+        client.delete(f"/api/users/{alice_id}", headers={"X-User-Id": str(bob_id)}).status_code
+        == 403
+    )
+    assert (
+        client.delete("/api/users/999", headers={"X-User-Id": str(bob_id)}).status_code == 404
+    )
+    assert (
+        client.delete(f"/api/users/{alice_id}", headers={"X-User-Id": str(alice_id)}).status_code
+        == 204
+    )
+    assert client.get(f"/api/users/{alice_id}").status_code == 404
 
 
 def test_user_validation_errors(client: TestClient) -> None:

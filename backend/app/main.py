@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 
-from app import db
+from app import db, seed
 from app.api.clips import router as clips_router
 from app.api.follows import router as follows_router
 from app.api.interactions import comments_router, likes_router
@@ -83,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db_path = resolved_settings.db_path
 
     db.init_db(resolved_settings.db_path)
+    seed.ensure_demo_content(resolved_settings.db_path)
     register_exception_handlers(app)
 
     # system_router must precede users_router so /api/users/me matches before /api/users/{userId}.

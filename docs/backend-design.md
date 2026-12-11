@@ -539,6 +539,26 @@ free of orphan rows.
   no backend write, conversion and purge on sign-in).
 - `docs/openapi.json` regenerated and re-pinned (`/api/likes/import` added).
 
+### Seeded demo content (2026-12-11)
+
+The feed opens with one real clip so a logged-out visitor can try playback. It is not a special
+case in the UI: there is no demo flag, badge, endpoint or response field, and the card is the same
+`ClipResponse` every other clip uses.
+
+- **Service account.** `backend/app/seed.py` upserts `users` row `username = "yappify"`,
+  display name `yappify` (`SERVICE_DISPLAY_NAME`). The id is whatever SQLite assigns, so seeding is
+  safe on an existing database. Organic sign-ups therefore start one id later than on a pristine DB.
+- **Clip.** `source = 'clip'`, `status = 'published'`, title `oof`, description
+  `The first sound on Yappify. #oof`, `audio/wav`, ~1.10 s, ~48 KiB. The bytes are synthesized with
+  the standard library (two-syllable formant burst, seeded LCG noise) so the clip, its
+  `durationSeconds` and its SHA-256 always agree; the earlier frontend data-URI asset and its
+  generator were removed with the separate guest card.
+- **Like.** One row in `likes` from the mock user (id 1), so the seeded clip arrives with
+  `total: 1`. Re-seeding never duplicates it (`INSERT OR IGNORE`); re-seeding also re-creates the
+  clip if it was deleted.
+- **When.** `create_app()` runs `seed.ensure_demo_content()` after `db.init_db()`. `reset_db()`
+  (test mode) still clears all clips and users except id 1, so suites start from an empty feed.
+
 ### Byte-range audio delivery (2026-12-11, supersedes the OQ-10 deferral)
 
 OQ-10 deferred `Range` on `GET /api/clips/{clipId}/audio`, so every response was the complete body

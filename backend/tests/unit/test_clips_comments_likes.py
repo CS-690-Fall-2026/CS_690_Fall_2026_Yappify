@@ -173,7 +173,8 @@ def test_clip_upload_60s_limit_retrieve_list_and_delete(
     # Paginated list of all clips
     all_p1 = client.get("/api/clips", params={"page": 1, "pageSize": 2})
     assert all_p1.status_code == 200
-    assert all_p1.json()["total"] == 3
+    # 3 uploaded clips plus the seeded service clip (docs/backend-design.md §11).
+    assert all_p1.json()["total"] == 4
     assert all_p1.json()["totalPages"] == 2
     assert [item["id"] for item in all_p1.json()["items"]] == [c3["id"], c2["id"]]
 

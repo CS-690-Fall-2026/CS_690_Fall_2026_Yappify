@@ -2371,3 +2371,42 @@ risk:
 - `Cache-Control: no-store` is unchanged, so re-opening a clip refetches; that is a separate contract decision.
 
 commit: `Task 27: honour byte ranges on clip audio so cards show the real duration`.
+
+## Entry 97
+
+artifact: The guest demo clip became a real published clip owned by a hardcoded service account; the separate guest card, its badge and its bundled data-URI asset are gone.
+
+- New: `backend/app/seed.py` — `synthesize_demo_wav()` generates the 1.10 s mono PCM "oof" with the standard library (two-syllable formant burst, seeded LCG noise), and `ensure_demo_content()` upserts the service user `yappify`, publishes the clip (`source='clip'`, `status='published'`, `audio/wav`, 48,554 B) and seeds one like from `demo_user`. Idempotent: re-running finds the existing user/clip and uses `INSERT OR IGNORE` for the like, so a deleted demo clip is re-created without duplicating anything.
+- `backend/app/main.py`: `create_app()` calls `seed.ensure_demo_content()` right after `db.init_db()`. No schema, endpoint or response field was added — the clip is an ordinary `ClipResponse`.
+- Removed: `frontend/src/components/GuestDemoClip.tsx`, `frontend/src/assets/oof.ts` (65 kB base64 payload), `frontend/scripts/make-oof.mjs`, the `{!currentUser && <GuestDemoClip />}` render and `useAuth`'s `currentUser` in `FeedView.tsx`, the `.demo-clip` and `.badge` CSS, and `frontend/tests/integration/guest-demo-clip.integration.spec.ts`.
+- New: `backend/tests/unit/test_demo_seed.py` — the seeded clip has the same key set as an uploaded clip, the author is `yappify`, the like count is ≥ 1, the audio streams with the stored byte size, and three seeding passes still yield one clip, one user and one like.
+- `docs/backend-design.md` §11: new "Seeded demo content (2026-12-11)" section (service account, clip shape, like, when it runs, reset interaction).
+- `README.md`: guest section and account section describe the real seeded clip instead of the bundled asset and its generator.
+- `backend/tests/unit/test_users_and_follows.py`, `backend/tests/unit/test_clips_comments_likes.py`: seed rows shift autoincrement ids and add one clip, so the assertions now use the created ids instead of literals `2`/`3` and expect `4` clips in the global list.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-11. Chromium against an isolated stack (uvicorn on a temp DB + Vite dev server) for the visual and interaction proof.
+
+review:
+- No demo-only surface exists any more: no badge, no test id, no special component, no extra field. The seeded row goes through `ClipCard`, `useClipLike` and `SwipeFeedPlayer` exactly like an upload, so every future card change applies to it.
+- Ids shift by one for organic users (the service account takes the next id). Two editable backend tests pinned the old pristine-DB sequence; they were rewritten to assert monotonic ids, and the frozen `tests/api/` suite is untouched and green.
+- One like is seeded, from the existing mock user, so no fabricated people appear in Profiles/Search; the count is still demonstrably live (a guest like raised it 1 → 2).
+- `reset_db()` still wipes everything but user 1, so suites still start from an empty feed; the demo is product seed data, not test fixture.
+- The audio is regenerated each start rather than checked in, so clip bytes, `durationSeconds` (1.1) and SHA-256 cannot drift apart.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest` -> 91 passed (89 + 2 seeded-content tests).
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed.
+- `cd frontend && npm test` -> 33 passed (1.1m; the deleted guest-demo spec was the 34th).
+- `cd frontend && npm run test:coverage` -> 100% lines / 100% branches, above the 80% minimum.
+- `cd frontend && npm run build` -> exit 0, 287.95 kB (86.49 kB gzip), down from 353.75 kB.
+- Chromium, logged out, 1280×900 against uvicorn + Vite: one card — "Yappify @yappify", title "oof", `#oof` chip, native player reading `0:00 / 0:01`, `Like 1`, `View likes`, `Comments (0)`, no badge; `audio.duration` 1.1; no console errors. Clicking Like -> `Liked 2` plus the "saved on this device" notice, and 2 survives a reload. Swipe mode shows the same clip with its waveform at `Liked (2)`.
+- `GET /api/clips` returned one item: `id=clip-1`, `userId=2`, `title=oof`, `durationSeconds=1.1`, `byteSize=48554`, `audioUrl=/api/clips/clip-1/audio`; `GET /api/clips/clip-1/likes` returned `total: 1`.
+
+evidence: `backend/app/seed.py`, `backend/app/main.py`, `backend/tests/unit/test_demo_seed.py`, `docs/backend-design.md` §11 "Seeded demo content", `/tmp/seed-feed.png`, `/tmp/seed-swipe.png`.
+
+risk:
+- An existing database keeps its own ids; only the clip and user are added, so no migration is needed. A database whose first organic user already took the id SQLite would have assigned to `yappify` is unaffected (lookup is by username).
+- Deleting the service account cascades to the clip; the next start re-creates both with fresh ids.
+- The demo clip is the only content in a fresh database, so the feed's empty state is now only visible after deleting it (test mode via `/api/test/reset`).
+
+commit: `Task 28: publish the demo clip from a seeded service account`.

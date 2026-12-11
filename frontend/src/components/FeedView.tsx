@@ -3,7 +3,6 @@ import { useAlerts } from "../context/AlertContext";
 import { useAuth } from "../context/AuthContext";
 import { formatApiError, listClips, type ClipResponse } from "../data/api";
 import { ClipCard } from "./ClipCard";
-import { GuestDemoClip } from "./GuestDemoClip";
 import { SwipeFeedPlayer } from "./SwipeFeedPlayer";
 
 const PAGE_SIZE = 10;
@@ -17,7 +16,7 @@ export interface FeedViewProps {
 type FeedMode = "list" | "swipe";
 
 export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, onOpenUpload }) => {
-  const { currentUser, ensureUsersLoaded } = useAuth();
+  const { ensureUsersLoaded } = useAuth();
   const { showError } = useAlerts();
 
   const [mode, setMode] = useState<FeedMode>("list");
@@ -130,8 +129,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
           )}
         </div>
       </div>
-
-      {!currentUser && <GuestDemoClip />}
 
       {mode === "swipe" ? (
         <SwipeFeedPlayer
