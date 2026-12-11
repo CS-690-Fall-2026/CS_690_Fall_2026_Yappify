@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 import sqlite3
+import uuid
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -105,6 +106,51 @@ CREATE TABLE IF NOT EXISTS likes (
 ) STRICT;
 """
 
+# S-11 automatic transcriptions (docs/design/S-11.md §5.1). One row per clip, removed with its clip.
+TRANSCRIPTION_ERROR_CODES = (
+    "ENGINE_UNAVAILABLE",
+    "AUDIO_INTEGRITY",
+    "AUDIO_TOO_LONG",
+    "AUDIO_DECODE_FAILED",
+    "TIMEOUT",
+    "INFERENCE_FAILED",
+    "INTERRUPTED",
+)
+
+_TRANSCRIPTIONS_TABLE_SQL = f"""
+CREATE TABLE IF NOT EXISTS transcriptions (
+  id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+  clip_id              INTEGER NOT NULL UNIQUE REFERENCES clips(id) ON DELETE CASCADE,
+  audio_sha256         TEXT    NOT NULL CHECK (length(audio_sha256) = 64
+                                               AND audio_sha256 NOT GLOB '*[^0-9a-f]*'),
+  status               TEXT    NOT NULL CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+  claim_token          TEXT        NULL,
+  text                 TEXT        NULL,
+  no_speech            INTEGER NOT NULL DEFAULT 0 CHECK (no_speech IN (0, 1)),
+  language             TEXT        NULL,
+  language_probability REAL        NULL CHECK (language_probability IS NULL
+                                               OR (language_probability >= 0 AND language_probability <= 1)),
+  model                TEXT        NULL,
+  error_code           TEXT        NULL CHECK (error_code IS NULL OR error_code IN (
+                         {", ".join(f"'{c}'" for c in TRANSCRIPTION_ERROR_CODES)})),
+  attempts             INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  created_at           TEXT    NOT NULL,
+  updated_at           TEXT    NOT NULL,
+  started_at           TEXT        NULL,
+  completed_at         TEXT        NULL,
+
+  CHECK ((status = 'processing') = (claim_token IS NOT NULL)),
+  CHECK ((status = 'completed') = (text IS NOT NULL)),
+  CHECK (status <> 'completed'
+         OR (no_speech = 1 AND text = '' AND language IS NULL)
+         OR (no_speech = 0 AND length(trim(text)) > 0)),
+  CHECK ((status = 'failed') = (error_code IS NOT NULL)),
+  CHECK ((status = 'completed') = (completed_at IS NOT NULL))
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS idx_transcriptions_queue ON transcriptions(status, id);
+"""
+
 _SCHEMA_SQL = f"""
 {_USERS_TABLE_SQL}
 
@@ -115,6 +161,7 @@ VALUES ({MOCK_USER_ID}, '{MOCK_USER_USERNAME}', '{MOCK_USER_DISPLAY_NAME}', '{MO
 {_FOLLOWS_TABLE_SQL}
 {_COMMENTS_TABLE_SQL}
 {_LIKES_TABLE_SQL}
+{_TRANSCRIPTIONS_TABLE_SQL}
 """
 
 
@@ -1158,6 +1205,317 @@ def get_clip_audio(
 
 
 # ---------------------------------------------------------------------------
+# Transcriptions repository (S-11; docs/design/S-11.md §5–§6)
+# ---------------------------------------------------------------------------
+
+TranscriptionStatus = Literal["pending", "processing", "completed", "failed"]
+
+
+@dataclass(frozen=True)
+class TranscriptionRecord:
+    """Row from the `transcriptions` table."""
+
+    clip_id: int
+    status: TranscriptionStatus
+    text: str | None
+    no_speech: bool
+    language: str | None
+    language_probability: float | None
+    model: str | None
+    error_code: str | None
+    attempts: int
+    updated_at: str
+    completed_at: str | None
+
+
+@dataclass(frozen=True)
+class TranscriptionJob:
+    """A claimed job. `claim_token` fences every result write for this claim."""
+
+    id: int
+    clip_id: int
+    audio_sha256: str
+    claim_token: str
+    attempts: int
+
+
+@dataclass(frozen=True)
+class JobAudio:
+    """Stored audio for a job, read without modification."""
+
+    audio: bytes
+    sha256: str
+    duration_seconds: float
+
+
+_TRANSCRIPTION_COLUMNS = """
+    clip_id, status, text, no_speech, language, language_probability, model,
+    error_code, attempts, updated_at, completed_at
+"""
+
+# A result is written only while the claim is still current and the clip still holds the same audio.
+_FENCE_SQL = """
+    WHERE id = ? AND clip_id = ? AND status = 'processing' AND claim_token = ?
+      AND audio_sha256 = (SELECT sha256 FROM clips WHERE clips.id = transcriptions.clip_id)
+"""
+
+
+def _row_to_transcription(row: sqlite3.Row) -> TranscriptionRecord:
+    return TranscriptionRecord(
+        clip_id=int(row["clip_id"]),
+        status=row["status"],
+        text=row["text"],
+        no_speech=bool(row["no_speech"]),
+        language=row["language"],
+        language_probability=(
+            float(row["language_probability"]) if row["language_probability"] is not None else None
+        ),
+        model=row["model"],
+        error_code=row["error_code"],
+        attempts=int(row["attempts"]),
+        updated_at=str(row["updated_at"]),
+        completed_at=row["completed_at"],
+    )
+
+
+def get_visible_clip_owner(db_path: Path, *, clip_id: int, viewer_id: int) -> int | None:
+    """Return the owner of a clip the viewer may see (E8 rule: published, or own slot clip)."""
+    with _open_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT owner_id FROM clips WHERE id = ? AND (source = 'clip' OR owner_id = ?)",
+            (clip_id, viewer_id),
+        ).fetchone()
+        return int(row["owner_id"]) if row is not None else None
+
+
+def get_transcription(db_path: Path, *, clip_id: int) -> TranscriptionRecord | None:
+    """Fetch the transcription row for a clip, or None when no job exists yet."""
+    with _open_connection(db_path) as conn:
+        row = conn.execute(
+            f"SELECT {_TRANSCRIPTION_COLUMNS} FROM transcriptions WHERE clip_id = ?",
+            (clip_id,),
+        ).fetchone()
+        return _row_to_transcription(row) if row is not None else None
+
+
+def enqueue_transcription(db_path: Path, *, clip_id: int) -> bool:
+    """Create a pending job for an existing clip without one. Returns True if a row was created."""
+    now = _utc_now_iso()
+    with _open_connection(db_path) as conn:
+        cursor = conn.execute(
+            """
+            INSERT OR IGNORE INTO transcriptions (clip_id, audio_sha256, status, created_at, updated_at)
+            SELECT id, sha256, 'pending', ?, ? FROM clips WHERE id = ?
+            """,
+            (now, now, clip_id),
+        )
+        return cursor.rowcount > 0
+
+
+def backfill_transcriptions(db_path: Path) -> int:
+    """Create pending jobs for every clip that has none (reads ids and digests, never audio)."""
+    now = _utc_now_iso()
+    with _open_connection(db_path) as conn:
+        cursor = conn.execute(
+            """
+            INSERT OR IGNORE INTO transcriptions (clip_id, audio_sha256, status, created_at, updated_at)
+            SELECT c.id, c.sha256, 'pending', ?, ? FROM clips c
+            WHERE NOT EXISTS (SELECT 1 FROM transcriptions t WHERE t.clip_id = c.id)
+            ORDER BY c.id
+            """,
+            (now, now),
+        )
+        return max(cursor.rowcount, 0)
+
+
+def recover_transcriptions(db_path: Path, *, max_attempts: int) -> tuple[int, int]:
+    """Startup recovery: requeue orphaned `processing` jobs, or fail them after max_attempts."""
+    now = _utc_now_iso()
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            interrupted = conn.execute(
+                """
+                UPDATE transcriptions
+                SET status = 'failed', claim_token = NULL, error_code = 'INTERRUPTED', updated_at = ?
+                WHERE status = 'processing' AND attempts >= ?
+                """,
+                (now, max_attempts),
+            ).rowcount
+            requeued = conn.execute(
+                """
+                UPDATE transcriptions
+                SET status = 'pending', claim_token = NULL, started_at = NULL, updated_at = ?
+                WHERE status = 'processing'
+                """,
+                (now,),
+            ).rowcount
+            conn.execute("COMMIT;")
+            return requeued, interrupted
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def sweep_stale_transcriptions(db_path: Path) -> int:
+    """Delete rows whose recorded audio digest no longer matches their clip (backfill requeues)."""
+    with _open_connection(db_path) as conn:
+        cursor = conn.execute(
+            """
+            DELETE FROM transcriptions
+            WHERE audio_sha256 <> (SELECT sha256 FROM clips WHERE clips.id = transcriptions.clip_id)
+            """
+        )
+        return max(cursor.rowcount, 0)
+
+
+def claim_next_transcription(db_path: Path) -> TranscriptionJob | None:
+    """Atomically move the oldest pending job to processing with a fresh claim token."""
+    now = _utc_now_iso()
+    token = uuid.uuid4().hex
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            row = conn.execute(
+                """
+                UPDATE transcriptions
+                SET status = 'processing', claim_token = ?, attempts = attempts + 1,
+                    started_at = ?, updated_at = ?
+                WHERE id = (SELECT id FROM transcriptions WHERE status = 'pending' ORDER BY id LIMIT 1)
+                RETURNING id, clip_id, audio_sha256, attempts
+                """,
+                (token, now, now),
+            ).fetchone()
+            conn.execute("COMMIT;")
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+        if row is None:
+            return None
+        return TranscriptionJob(
+            id=int(row["id"]),
+            clip_id=int(row["clip_id"]),
+            audio_sha256=str(row["audio_sha256"]),
+            claim_token=token,
+            attempts=int(row["attempts"]),
+        )
+
+
+def get_job_audio(db_path: Path, *, clip_id: int) -> JobAudio | None:
+    """Read a clip's stored audio, digest and duration for transcription (read-only)."""
+    with _open_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT audio, sha256, duration_seconds FROM clips WHERE id = ?",
+            (clip_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return JobAudio(
+            audio=bytes(row["audio"]),
+            sha256=str(row["sha256"]),
+            duration_seconds=float(row["duration_seconds"]),
+        )
+
+
+def complete_transcription(
+    db_path: Path,
+    job: TranscriptionJob,
+    *,
+    text: str,
+    no_speech: bool,
+    language: str | None,
+    language_probability: float | None,
+    model: str,
+) -> bool:
+    """Fenced write of a successful result. Returns False if the claim is stale (result discarded)."""
+    now = _utc_now_iso()
+    with _open_connection(db_path) as conn:
+        cursor = conn.execute(
+            f"""
+            UPDATE transcriptions
+            SET status = 'completed', claim_token = NULL, text = ?, no_speech = ?, language = ?,
+                language_probability = ?, model = ?, error_code = NULL, completed_at = ?, updated_at = ?
+            {_FENCE_SQL}
+            """,
+            (
+                "" if no_speech else text,
+                1 if no_speech else 0,
+                None if no_speech else language,
+                None if no_speech else language_probability,
+                model,
+                now,
+                now,
+                job.id,
+                job.clip_id,
+                job.claim_token,
+            ),
+        )
+        return cursor.rowcount == 1
+
+
+def fail_transcription(db_path: Path, job: TranscriptionJob, *, error_code: str) -> bool:
+    """Fenced write of a failure. Returns False if the claim is stale (result discarded)."""
+    if error_code not in TRANSCRIPTION_ERROR_CODES:
+        error_code = "INFERENCE_FAILED"
+    now = _utc_now_iso()
+    with _open_connection(db_path) as conn:
+        cursor = conn.execute(
+            f"""
+            UPDATE transcriptions
+            SET status = 'failed', claim_token = NULL, error_code = ?, text = NULL, no_speech = 0,
+                language = NULL, language_probability = NULL, completed_at = NULL, updated_at = ?
+            {_FENCE_SQL}
+            """,
+            (error_code, now, job.id, job.clip_id, job.claim_token),
+        )
+        return cursor.rowcount == 1
+
+
+def request_transcription(db_path: Path, *, clip_id: int) -> tuple[TranscriptionRecord | None, str | None]:
+    """Create a job for a clip without one, or reset a failed job to pending.
+
+    Returns (record, None) on success, or (None, current_status) when the job is not retryable.
+    """
+    now = _utc_now_iso()
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            row = conn.execute(
+                "SELECT status FROM transcriptions WHERE clip_id = ?", (clip_id,)
+            ).fetchone()
+            if row is None:
+                conn.execute(
+                    """
+                    INSERT INTO transcriptions (clip_id, audio_sha256, status, created_at, updated_at)
+                    SELECT id, sha256, 'pending', ?, ? FROM clips WHERE id = ?
+                    """,
+                    (now, now, clip_id),
+                )
+            elif row["status"] == "failed":
+                conn.execute(
+                    """
+                    UPDATE transcriptions
+                    SET status = 'pending', attempts = 0, error_code = NULL, claim_token = NULL,
+                        started_at = NULL, updated_at = ?
+                    WHERE clip_id = ?
+                    """,
+                    (now, clip_id),
+                )
+            else:
+                conn.execute("COMMIT;")
+                return None, str(row["status"])
+            record = conn.execute(
+                f"SELECT {_TRANSCRIPTION_COLUMNS} FROM transcriptions WHERE clip_id = ?",
+                (clip_id,),
+            ).fetchone()
+            conn.execute("COMMIT;")
+            return (_row_to_transcription(record) if record is not None else None), None
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+# ---------------------------------------------------------------------------
 # Comments and Likes repositories
 # ---------------------------------------------------------------------------
 
@@ -1472,6 +1830,7 @@ def reset_db(db_path: Path) -> None:
     with _open_connection(db_path) as conn:
         conn.execute("BEGIN IMMEDIATE;")
         try:
+            conn.execute("DELETE FROM transcriptions;")
             conn.execute("DELETE FROM likes;")
             conn.execute("DELETE FROM comments;")
             conn.execute("DELETE FROM follows;")

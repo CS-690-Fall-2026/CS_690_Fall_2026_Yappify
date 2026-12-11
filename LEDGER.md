@@ -2392,3 +2392,26 @@ evidence: `evidence/s11/api-s11-red.txt`; AC-11.1, 11.2, 11.6–11.13.
 risk: Tests that rely on timing (the 2.5 s non-blocking upload bound and the 1.5–3 s scripted delays) may be slow or flaky on overloaded machines; bounds are generous. The restart tests start real `uvicorn` processes and take several seconds each.
 
 commit: `Task 29 (S-11, AC-11.1–AC-11.13): add S-11 API acceptance tests (red)`.
+
+## Entry 98
+
+artifact: Task 30 (S-11, AC-11.9, AC-11.10, AC-11.12) — `transcriptions` table and repository. Changed: `backend/app/db.py` (STRICT `transcriptions` table with `UNIQUE(clip_id)` and `ON DELETE CASCADE`, queue index, `TRANSCRIPTION_ERROR_CODES`; `reset_db` also clears `transcriptions`; repository functions `get_visible_clip_owner`, `get_transcription`, `enqueue_transcription`, `backfill_transcriptions`, `recover_transcriptions`, `sweep_stale_transcriptions`, `claim_next_transcription` (atomic `UPDATE … RETURNING` with a UUID claim token), `get_job_audio`, `complete_transcription` / `fail_transcription` (writes fenced on id, clip id, `processing`, claim token, and current clip digest), `request_transcription`). New: `backend/tests/db/test_transcriptions_schema.py` (17 tests). Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`.
+
+review:
+- Migration is additive: the DDL is appended to `_SCHEMA_SQL` and runs after `_migrate_existing_tables`; `clips` is not rebuilt. A test drops the table from an existing database and shows `init_db` re-creates it with clip ids, digests and audio bytes unchanged.
+- All SQL stays in `db.py`, as the existing convention requires; no engine import.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest tests/db/test_transcriptions_schema.py -q` → **17 passed**.
+- `cd backend && .venv/bin/python -m pytest -q` → **99 passed** (82 existing + 17).
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+
+evidence: `backend/tests/db/test_transcriptions_schema.py`.
+
+risk: `RETURNING` needs SQLite ≥ 3.35; the backend already refuses to start below 3.37.
+
+commit: `Task 30 (S-11, AC-11.9, AC-11.10, AC-11.12): add transcriptions table and repository`.
