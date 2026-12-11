@@ -160,8 +160,9 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await expect(page.getByRole("heading", { name: "Midnight Drum Loop" })).toBeVisible();
 
     const synthCard = page.locator("article.clip-card", { hasText: "Morning Synth Jam" });
-    await synthCard.getByRole("button", { name: /Like/i }).click();
-    await expect(synthCard.getByRole("button", { name: /Liked \(1\)/i })).toBeVisible();
+    await synthCard.getByRole("button", { name: /^Like / }).click();
+    await expect(synthCard.getByRole("button", { name: /^Liked / })).toHaveAccessibleName(/1 like/);
+    await expect(synthCard.getByTestId("like-count")).toHaveText("1");
     await synthCard.getByRole("button", { name: "View likes" }).click();
     await expect(synthCard.locator(".likers-panel")).toContainText("@listener_b");
 
@@ -255,6 +256,7 @@ test.describe("New Yappify UI end-to-end flows", () => {
   test("Feed is the landing view and allows recording with metadata", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Feed", exact: true })).toBeVisible();
     await expect(page.getByRole("tab", { name: "List" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "All Clips" })).toHaveCount(0);
 
     await registerViaUi(page, "rec_publisher", "Recorder User");
 
@@ -277,7 +279,6 @@ test.describe("New Yappify UI end-to-end flows", () => {
 
     // Return to the feed: the new clip shows there, and the removed dashboard cards stay gone
     await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Feed", exact: true }).click();
-    await page.getByRole("tab", { name: "All Clips" }).click();
     await expect(page.getByRole("heading", { name: "Live Mic Take" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Creators", exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Trending Tags", exact: true })).toHaveCount(0);

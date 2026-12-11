@@ -2289,3 +2289,44 @@ risk:
 - Renaming or re-ordering elements later will invalidate the selectors in the JSON.
 
 commit: `Task 26 (design audit): cut four redundant elements from the feed`.
+
+## Entry 95
+
+artifact: Feed rebuilt as a plain list of audio cards, plus like support for logged-out visitors.
+
+- `frontend/src/components/FeedView.tsx`: the All Clips panel and its two filter chips are gone; the feed is one chronological list of cards, page size 10, appending the next page from an `IntersectionObserver` sentinel (240 px root margin) and printing an end-of-feed line.
+- `frontend/src/components/ClipCard.tsx`: oof-style card — inline native `<audio controls preload="none" src={clip.audioUrl}>` replaces the "Load & Play Audio" gate, duration/format/size stay in the meta row, and the like control is a heart-icon pill with `aria-pressed` and a live count.
+- `frontend/src/likes/ephemeral.ts`, `frontend/src/context/EphemeralLikesContext.tsx`: browser-local likes for logged-out visitors, stored as `LikeResponse` records with the reserved negative id and keyed by `(clipId, userId)`; converted with one bulk import and then purged on sign-in.
+- `frontend/src/data/api.ts` (`importLikes`), `frontend/src/App.tsx` (provider mount), `frontend/src/components/SwipeFeedPlayer.tsx` (swipe deck honours ephemeral likes too), `frontend/src/styles/app.css` (feed/card/like styles), `frontend/src/vite-env.d.ts` (`VITE_EPHEMERAL_USER_ID`).
+- Backend: `config.get_ephemeral_user_id()` (`YAPPIFY_EPHEMERAL_USER_ID`, default `-1`, refuses `>= 1`), `db._reject_ephemeral_like_owner` + `db.import_likes`, `POST /api/likes/import`, `LikeImportRequest`/`LikeImportResponse`, `docs/backend-design.md` §11 amendment, regenerated `docs/openapi.json`.
+- New tests: `backend/tests/unit/test_ephemeral_likes.py`, `frontend/tests/integration/ephemeral-likes.integration.spec.ts`. Changed: `frontend/tests/integration/new-ui.integration.spec.ts`, `backend/tests/unit/test_openapi_contract.py`.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-11. Chromium at 1280×900 against the isolated stack for the visual pass.
+
+prompts: operator: "Instead of the 'all clips' card we should just have a list of audio clips cards similar to the oof one. If we had a large number of clips … infinite scroll. The number of likes and a like button with an icon should also be available on the cards. We also need to rework the backend to add support for likes. Likes from someone not logged in should be ephemerally persisted on the frontend client … A particular like can be identified by the id of the clip and the id of the user that liked the clip. The ephemeral like should have the same shape as a real like, with some specific userid that is identical for all ephemeral likes. The id … should be an environment variable that is persisted and doesn't change. There should be an invariant that the backend server never stores a like with that user id. Additionally, every stored like with an ephemeral id on the client should be converted upon log in to the logged in user and the ephemeral form … should be purged." Then: "Please follow a full dev cycle for this change btw".
+
+review:
+- Likes already existed in the team backend (`likes` table, `POST/GET/DELETE /api/clips/{clipId}/likes`, idempotent 409), so the backend work was the invariant and the conversion path, not new CRUD.
+- `INV-L1` is structural before it is a guard: `X-User-Id` parsing rejects ids below 1, `likes.user_id` has an FK to `users`, and `db.create_like`/`db.import_likes` refuse the reserved id with `403 FORBIDDEN`. The configured value is also validated at read time, so an env mistake cannot point at a real account.
+- Range support on `GET /api/clips/{clipId}/audio` was implemented and then **reverted**: the frozen suite (`tests/api/test_ac01_ac07_audio.py`) pins "full 200 even when a Range header is sent", and AGENTS.md forbids editing it to fit new code. The card therefore uses `preload="none"` — no card fetches audio until the listener presses play, and duration comes from `durationSeconds`.
+- Guest likes never reach the network: the count shown is the server total plus the one local like, and the conversion import is the only write, once per sign-in.
+- A failed import keeps the browser records and reports it, so a dropped sign-in cannot silently discard a like; the guard ref is reset to allow a retry.
+- Login conversion is covered end to end: the spec asserts the backend has 0 likes before sign-in, `POST /api/likes/import` 200 after, `userId` equal to the signed-in account, the storage key null, and a single count on the signed-in card.
+
+checks:
+- `cd frontend && npm test` -> 34 passed (1.1m), including the new ephemeral-like integration flow.
+- `cd frontend && npm run build` -> exit 0, 353.75 kB (135.82 kB gzip).
+- `cd backend && .venv/bin/python -m pytest` -> 86 passed (was 82; +4 new).
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed (frozen suite unchanged).
+- Chromium at 1280×900 with 12 seeded clips: 10 cards rendered, guest like flipped the pill to "Liked 1" with `aria-pressed=true`, scrolling loaded page 2 (12 cards) and showed the end-of-feed line; the isolated backend logged `GET /api/clips?page=2&pageSize=10`.
+
+evidence: `frontend/src/components/ClipCard.tsx`, `frontend/src/components/FeedView.tsx`, `frontend/src/likes/ephemeral.ts`, `backend/app/db.py` (`_reject_ephemeral_like_owner`, `import_likes`); `docs/backend-design.md` §11 "Ephemeral likes".
+
+risk:
+- `preload="none"` means a card's native player shows `0:00` until first play; the duration is still visible in the meta row. Restoring byte ranges would need a ratified change to the frozen E8 contract.
+- Like counts stay N+1 per card (`GET /clips/{id}/likes`), unchanged from the previous feed; a clip-list `likeCount` field would be an additive contract change that was not approved here.
+- `YAPPIFY_EPHEMERAL_USER_ID` / `VITE_EPHEMERAL_USER_ID` are documented in `backend-design.md` but **not** added to `.env.example`, which is a protected file. Both sides default to `-1`, so they agree without configuration; change them only in pairs.
+- Ephemeral records live in `localStorage`, so another browser or a cleared profile loses them before sign-in.
+- `README.md` still describes the previous like behaviour; it is protected and was not touched.
+
+commit: `Task 26: make the feed a card list with ephemeral likes`.

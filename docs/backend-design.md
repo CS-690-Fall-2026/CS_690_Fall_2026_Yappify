@@ -496,3 +496,53 @@ as the historical record of the shipped v1 contract; they were not rewritten.
 `docs/openapi.json` is regenerated from `app.openapi()` and re-pinned by
 `backend/tests/unit/test_openapi_contract.py` (that pin was deleted on the source branch and is
 restored here).
+
+### Ephemeral likes for logged-out visitors (2026-12-11)
+
+Lets an unauthenticated visitor like clips without creating an account, while keeping the backend
+free of orphan rows.
+
+**Reserved identity**
+
+- One id, from the environment and stable across runs: `YAPPIFY_EPHEMERAL_USER_ID` (backend) and
+  `VITE_EPHEMERAL_USER_ID` (client, baked at build). Both default to `-1`.
+- The value **must be below 1**. `config.get_ephemeral_user_id()` raises on a non-integer or a value
+  `>= 1`, so a misconfiguration cannot name a real account (`users.id` starts at 1).
+- `INV-L1`: the backend never stores a like owned by this id. Three independent barriers: the
+  `X-User-Id` parser rejects anything below 1 (`401`), `likes.user_id` has a foreign key to `users`
+  so no such row can exist, and `db.create_like` / `db.import_likes` refuse the id explicitly
+  (`403 FORBIDDEN`, "Ephemeral user ids cannot own stored likes.").
+
+**Client store**
+
+- `localStorage["yappify_ephemeral_likes_v1"]` holds records in exactly the server's `LikeResponse`
+  shape: `{id, userId, clipId, createdAt}`. `userId` is the reserved id and `id` is a synthetic
+  negative integer, so a record can never be confused with a stored like.
+- A like is identified by `(clipId, userId)`, so a clip appears at most once.
+- Nothing is sent to the backend while the visitor is logged out; the card shows the server count
+  plus one local like.
+
+**Conversion on sign-in**
+
+- `POST /api/likes/import` — body `{clipIds: ["clip-1", ...]}` (1–200 entries), `X-User-Id`
+  required. One atomic transaction; already-liked clips and unknown clip ids are counted as
+  `skipped`, so the call is idempotent. Returns `{imported, skipped, likes[]}` (`200`).
+  Errors: `401` missing/unknown user, `403` ephemeral id, `422` malformed body.
+- The client imports its stored clips once per user, then purges the store. A failed import keeps
+  the records and reports the failure, so a crashed sign-in never drops a like.
+
+**Audio delivery unchanged**
+
+- `GET /api/clips/{clipId}/audio` still ignores `Range` and returns the complete body with `200`
+  (§5, E8). Clip cards therefore render a native player with `preload="none"`: no card fetches audio
+  until the listener presses play, and the card's duration comes from `durationSeconds`.
+
+**Test impact (auditable)**
+
+- No assertion in `tests/api/` changed; the frozen suite stays 75/75 (including the "Range ignored"
+  case in `test_ac01_ac07_audio.py`).
+- New: `backend/tests/unit/test_ephemeral_likes.py` (config validation, `create_like` refusal,
+  import idempotency, auth/malformed-body guards) and
+  `frontend/tests/integration/ephemeral-likes.integration.spec.ts` (guest like, reload persistence,
+  no backend write, conversion and purge on sign-in).
+- `docs/openapi.json` regenerated and re-pinned (`/api/likes/import` added).

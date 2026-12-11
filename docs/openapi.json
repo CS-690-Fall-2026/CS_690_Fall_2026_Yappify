@@ -348,6 +348,57 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "LikeImportRequest": {
+        "additionalProperties": false,
+        "description": "Request body for importing client-held likes after sign-in.",
+        "properties": {
+          "clipIds": {
+            "description": "Clip identifiers (clip-<positive_int>) whose likes client held while logged out.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Clipids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clipIds"
+        ],
+        "title": "LikeImportRequest",
+        "type": "object"
+      },
+      "LikeImportResponse": {
+        "additionalProperties": false,
+        "description": "Result of importing client-held likes.",
+        "properties": {
+          "imported": {
+            "minimum": 0.0,
+            "title": "Imported",
+            "type": "integer"
+          },
+          "likes": {
+            "items": {
+              "$ref": "#/components/schemas/LikeResponse"
+            },
+            "title": "Likes",
+            "type": "array"
+          },
+          "skipped": {
+            "minimum": 0.0,
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported",
+          "skipped",
+          "likes"
+        ],
+        "title": "LikeImportResponse",
+        "type": "object"
+      },
       "LikeResponse": {
         "additionalProperties": false,
         "description": "Like representation.",
@@ -1959,6 +2010,98 @@
         "summary": "Get Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/likes/import": {
+      "post": {
+        "description": "Store likes a client held while logged out, idempotently, for the current user.",
+        "operationId": "import_likes_api_likes_import_post",
+        "parameters": [
+          {
+            "description": "Authenticated user ID (positive integer).",
+            "in": "header",
+            "name": "X-User-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Authenticated user ID (positive integer).",
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LikeImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeImportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid X-User-Id header"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Ephemeral user id cannot own stored likes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Storage or internal error"
+          }
+        },
+        "summary": "Import Likes",
+        "tags": [
+          "likes"
         ]
       }
     },

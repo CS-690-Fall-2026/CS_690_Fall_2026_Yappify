@@ -16,6 +16,7 @@ from app.config import (
     MOCK_USER_DISPLAY_NAME,
     MOCK_USER_ID,
     MOCK_USER_USERNAME,
+    get_ephemeral_user_id,
 )
 from app.errors import ApiError
 
@@ -1307,6 +1308,16 @@ def delete_comment(
             raise
 
 
+def _reject_ephemeral_like_owner(user_id: int) -> None:
+    """Enforce INV-L1: the backend never stores a like owned by the ephemeral user id."""
+    if user_id == get_ephemeral_user_id():
+        raise ApiError(
+            "FORBIDDEN",
+            403,
+            message="Ephemeral user ids cannot own stored likes.",
+        )
+
+
 def create_like(
     db_path: Path,
     *,
@@ -1314,6 +1325,7 @@ def create_like(
     clip_id: int,
 ) -> LikeRecord:
     """Like a clip on behalf of user_id."""
+    _reject_ephemeral_like_owner(user_id)
     created_at = _utc_now_iso()
     with _open_connection(db_path) as conn:
         conn.execute("BEGIN IMMEDIATE;")
@@ -1346,6 +1358,62 @@ def create_like(
                 raise ApiError("STORAGE_FAILED", 500)
             conn.execute("COMMIT;")
             return _row_to_like_record(row)
+        except Exception:
+            _rollback_quietly(conn)
+            raise
+
+
+def import_likes(
+    db_path: Path,
+    *,
+    user_id: int,
+    clip_ids: list[int],
+) -> tuple[list[LikeRecord], int]:
+    """Idempotently store likes for user_id across many clips in one transaction.
+
+    Returns the likes that were created plus the number of entries skipped because
+    the clip is unknown or the user had already liked it.
+    """
+    _reject_ephemeral_like_owner(user_id)
+    created_at = _utc_now_iso()
+    created: list[LikeRecord] = []
+    skipped = 0
+    # De-duplicate before opening the transaction so a repeated id cannot look like a conflict.
+    unique_ids = list(dict.fromkeys(clip_ids))
+
+    with _open_connection(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            for clip_id in unique_ids:
+                clip_row = conn.execute(
+                    "SELECT 1 FROM clips WHERE id = ? AND source = 'clip'", (clip_id,)
+                ).fetchone()
+                if clip_row is None:
+                    skipped += 1
+                    continue
+                existing = conn.execute(
+                    "SELECT 1 FROM likes WHERE user_id = ? AND clip_id = ?",
+                    (user_id, clip_id),
+                ).fetchone()
+                if existing is not None:
+                    skipped += 1
+                    continue
+                cursor = conn.execute(
+                    "INSERT INTO likes (user_id, clip_id, created_at) VALUES (?, ?, ?)",
+                    (user_id, clip_id, created_at),
+                )
+                new_id = cursor.lastrowid
+                if new_id is None:
+                    raise ApiError("STORAGE_FAILED", 500)
+                row = conn.execute(
+                    "SELECT id, user_id, clip_id, created_at FROM likes WHERE id = ?",
+                    (new_id,),
+                ).fetchone()
+                if row is None:
+                    raise ApiError("STORAGE_FAILED", 500)
+                created.append(_row_to_like_record(row))
+            conn.execute("COMMIT;")
+            return created, skipped
         except Exception:
             _rollback_quietly(conn)
             raise

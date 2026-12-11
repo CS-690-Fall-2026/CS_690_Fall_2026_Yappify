@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any, Generic, Literal, TypeVar
 
@@ -240,6 +241,33 @@ class LikeResponse(CamelModel):
     user_id: int = Field(ge=1)
     clip_id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
     created_at: datetime
+
+
+class LikeImportRequest(CamelModel):
+    """Request body for importing client-held likes after sign-in."""
+
+    clip_ids: list[str] = Field(
+        min_length=1,
+        max_length=200,
+        description="Clip identifiers (clip-<positive_int>) whose likes client held while logged out.",
+    )
+
+    @field_validator("clip_ids")
+    @classmethod
+    def _validate_clip_ids(cls, value: list[str]) -> list[str]:
+        pattern = re.compile(r"^clip-[1-9][0-9]*$")
+        for clip_id in value:
+            if not pattern.fullmatch(clip_id):
+                raise ValueError(f"Invalid clip id {clip_id!r}; expected clip-<positive_int>.")
+        return value
+
+
+class LikeImportResponse(CamelModel):
+    """Result of importing client-held likes."""
+
+    imported: int = Field(ge=0)
+    skipped: int = Field(ge=0)
+    likes: list[LikeResponse]
 
 
 class PaginatedResponse(CamelModel, Generic[T]):

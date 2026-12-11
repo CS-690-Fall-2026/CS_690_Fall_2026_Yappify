@@ -18,6 +18,8 @@ from app.schemas import (
     CommentCreateRequest,
     CommentResponse,
     ErrorResponse,
+    LikeImportRequest,
+    LikeImportResponse,
     LikeResponse,
     PaginatedResponse,
 )
@@ -310,3 +312,41 @@ def unlike_clip(
         clip_id=numeric_clip_id,
     )
     return Response(status_code=204)
+
+
+@likes_router.post(
+    "/likes/import",
+    response_model=LikeImportResponse,
+    responses={
+        401: {"model": ErrorResponse, "description": "Missing or invalid X-User-Id header"},
+        403: {"model": ErrorResponse, "description": "Ephemeral user id cannot own stored likes"},
+        422: {"model": ErrorResponse, "description": "Validation error"},
+        500: {"model": ErrorResponse, "description": "Storage or internal error"},
+    },
+)
+def import_likes(
+    request: Request,
+    payload: LikeImportRequest,
+    current_user: UserRecord = Depends(require_current_user),
+) -> JSONResponse:
+    """Store likes a client held while logged out, idempotently, for the current user."""
+    numeric_ids: list[int] = []
+    for clip_id in payload.clip_ids:
+        numeric_id = db.parse_clip_id(clip_id)
+        if numeric_id is not None:
+            numeric_ids.append(numeric_id)
+
+    created, skipped = db.import_likes(
+        request.app.state.db_path,
+        user_id=current_user.id,
+        clip_ids=numeric_ids,
+    )
+    response = LikeImportResponse(
+        imported=len(created),
+        skipped=skipped,
+        likes=[_like_to_response(record) for record in created],
+    )
+    return JSONResponse(
+        status_code=200,
+        content=response.model_dump(mode="json", by_alias=True),
+    )

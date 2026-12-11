@@ -8,6 +8,7 @@ import { SearchView } from "./components/SearchView";
 import { UserProfileView } from "./components/UserProfileView";
 import { AlertProvider } from "./context/AlertContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { EphemeralLikesProvider } from "./context/EphemeralLikesContext";
 
 type AppTab = "feed" | "publish" | "my-clips" | "search" | "profile" | "account";
 
@@ -159,7 +160,9 @@ export const App: React.FC = () => {
   return (
     <AlertProvider>
       <AuthProvider>
-        <AppShell />
+        <EphemeralLikesProvider>
+          <AppShell />
+        </EphemeralLikesProvider>
       </AuthProvider>
     </AlertProvider>
   );

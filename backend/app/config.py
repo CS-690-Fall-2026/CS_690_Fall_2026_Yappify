@@ -33,6 +33,33 @@ DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 
 
+# Ephemeral (logged-out) like identity. Client-side only: docs/backend-design.md
+# §11 (Ephemeral likes) forbids storing a like for this id. Values below 1 can never identify a
+# `users` row, and the X-User-Id parser rejects anything below 1, so the guard in
+# `db.create_like` is defence in depth rather than the only barrier.
+DEFAULT_EPHEMERAL_USER_ID = -1
+EPHEMERAL_USER_ID_ENV = "YAPPIFY_EPHEMERAL_USER_ID"
+
+
+def get_ephemeral_user_id() -> int:
+    """Return the client-only ephemeral user id, honoring YAPPIFY_EPHEMERAL_USER_ID."""
+    raw = os.environ.get(EPHEMERAL_USER_ID_ENV, "").strip()
+    if not raw:
+        return DEFAULT_EPHEMERAL_USER_ID
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise RuntimeError(
+            f"{EPHEMERAL_USER_ID_ENV} must be an integer, got {raw!r}"
+        ) from exc
+    if value >= 1:
+        raise RuntimeError(
+            f"{EPHEMERAL_USER_ID_ENV} must be below 1 so it can never identify a real "
+            f"user, got {value}"
+        )
+    return value
+
+
 def get_db_path() -> Path:
     """Resolve the SQLite database path from YAPPIFY_DB_PATH or the default location."""
     raw = os.environ.get("YAPPIFY_DB_PATH", "").strip()

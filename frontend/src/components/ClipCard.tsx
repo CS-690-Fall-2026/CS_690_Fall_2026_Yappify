@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAlerts } from "../context/AlertContext";
 import { useAuth } from "../context/AuthContext";
+import { useEphemeralLikes } from "../context/EphemeralLikesContext";
 import {
   deleteClip,
-  fetchAudioBlob,
   formatApiError,
   likeClip,
   listClipComments,
@@ -23,6 +23,42 @@ export interface ClipCardProps {
   onDeleted?: (clipId: string) => void;
 }
 
+const HeartIcon: React.FC<{ filled: boolean }> = ({ filled }) => (
+  <svg
+    className="icon"
+    viewBox="0 0 24 24"
+    width="18"
+    height="18"
+    aria-hidden="true"
+    focusable="false"
+    fill={filled ? "currentColor" : "none"}
+    stroke="currentColor"
+    strokeWidth={filled ? 0 : 2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M20.8 5.6a5.1 5.1 0 0 0-7.2 0L12 7.2l-1.6-1.6a5.1 5.1 0 1 0-7.2 7.2l1.6 1.6L12 21.4l7.2-7.2 1.6-1.6a5.1 5.1 0 0 0 0-7.2z" />
+  </svg>
+);
+
+const CommentIcon: React.FC = () => (
+  <svg
+    className="icon"
+    viewBox="0 0 24 24"
+    width="18"
+    height="18"
+    aria-hidden="true"
+    focusable="false"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-3.4-.6L3 21l1.7-4.2a8.1 8.1 0 0 1-1.2-4.3 8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 8.5 8.4z" />
+  </svg>
+);
+
 export const ClipCard: React.FC<ClipCardProps> = ({
   clip,
   onSelectUser,
@@ -30,17 +66,14 @@ export const ClipCard: React.FC<ClipCardProps> = ({
   onDeleted,
 }) => {
   const { currentUser, usersById, followingIds, ensureUsersLoaded, toggleFollow } = useAuth();
-  const { showSuccess, showError } = useAlerts();
+  const ephemeralLikes = useEphemeralLikes();
+  const { showSuccess, showError, showInfo } = useAlerts();
 
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [audioLoading, setAudioLoading] = useState(false);
-  const [audioError, setAudioError] = useState<string | null>(null);
-
-  const [likesTotal, setLikesTotal] = useState(0);
-  const [likedByMe, setLikedByMe] = useState(false);
+  const [audioFailed, setAudioFailed] = useState(false);
+  const [serverLikesTotal, setServerLikesTotal] = useState(0);
+  const [serverLikedByMe, setServerLikedByMe] = useState(false);
   const [likesPreview, setLikesPreview] = useState<LikeResponse[]>([]);
   const [showLikers, setShowLikers] = useState(false);
-
   const [commentsTotal, setCommentsTotal] = useState(0);
   const [showComments, setShowComments] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
@@ -51,16 +84,20 @@ export const ClipCard: React.FC<ClipCardProps> = ({
   const isFollowing = followingIds.has(clip.userId);
   const tags = extractTags(clip.description);
 
+  const ephemeralLiked = ephemeralLikes.isLiked(clip.id);
+  const likedByMe = currentUser ? serverLikedByMe : ephemeralLiked;
+  const likesTotal = serverLikesTotal + (!currentUser && ephemeralLiked ? 1 : 0);
+
   const loadInteractions = useCallback(async () => {
     try {
       const [likesRes, commentsRes] = await Promise.all([
         listClipLikes(clip.id, 1, 100),
         listClipComments(clip.id, 1, 1),
       ]);
-      setLikesTotal(likesRes.total);
+      setServerLikesTotal(likesRes.total);
       setLikesPreview(likesRes.items);
       setCommentsTotal(commentsRes.total);
-      setLikedByMe(
+      setServerLikedByMe(
         currentUser ? likesRes.items.some((like) => like.userId === currentUser.id) : false,
       );
       await ensureUsersLoaded([
@@ -76,32 +113,14 @@ export const ClipCard: React.FC<ClipCardProps> = ({
     void loadInteractions();
   }, [loadInteractions]);
 
-  useEffect(() => {
-    return () => {
-      if (audioUrl) URL.revokeObjectURL(audioUrl);
-    };
-  }, [audioUrl]);
-
-  const handleLoadAndPlay = async () => {
-    if (audioUrl) return;
-    setAudioLoading(true);
-    setAudioError(null);
-    try {
-      const blob = await fetchAudioBlob(clip.audioUrl);
-      const url = URL.createObjectURL(blob);
-      setAudioUrl(url);
-    } catch (err) {
-      const msg = formatApiError(err, "Could not load clip audio.");
-      setAudioError(msg);
-      showError(msg);
-    } finally {
-      setAudioLoading(false);
-    }
-  };
-
   const handleToggleLike = async () => {
     if (!currentUser) {
-      showError("Sign in to like clips.");
+      const liked = ephemeralLikes.toggle(clip.id);
+      showInfo(
+        liked
+          ? `Saved this like on this device. Sign in and it moves to your account.`
+          : "Removed the saved like.",
+      );
       return;
     }
     setBusyAction(true);
@@ -197,53 +216,42 @@ export const ClipCard: React.FC<ClipCardProps> = ({
         </div>
       )}
 
-      <div className="clip-meta-pills">
-        <span>{formatDuration(clip.durationSeconds)}</span>
-        <span>{clip.mimeType}</span>
-        <span>{formatBytes(clip.byteSize)}</span>
-        <span>{clip.fileName}</span>
-      </div>
-
       <div className="clip-player-box">
-        {!audioUrl ? (
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={audioLoading}
-            onClick={handleLoadAndPlay}
-          >
-            {audioLoading ? "Loading audio…" : "Load & Play Audio"}
-          </button>
+        {audioFailed ? (
+          <p className="inline-error" role="alert">
+            The audio for this clip could not be loaded.
+          </p>
         ) : (
-          <audio controls autoPlay src={audioUrl} />
+          <audio
+            controls
+            preload="none"
+            src={clip.audioUrl}
+            onError={() => setAudioFailed(true)}
+          />
         )}
-        {audioError && <p className="inline-error">{audioError}</p>}
-      </div>
-
-      {clip.transcript && (
-        <div className="transcript-box">
-          <button
-            type="button"
-            className="transcript-toggle"
-            aria-expanded={transcriptOpen}
-            onClick={() => setTranscriptOpen((prev) => !prev)}
-          >
-            <span>Transcript</span>
-            <span>{transcriptOpen ? "Hide ▲" : "Show ▼"}</span>
-          </button>
-          {transcriptOpen && <div className="transcript-content">{clip.transcript}</div>}
+        <div className="clip-meta-pills">
+          <span>{formatDuration(clip.durationSeconds)}</span>
+          <span>{clip.mimeType}</span>
+          <span>{formatBytes(clip.byteSize)}</span>
         </div>
-      )}
+      </div>
 
       <div className="clip-interactions-bar">
         <button
           type="button"
-          className={`btn btn-sm ${likedByMe ? "btn-liked" : "btn-secondary"}`}
+          className={`like-btn ${likedByMe ? "like-btn-active" : ""}`}
           aria-pressed={likedByMe}
+          aria-label={`${likedByMe ? "Liked" : "Like"} (${likesTotal} ${
+            likesTotal === 1 ? "like" : "likes"
+          }) for ${clip.title}`}
           disabled={busyAction}
-          onClick={handleToggleLike}
+          onClick={() => void handleToggleLike()}
         >
-          {likedByMe ? "♥ Liked" : "♡ Like"} ({likesTotal})
+          <HeartIcon filled={likedByMe} />
+          <span>{likedByMe ? "Liked" : "Like"}</span>
+          <span className="like-count" data-testid="like-count">
+            {likesTotal}
+          </span>
         </button>
 
         {likesTotal > 0 && (
@@ -259,11 +267,12 @@ export const ClipCard: React.FC<ClipCardProps> = ({
 
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="btn btn-secondary btn-sm btn-with-icon"
           aria-expanded={showComments}
           onClick={() => setShowComments((prev) => !prev)}
         >
-          💬 Comments ({commentsTotal})
+          <CommentIcon />
+          <span>Comments ({commentsTotal})</span>
         </button>
       </div>
 
@@ -288,6 +297,21 @@ export const ClipCard: React.FC<ClipCardProps> = ({
           {likesTotal > likesPreview.length && (
             <span className="muted"> and {likesTotal - likesPreview.length} more</span>
           )}
+        </div>
+      )}
+
+      {clip.transcript && (
+        <div className="transcript-box">
+          <button
+            type="button"
+            className="transcript-toggle"
+            aria-expanded={transcriptOpen}
+            onClick={() => setTranscriptOpen((prev) => !prev)}
+          >
+            <span>Transcript</span>
+            <span>{transcriptOpen ? "Hide ▲" : "Show ▼"}</span>
+          </button>
+          {transcriptOpen && <div className="transcript-content">{clip.transcript}</div>}
         </div>
       )}
 

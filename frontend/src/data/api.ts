@@ -542,6 +542,21 @@ export async function likeClip(clipId: string, authUserId: number): Promise<Like
   });
 }
 
+/** Import client-held (ephemeral) likes for the signed-in user (POST /api/likes/import). */
+export async function importLikes(
+  clipIds: readonly string[],
+  authUserId: number,
+): Promise<{ imported: number; skipped: number }> {
+  return apiJson<{ imported: number; skipped: number }>("/api/likes/import", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(authUserId),
+    },
+    body: JSON.stringify({ clipIds: [...clipIds] }),
+  });
+}
+
 /** Remove the authenticated user's like from a clip (DELETE /api/clips/{clipId}/likes). */
 export async function unlikeClip(clipId: string, authUserId: number): Promise<void> {
   await apiFetch(`/api/clips/${encodeURIComponent(clipId)}/likes`, {

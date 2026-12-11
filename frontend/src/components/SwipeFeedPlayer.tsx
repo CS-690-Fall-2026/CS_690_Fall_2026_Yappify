@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAlerts } from "../context/AlertContext";
 import { useAuth } from "../context/AuthContext";
+import { useEphemeralLikes } from "../context/EphemeralLikesContext";
 import {
   fetchAudioBlob,
   formatApiError,
@@ -30,7 +31,8 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
   onOpenUpload,
 }) => {
   const { currentUser, usersById, followingIds, ensureUsersLoaded, toggleFollow } = useAuth();
-  const { showSuccess, showError } = useAlerts();
+  const ephemeralLikes = useEphemeralLikes();
+  const { showSuccess, showError, showInfo } = useAlerts();
 
   const [clips, setClips] = useState<ClipResponse[]>([]);
   const [index, setIndex] = useState(0);
@@ -177,7 +179,12 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
   const handleToggleLike = async () => {
     if (!activeClip) return;
     if (!currentUser) {
-      showError("Sign in to like clips.");
+      const liked = ephemeralLikes.toggle(activeClip.id);
+      showInfo(
+        liked
+          ? "Saved this like on this device. Sign in and it moves to your account."
+          : "Removed the saved like.",
+      );
       return;
     }
     try {
@@ -259,6 +266,9 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
   const isOwner = currentUser?.id === activeClip.userId;
   const isFollowing = followingIds.has(activeClip.userId);
   const tags = extractTags(activeClip.description);
+  const ephemeralLiked = ephemeralLikes.isLiked(activeClip.id);
+  const shownLiked = currentUser ? likedByMe : ephemeralLiked;
+  const shownLikesTotal = likesTotal + (!currentUser && ephemeralLiked ? 1 : 0);
 
   return (
     <section className="panel" aria-label="Swipe feed">
@@ -408,11 +418,11 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
         <div className="clip-interactions-bar">
           <button
             type="button"
-            className={`btn btn-sm ${likedByMe ? "btn-liked" : "btn-secondary"}`}
-            aria-pressed={likedByMe}
+            className={`btn btn-sm ${shownLiked ? "btn-liked" : "btn-secondary"}`}
+            aria-pressed={shownLiked}
             onClick={() => void handleToggleLike()}
           >
-            {likedByMe ? "♥ Liked" : "♡ Like"} ({likesTotal})
+            {shownLiked ? "♥ Liked" : "♡ Like"} ({shownLikesTotal})
           </button>
           <button
             type="button"
