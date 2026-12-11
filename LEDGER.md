@@ -2232,3 +2232,30 @@ risk:
 - `README.md:84` and `README.md:130` still describe the old "Home, Feed, Swipe Feed" tab set. README is a protected file, so it was left untouched pending authorization.
 
 commit: `Task 25: make the feed the home surface and fold swipe into it`.
+
+## Entry 94
+
+artifact: `README.md` navigation text aligned with the folded feed (authorized edit to a protected file, limited to the three stale lines):
+- `README.md:84` — "tabbed shell: Home, Feed, Swipe Feed, Upload Clip, My Clips, Search and Profiles." → "tabbed shell: Feed, Upload Clip, My Clips, Search and Profiles. The feed is the landing view."
+- `README.md:94` — guest demo sample described as being "on Home" → "at the top of the Feed".
+- `README.md:130` — "**Swipe Feed** is a full-screen player…" → "**Feed → Swipe** opens the same clips as a full-screen swipe deck…".
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10.
+
+prompts: Entry 93 flagged the stale README lines and left them pending authorization; operator replied "Yes update those lines".
+
+review:
+- Only the three lines describing the removed tabs were touched; no other README content, command or contract text changed.
+- Every edited statement matches the shipped behaviour verified in Entry 93 (feed as landing view, demo card at the top of the feed, swipe as a feed view toggle).
+- `docs/`, `frontend/docs/`, `FINAL.md` and `MILESTONE2.md` were re-checked for the same stale names and contain none.
+
+checks:
+- `grep -n -i "Home\|Swipe Feed" README.md` -> only `$HOME` in the `YAPPIFY_DB_PATH` example remains.
+- No code changed, so the test gates were not re-run; Entry 93's results (frontend 33, backend 82, API 75, build exit 0) stand for the implementation.
+
+evidence: `README.md:84`, `:94`, `:130`.
+
+risk:
+- The README still calls the app a "tabbed shell"; accurate (five tabs), no material drift left.
+
+commit: `Task 25 (docs): align README navigation with the folded feed`.

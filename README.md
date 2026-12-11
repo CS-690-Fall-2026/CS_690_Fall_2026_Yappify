@@ -81,7 +81,7 @@ Open `http://localhost:5173`. Vite forwards every `/api` request to the backend 
 ## Try the story
 
 Start both servers as described above, then open `http://localhost:5173` in Chrome. The app is a
-tabbed shell: Home, Feed, Swipe Feed, Upload Clip, My Clips, Search and Profiles.
+tabbed shell: Feed, Upload Clip, My Clips, Search and Profiles. The feed is the landing view.
 
 ### Create an account first
 
@@ -91,7 +91,7 @@ in `localStorage` and sends it as `X-User-Id`. The seeded demo user is `demo_use
 
 ### Browse as a guest
 
-Logged-out visitors can read the feed and play the bundled demo clip on Home ("oof"); liking, commenting and publishing need an account. `frontend/src/assets/oof.ts` is a
+Logged-out visitors can read the feed and play the bundled demo clip at the top of the Feed ("oof"); liking, commenting and publishing need an account. `frontend/src/assets/oof.ts` is a
 generated, locally synthesized placeholder (`node frontend/scripts/make-oof.mjs`) — the original Roblox death sound is copyrighted. To use a licensed recording,
 point `OOF_DATA_URI` at a data URI built from that file (or swap the generator's
 output); the component reads only that constant.
@@ -127,7 +127,7 @@ limitation no longer applies.
 
 - **Feed** plays clips inline; each card has a like toggle with a persistent count and a comment
   thread where you can add and delete your own comments.
-- **Swipe Feed** is a full-screen player with a canvas visualizer and the transcript.
+- **Feed → Swipe** opens the same clips as a full-screen swipe deck with a canvas visualizer and the transcript.
 - **Search** matches titles, descriptions and `#tags`; **Profiles** shows a creator's clips and
   supports follow/unfollow with follower and following lists.
 
