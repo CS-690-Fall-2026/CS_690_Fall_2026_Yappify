@@ -60,6 +60,30 @@ scope — this is course-demo authentication, not production auth.
 3. **Ease of change.** All HTTP lives in `data/api.ts`; components never touch SQLite or URL
    strings directly. Adding a story means a router, a client function and a view.
 
+## Automatic transcription (S-11, optional)
+
+Design: `docs/design/S-11.md`, ADR 0003; API: `docs/design/S-11-api-contract-proposal.md` (proposed,
+awaiting team ratification into `docs/backend-design.md`).
+
+```
+save route (uploads / recordings / clips) ──COMMIT──► deps.notify_clip_saved ──► transcriptions row "pending"
+                                                                                     │ wake
+lifespan ─► TranscriptionService (app/transcription/service.py): one daemon worker thread
+              claim (token) ─► verify SHA-256 ─► audio.py: ffmpeg → bounded 16 kHz PCM
+              ─► engine.py: faster-whisper (lazy import, cached model) | fake.py (tests)
+              ─► fenced write (token + clip digest must still match)
+GET/POST /api/clips/{clipId}/transcription (app/api/transcriptions.py) ◄── TranscriptionPanel.tsx polls
+```
+
+- Off by default (`YAPPIFY_TRANSCRIPTION_ENGINE=off`): no worker, no jobs, status `disabled`. The
+  optional packages (`backend/requirements-transcription.txt`) are only needed when enabled.
+- The queue is the `transcriptions` table (one row per clip, `ON DELETE CASCADE`), so jobs survive
+  restarts: startup recovers orphaned `processing` rows, removes rows whose digest no longer matches,
+  and backfills clips without a row. No Redis or Celery.
+- The audio is only read; validation stays on the FFmpeg/FFprobe command line (PyAV is unused).
+- `db.py` serializes raw SQLite open/close calls because SQLite 3.51.0–3.51.1 can deadlock when one
+  thread opens the database while another closes it (fixed upstream in 3.51.2).
+
 ## Diagrams
 
 `docs/architecture.png` and `docs/architecture-slide.png` are the v1 milestone artifacts (single

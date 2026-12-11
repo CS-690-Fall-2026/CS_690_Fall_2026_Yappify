@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 
@@ -13,10 +14,15 @@ from app.api.interactions import comments_router, likes_router
 from app.api.recordings import router as recordings_router
 from app.api.system import router as system_router
 from app.api.system import test_router as test_system_router
+from app.api.transcriptions import router as transcriptions_router
+from app.api.transcriptions import test_router as test_transcriptions_router
 from app.api.uploads import router as uploads_router
 from app.api.users import router as users_router
 from app.config import Settings, load_settings
 from app.errors import error_response, register_exception_handlers
+from app.transcription import build_engine
+from app.transcription.fake import FakeEngine
+from app.transcription.service import TranscriptionService
 
 TEST_FAULT_HEADER = "X-Test-Fault"
 
@@ -29,6 +35,10 @@ OPENAPI_TAGS = [
     {"name": "uploads", "description": "Legacy single-slot unpublished upload endpoints (S-7)."},
     {"name": "recordings", "description": "Legacy single-slot unpublished recording endpoints (S-1)."},
     {"name": "system", "description": "Health check and mock current user endpoints."},
+    {
+        "name": "transcriptions",
+        "description": "Automatic speech-to-text transcription of clips (S-11, local faster-whisper).",
+    },
 ]
 
 
@@ -58,9 +68,24 @@ def _document_contract_exceptions(app: FastAPI) -> None:
         for path in ("/api/clips/{clipId}/audio", "/api/clips/{clipId}"):
             responses = paths.get(path, {}).get("get", {}).get("responses", {})
             responses.pop("422", None)
+        # S-11 T1/T2: a malformed clipId is 404 CLIP_NOT_FOUND, never 422.
+        for method in ("get", "post"):
+            responses = paths.get("/api/clips/{clipId}/transcription", {}).get(method, {}).get("responses", {})
+            responses.pop("422", None)
         return schema
 
     app.openapi = openapi_without_unreachable_422  # type: ignore[method-assign]
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """S-11: recover and start the transcription worker (only when enabled); stop it on shutdown."""
+    service: TranscriptionService = app.state.transcription
+    service.start()
+    try:
+        yield
+    finally:
+        service.stop()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -78,12 +103,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
+        lifespan=_lifespan,
     )
     app.state.settings = resolved_settings
     app.state.db_path = resolved_settings.db_path
 
     db.init_db(resolved_settings.db_path)
     seed.ensure_demo_content(resolved_settings.db_path)
+    app.state.transcription = TranscriptionService(resolved_settings, build_engine(resolved_settings))
     register_exception_handlers(app)
 
     # system_router must precede users_router so /api/users/me matches before /api/users/{userId}.
@@ -95,10 +122,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(likes_router)
     app.include_router(uploads_router)
     app.include_router(recordings_router)
+    app.include_router(transcriptions_router)
 
     if resolved_settings.test_mode:
         _register_test_fault_middleware(app)
         app.include_router(test_system_router)
+        if isinstance(app.state.transcription.engine, FakeEngine):
+            app.include_router(test_transcriptions_router)
 
     _document_contract_exceptions(app)
     return app

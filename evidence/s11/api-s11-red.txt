@@ -1,0 +1,495 @@
+FFFFFFFFFFFFFFFFF                                                        [100%]
+=================================== FAILURES ===================================
+________ test_ac11_recording_upload_and_published_clip_are_transcribed _________
+
+make_client = <function make_client.<locals>._factory at 0x1106a6980>
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_recording_upload_and_published_clip_are_transcribed(make_client, speech_wav):
+        client = make_client(FAKE_ENV)
+        rec = record(client, speech_wav)
+        up = upload(client, speech_wav)
+        pub = publish(client, speech_wav)
+    
+        # Save responses are unchanged by S-11: no transcription field is added.
+        assert "transcription" not in rec and "transcription" not in up
+        assert pub["transcript"] == "Creator typed this."  # creator transcript preserved, separate
+    
+        for clip in (rec, up, pub):
+>           body = wait_for(client, clip["id"], {"completed"})
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/api_s11/test_ac11_transcription.py:35: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x11049e660>
+clip_id = 'clip-1', statuses = {'completed'}, timeout = 20.0, user_id = None
+
+    def wait_for(
+        client: Any,
+        clip_id: str,
+        statuses: set[str] = TERMINAL,
+        *,
+        timeout: float = 20.0,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            resp = get_transcription(client, clip_id, user_id=user_id)
+>           assert resp.status_code == 200, resp.text
+E           AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E           assert 404 == 200
+E            +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:158: AssertionError
+__________ test_ac11_save_and_playback_do_not_wait_for_transcription ___________
+
+make_client = <function make_client.<locals>._factory at 0x1119aa980>
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_save_and_playback_do_not_wait_for_transcription(make_client, speech_wav):
+        client = make_client(FAKE_ENV)
+>       script(client, {"delaySeconds": 3})
+
+tests/api_s11/test_ac11_transcription.py:47: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x111913250>
+outcomes = ({'delaySeconds': 3},)
+
+    def script(client: Any, *outcomes: dict[str, Any]) -> None:
+        resp = client.post("/api/test/transcription-script", json={"outcomes": list(outcomes)})
+>       assert resp.status_code == 204, resp.text
+E       AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E       assert 404 == 204
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:138: AssertionError
+________ test_ac11_retry_failed_owner_only_and_conflict_when_not_failed ________
+
+make_client = <function make_client.<locals>._factory at 0x111ad2de0>
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_retry_failed_owner_only_and_conflict_when_not_failed(make_client, speech_wav):
+        client = make_client(FAKE_ENV)
+        other = client.post("/api/users", json={"username": "s11_other"})
+        assert other.status_code == 201, other.text
+        other_id = other.json()["id"]
+    
+>       script(client, {"failWith": "INFERENCE_FAILED"})
+
+tests/api_s11/test_ac11_transcription.py:67: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x1119f3b10>
+outcomes = ({'failWith': 'INFERENCE_FAILED'},)
+
+    def script(client: Any, *outcomes: dict[str, Any]) -> None:
+        resp = client.post("/api/test/transcription-script", json={"outcomes": list(outcomes)})
+>       assert resp.status_code == 204, resp.text
+E       AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E       assert 404 == 204
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:138: AssertionError
+_______________ test_ac11_silent_audio_completes_with_no_speech ________________
+
+make_client = <function make_client.<locals>._factory at 0x1119dfb00>
+silent_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00'
+
+    def test_ac11_silent_audio_completes_with_no_speech(make_client, silent_wav):
+        client = make_client(FAKE_ENV)
+        clip = upload(client, silent_wav, name="silence.wav")
+>       body = wait_for(client, clip["id"])
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/api_s11/test_ac11_transcription.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x1119e8640>
+clip_id = 'clip-1', statuses = {'completed', 'failed'}, timeout = 20.0
+user_id = None
+
+    def wait_for(
+        client: Any,
+        clip_id: str,
+        statuses: set[str] = TERMINAL,
+        *,
+        timeout: float = 20.0,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            resp = get_transcription(client, clip_id, user_id=user_id)
+>           assert resp.status_code == 200, resp.text
+E           AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E           assert 404 == 200
+E            +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:158: AssertionError
+____________________ test_ac11_language_detected_and_stored ____________________
+
+make_client = <function make_client.<locals>._factory at 0x111afa980>
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_language_detected_and_stored(make_client, speech_wav):
+        client = make_client(FAKE_ENV)
+>       script(client, {"text": "Bonjour tout le monde.", "language": "fr", "languageProbability": 0.97})
+
+tests/api_s11/test_ac11_transcription.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x11185eea0>
+outcomes = ({'text': 'Bonjour tout le monde.', 'language': 'fr', 'languageProbability': 0.97},)
+
+    def script(client: Any, *outcomes: dict[str, Any]) -> None:
+        resp = client.post("/api/test/transcription-script", json={"outcomes": list(outcomes)})
+>       assert resp.status_code == 204, resp.text
+E       AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E       assert 404 == 204
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:138: AssertionError
+___________ test_ac11_replacement_and_deletion_remove_transcription ____________
+
+make_client = <function make_client.<locals>._factory at 0x1119a9d00>
+db_path = PosixPath('/private/var/folders/t9/rjxks7xs40ldxfcprr7rmvc40000gn/T/pytest-of-joshuageorge/pytest-12/test_ac11_replacement_and_dele0/s11.db')
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+other_wav = b'RIFF$\xfa\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00\xfa\x00\...3\'\xd1\x1f\xef\x15\x95\n\x88\xfe\x92\xf2\x83\xe7\x16\xde\xed\xd6\x82\xd2"\xd1\xe3\xd2\xa8\xd7\x1e\xdf\xc7\xe8\xfd\xf3'
+
+    def test_ac11_replacement_and_deletion_remove_transcription(make_client, db_path, speech_wav, other_wav):
+        client = make_client(FAKE_ENV)
+        first = upload(client, speech_wav)
+>       wait_for(client, first["id"])
+
+tests/api_s11/test_ac11_transcription.py:115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x111b895b0>
+clip_id = 'clip-1', statuses = {'completed', 'failed'}, timeout = 20.0
+user_id = None
+
+    def wait_for(
+        client: Any,
+        clip_id: str,
+        statuses: set[str] = TERMINAL,
+        *,
+        timeout: float = 20.0,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            resp = get_transcription(client, clip_id, user_id=user_id)
+>           assert resp.status_code == 200, resp.text
+E           AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E           assert 404 == 200
+E            +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:158: AssertionError
+_____________ test_ac11_late_result_for_replaced_clip_is_discarded _____________
+
+make_client = <function make_client.<locals>._factory at 0x111c63f60>
+db_path = PosixPath('/private/var/folders/t9/rjxks7xs40ldxfcprr7rmvc40000gn/T/pytest-of-joshuageorge/pytest-12/test_ac11_late_result_for_repl0/s11.db')
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+other_wav = b'RIFF$\xfa\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00\xfa\x00\...3\'\xd1\x1f\xef\x15\x95\n\x88\xfe\x92\xf2\x83\xe7\x16\xde\xed\xd6\x82\xd2"\xd1\xe3\xd2\xa8\xd7\x1e\xdf\xc7\xe8\xfd\xf3'
+
+    def test_ac11_late_result_for_replaced_clip_is_discarded(make_client, db_path, speech_wav, other_wav):
+        client = make_client(FAKE_ENV)
+>       script(client, {"text": "OLD CLIP TEXT", "delaySeconds": 1.5})
+
+tests/api_s11/test_ac11_transcription.py:134: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x111bc5590>
+outcomes = ({'text': 'OLD CLIP TEXT', 'delaySeconds': 1.5},)
+
+    def script(client: Any, *outcomes: dict[str, Any]) -> None:
+        resp = client.post("/api/test/transcription-script", json={"outcomes": list(outcomes)})
+>       assert resp.status_code == 204, resp.text
+E       AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E       assert 404 == 204
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:138: AssertionError
+________________ test_ac11_failures_leave_clip_and_audio_intact ________________
+
+make_client = <function make_client.<locals>._factory at 0x111df94e0>
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_failures_leave_clip_and_audio_intact(make_client, speech_wav):
+        client = make_client(FAKE_ENV)
+        for code in ("ENGINE_UNAVAILABLE", "AUDIO_DECODE_FAILED", "TIMEOUT", "INFERENCE_FAILED"):
+>           script(client, {"failWith": code})
+
+tests/api_s11/test_ac11_transcription.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x111dd6e00>
+outcomes = ({'failWith': 'ENGINE_UNAVAILABLE'},)
+
+    def script(client: Any, *outcomes: dict[str, Any]) -> None:
+        resp = client.post("/api/test/transcription-script", json={"outcomes": list(outcomes)})
+>       assert resp.status_code == 204, resp.text
+E       AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E       assert 404 == 204
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:138: AssertionError
+__________________ test_ac11_worker_never_writes_clips_table ___________________
+
+make_client = <function make_client.<locals>._factory at 0x111dfa340>
+db_path = PosixPath('/private/var/folders/t9/rjxks7xs40ldxfcprr7rmvc40000gn/T/pytest-of-joshuageorge/pytest-12/test_ac11_worker_never_writes_0/s11.db')
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_worker_never_writes_clips_table(make_client, db_path, speech_wav):
+        client = make_client(FAKE_ENV)
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                "CREATE TRIGGER s11_no_clip_update BEFORE UPDATE ON clips "
+                "BEGIN SELECT RAISE(ABORT, 'worker wrote clips'); END;"
+            )
+        clip = record(client, speech_wav)
+>       body = wait_for(client, clip["id"])
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/api_s11/test_ac11_transcription.py:169: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x111dd7bd0>
+clip_id = 'clip-1', statuses = {'completed', 'failed'}, timeout = 20.0
+user_id = None
+
+    def wait_for(
+        client: Any,
+        clip_id: str,
+        statuses: set[str] = TERMINAL,
+        *,
+        timeout: float = 20.0,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            resp = get_transcription(client, clip_id, user_id=user_id)
+>           assert resp.status_code == 200, resp.text
+E           AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E           assert 404 == 200
+E            +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:158: AssertionError
+___________ test_ac11_disabled_reports_disabled_and_rejects_request ____________
+
+make_client = <function make_client.<locals>._factory at 0x111afaf20>
+db_path = PosixPath('/private/var/folders/t9/rjxks7xs40ldxfcprr7rmvc40000gn/T/pytest-of-joshuageorge/pytest-12/test_ac11_disabled_reports_dis0/s11.db')
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_disabled_reports_disabled_and_rejects_request(make_client, db_path, speech_wav):
+        client = make_client()  # engine off by default
+        clip = publish(client, speech_wav)
+        body = get_transcription(client, clip["id"]).json()
+>       assert_transcription_shape(body, clip["id"])
+
+tests/api_s11/test_ac11_transcription.py:178: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+body = {'error': {'code': 'CLIP_NOT_FOUND', 'message': 'The audio file could not be loaded. Please try again.', 'details': None}}
+clip_id = 'clip-1'
+
+    def assert_transcription_shape(body: dict[str, Any], clip_id: str) -> None:
+>       assert set(body) == TRANSCRIPTION_KEYS
+E       AssertionError: assert {'error'} == {'attempts', ...ability', ...}
+E         
+E         Extra items in the right set:
+E         'languageProbability'
+E         'status'
+E         'language'
+E         'clipId'
+E         'model'...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/api_s11/conftest.py:167: AssertionError
+_____________ test_ac11_transcription_visibility_and_malformed_ids _____________
+
+make_client = <function make_client.<locals>._factory at 0x111afac00>
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_transcription_visibility_and_malformed_ids(make_client, speech_wav):
+        client = make_client(FAKE_ENV)
+        for bad in ("abc", "clip-0", "clip-01", "123"):
+            assert_error(get_transcription(client, bad), 404, "CLIP_NOT_FOUND")
+        other = client.post("/api/users", json={"username": "s11_viewer"}).json()["id"]
+        up = upload(client, speech_wav)  # slot clip of user 1: private to its owner, like E8
+        assert_error(get_transcription(client, up["id"], user_id=other), 404, "CLIP_NOT_FOUND")
+        pub = publish(client, speech_wav)  # published clip: visible to everyone
+>       assert get_transcription(client, pub["id"], user_id=other).status_code == 200
+E       AssertionError: assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+E        +    where <Response [404 Not Found]> = get_transcription(<starlette.testclient.TestClient object at 0x111e07f00>, 'clip-2', user_id=2)
+
+tests/api_s11/test_ac11_transcription.py:197: AssertionError
+____________________ test_ac11_reset_clears_transcriptions _____________________
+
+make_client = <function make_client.<locals>._factory at 0x111a67880>
+db_path = PosixPath('/private/var/folders/t9/rjxks7xs40ldxfcprr7rmvc40000gn/T/pytest-of-joshuageorge/pytest-12/test_ac11_reset_clears_transcr0/s11.db')
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_reset_clears_transcriptions(make_client, db_path, speech_wav):
+        client = make_client(FAKE_ENV)
+        clip = upload(client, speech_wav)
+>       wait_for(client, clip["id"])
+
+tests/api_s11/test_ac11_transcription.py:203: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x111c1b130>
+clip_id = 'clip-1', statuses = {'completed', 'failed'}, timeout = 20.0
+user_id = None
+
+    def wait_for(
+        client: Any,
+        clip_id: str,
+        statuses: set[str] = TERMINAL,
+        *,
+        timeout: float = 20.0,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            resp = get_transcription(client, clip_id, user_id=user_id)
+>           assert resp.status_code == 200, resp.text
+E           AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E           assert 404 == 200
+E            +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/conftest.py:158: AssertionError
+_______________ test_ac11_openapi_documents_transcription_routes _______________
+
+make_client = <function make_client.<locals>._factory at 0x111e75da0>
+
+    def test_ac11_openapi_documents_transcription_routes(make_client):
+        schema: dict[str, Any] = make_client().get("/openapi.json").json()
+        paths = schema["paths"]
+>       t = paths["/api/clips/{clipId}/transcription"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: '/api/clips/{clipId}/transcription'
+
+tests/api_s11/test_ac11_transcription.py:211: KeyError
+______________ test_ac11_completed_transcription_survives_restart ______________
+
+db_path = PosixPath('/private/var/folders/t9/rjxks7xs40ldxfcprr7rmvc40000gn/T/pytest-of-joshuageorge/pytest-12/test_ac11_completed_transcript0/s11.db')
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_completed_transcription_survives_restart(db_path, speech_wav):
+        with server(db_path, FAKE_ENV) as (client, _):
+            clip = _upload(client, speech_wav)
+>           before = _wait(client, clip["id"])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/api_s11/test_ac11_transcription_restart.py:98: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <httpx.Client object at 0x11180b8c0>, clip_id = 'clip-1'
+statuses = {'completed', 'failed'}, timeout = 20
+
+    def _wait(client: httpx.Client, clip_id: str, statuses: set[str] = TERMINAL, timeout: float = 20) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            resp = client.get(f"/api/clips/{clip_id}/transcription", headers={"X-User-Id": "1"})
+>           assert resp.status_code == 200, resp.text
+E           AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E           assert 404 == 200
+E            +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/test_ac11_transcription_restart.py:76: AssertionError
+________________ test_ac11_processing_job_recovered_after_kill _________________
+
+db_path = PosixPath('/private/var/folders/t9/rjxks7xs40ldxfcprr7rmvc40000gn/T/pytest-of-joshuageorge/pytest-12/test_ac11_processing_job_recov0/s11.db')
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_processing_job_recovered_after_kill(db_path, speech_wav):
+        with server(db_path, FAKE_ENV) as (client, proc):
+>           assert client.post(
+                "/api/test/transcription-script", json={"outcomes": [{"delaySeconds": 60}]}
+            ).status_code == 204
+E           AssertionError: assert 404 == 204
+E            +  where 404 = <Response [404 Not Found]>.status_code
+E            +    where <Response [404 Not Found]> = post('/api/test/transcription-script', json={'outcomes': [{'delaySeconds': 60}]})
+E            +      where post = <httpx.Client object at 0x111912990>.post
+
+tests/api_s11/test_ac11_transcription_restart.py:110: AssertionError
+___________________ test_ac11_max_attempts_marks_interrupted ___________________
+
+db_path = PosixPath('/private/var/folders/t9/rjxks7xs40ldxfcprr7rmvc40000gn/T/pytest-of-joshuageorge/pytest-12/test_ac11_max_attempts_marks_i0/s11.db')
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+
+    def test_ac11_max_attempts_marks_interrupted(db_path, speech_wav):
+        env = dict(FAKE_ENV, YAPPIFY_TRANSCRIPTION_MAX_ATTEMPTS="1")
+        with server(db_path, env) as (client, proc):
+            client.post("/api/test/transcription-script", json={"outcomes": [{"delaySeconds": 60}]})
+            clip = _upload(client, speech_wav)
+>           _wait(client, clip["id"], {"processing"})
+
+tests/api_s11/test_ac11_transcription_restart.py:129: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <httpx.Client object at 0x111911d10>, clip_id = 'clip-1'
+statuses = {'processing'}, timeout = 20
+
+    def _wait(client: httpx.Client, clip_id: str, statuses: set[str] = TERMINAL, timeout: float = 20) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            resp = client.get(f"/api/clips/{clip_id}/transcription", headers={"X-User-Id": "1"})
+>           assert resp.status_code == 200, resp.text
+E           AssertionError: {"error":{"code":"CLIP_NOT_FOUND","message":"The audio file could not be loaded. Please try again.","details":null}}
+E           assert 404 == 200
+E            +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/api_s11/test_ac11_transcription_restart.py:76: AssertionError
+___________ test_ac11_existing_clips_backfilled_with_bytes_unchanged ___________
+
+db_path = PosixPath('/private/var/folders/t9/rjxks7xs40ldxfcprr7rmvc40000gn/T/pytest-of-joshuageorge/pytest-12/test_ac11_existing_clips_backf0/s11.db')
+speech_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...xf6\xbf\xee\x83\xe7\x01\xe1k\xdb\xed\xd6\xa7\xd3\xb4\xd1"\xd1\xf5\xd1\'\xd4\xa8\xd7\\\xdc\x1f\xe2\xc7\xe8 \xf0\xf1\xf7'
+silent_wav = b'RIFF$w\x01\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00w\x01\x00\x0...00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00'
+
+    def test_ac11_existing_clips_backfilled_with_bytes_unchanged(db_path, speech_wav, silent_wav):
+        with server(db_path) as (client, _):  # transcription off: clips saved "before S-11"
+            up = _upload(client, speech_wav)
+            rec = client.post("/api/recordings", content=silent_wav, headers={"Content-Type": "audio/wav"}).json()
+            pub = client.post(
+                "/api/clips",
+                headers={"X-User-Id": "1"},
+                data={"title": "Old clip"},
+                files={"file": ("old.wav", speech_wav, "audio/wav")},
+            ).json()
+            for clip in (up, rec, pub):
+>               assert client.get(f"/api/clips/{clip['id']}/transcription").json()["status"] == "disabled"
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               KeyError: 'status'
+
+tests/api_s11/test_ac11_transcription_restart.py:150: KeyError
+=========================== short test summary info ============================
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_recording_upload_and_published_clip_are_transcribed
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_save_and_playback_do_not_wait_for_transcription
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_retry_failed_owner_only_and_conflict_when_not_failed
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_silent_audio_completes_with_no_speech
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_language_detected_and_stored
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_replacement_and_deletion_remove_transcription
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_late_result_for_replaced_clip_is_discarded
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_failures_leave_clip_and_audio_intact
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_worker_never_writes_clips_table
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_disabled_reports_disabled_and_rejects_request
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_transcription_visibility_and_malformed_ids
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_reset_clears_transcriptions
+FAILED tests/api_s11/test_ac11_transcription.py::test_ac11_openapi_documents_transcription_routes
+FAILED tests/api_s11/test_ac11_transcription_restart.py::test_ac11_completed_transcription_survives_restart
+FAILED tests/api_s11/test_ac11_transcription_restart.py::test_ac11_processing_job_recovered_after_kill
+FAILED tests/api_s11/test_ac11_transcription_restart.py::test_ac11_max_attempts_marks_interrupted
+FAILED tests/api_s11/test_ac11_transcription_restart.py::test_ac11_existing_clips_backfilled_with_bytes_unchanged
+17 failed in 5.47s

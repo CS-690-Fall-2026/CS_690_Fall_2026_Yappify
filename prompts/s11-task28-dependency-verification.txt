@@ -1,0 +1,45 @@
+# S-11 Task 28 (AC-11.13): faster-whisper dependency installation and compatibility verification prompts
+# Saved at the time of the task, verbatim. Only Claude Code's <pasted_content> wrapper was removed.
+# Date: 2026-12-11
+# Tool: Claude Code, model claude-opus-5-5. No subagents.
+# Three prompts, in order: (1) Task 28 request, (2) "continue" after an interrupted turn,
+# (3) commit approval.
+
+===== Prompt 1 — Task 28 request (2026-12-11) =====
+
+Task 27 is approved and complete. Proceed with Task 28 only: faster-whisper dependency installation and compatibility verification.
+
+**Requirements:**
+
+1. Verify that the current branch is feature/automatic-transcription, the working tree is clean, and HEAD is f66748f.
+2. Create backend/requirements-transcription.txt for the optional transcription dependencies.
+3. Identify and pin compatible faster-whisper dependency versions for Python 3.13.2 on macOS ARM64.
+4. Install the optional dependencies into backend/.venv without changing the existing backend/requirements.txt.
+5. Verify that faster-whisper and its dependencies can be imported successfully.
+6. Run pip check and identify any dependency conflicts.
+7. Create scripts/download_whisper_model.py to explicitly download the configurable Whisper model into a cache outside the repository.
+8. Verify that CPU int8 inference is supported.
+9. Run the existing backend, API acceptance, and frontend regression suites.
+10. Confirm that the existing application remains functional with transcription disabled.
+11. Document the installed versions, compatibility findings, commands, test results, and remaining risks.
+12. Preserve the prompts and create a new provenance ledger entry.
+
+Do not attempt to repair the retired characterization suite as part of this task. Record its existing failure status.
+
+Do not download the Whisper model yet, modify the authoritative API contract, implement transcription endpoints, change existing locked tests, or begin Task 29.
+
+Do not push anything. Present the changes and verification results before committing.
+
+===== Prompt 2 — continuation (2026-12-11) =====
+
+continue
+
+===== Prompt 3 — commit approval (2026-12-11) =====
+
+Approved. Commit the six Task 28 files using the proposed commit message on feature/automatic-transcription.
+
+Keep the AC-11.13 reference. Backfill the Task 27 commit SHA in Ledger Entry 95 if necessary.
+
+Verify the staged diff, confirm that protected files and locked tests remain unchanged, and report the final commit SHA and working tree status.
+
+Do not push anything or begin Task 29.

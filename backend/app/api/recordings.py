@@ -10,7 +10,7 @@ from starlette.requests import ClientDisconnect
 from app import audio_validation, db
 from app.config import MAX_RECORDING_BYTES
 from app.db import ClipRecord, UserRecord
-from app.deps import optional_current_user
+from app.deps import notify_clip_saved, optional_current_user
 from app.errors import ApiError
 from app.schemas import ErrorResponse, RecordingClipResponse
 
@@ -125,6 +125,7 @@ async def post_recording(
         audio=validated.data,
         expected_sha256=validated.sha256,
     )
+    notify_clip_saved(request, record.id)  # S-11: after commit; never raises
     payload = _record_to_recording_response(record)
     return JSONResponse(
         status_code=201,

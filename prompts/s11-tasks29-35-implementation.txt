@@ -1,0 +1,39 @@
+# S-11 Tasks 29–35: complete implementation of automatic transcription — prompt record
+# Saved at the time of the task, verbatim. Only Claude Code's <pasted_content> wrapper was removed.
+# Date: 2026-12-11
+# Tool: Claude Code, model claude-opus-5-5. No subagents.
+# Earlier S-11 prompts: prompts/s11-task27-transcription-design.txt, prompts/s11-task28-dependency-verification.txt.
+# Between Task 28 and this prompt, a standalone real-model experiment was requested and run outside the
+# repository (base model downloaded to the external Hugging Face cache); its results are recorded in
+# docs/design/S-11-dependency-verification.md (Task 35).
+
+===== Prompt — implement Tasks 29–35 (2026-12-11) =====
+
+Proceed with the complete implementation of S-11 automatic audio transcription in Yappify, following the existing approved design.
+
+Complete the remaining Tasks 29–35 without stopping for individual task approvals unless there is a significant architectural decision, destructive operation, or unresolved blocker.
+
+Requirements:
+- Automatically transcribe recorded, uploaded, and published audio clips using faster-whisper.
+- Use the multilingual base model with CPU int8 inference by default.
+- Ensure the implementation supports macOS, Windows, and Linux. Avoid hardcoded Mac-specific paths or dependencies. Use compatible platform-specific dependency versions where necessary.
+- Process transcriptions asynchronously without blocking audio playback or uploading.
+- Store transcripts persistently in SQLite.
+- Automatically transcribe existing saved clips when the feature is enabled.
+- Display automatic transcripts underneath their corresponding audio players.
+- Preserve manually entered transcripts.
+- Handle processing states, silent audio, failures, and retries.
+- Preserve existing application functionality and locked acceptance tests.
+- Add appropriate automated tests and perform real end-to-end verification using Whisper.
+- Update the API documentation, architecture documentation, and README with straightforward installation and startup instructions.
+- Clearly distinguish verified platform compatibility from untested platforms.
+
+Prioritize delivering a fully functional feature over extensive documentation and unnecessary complexity.
+
+Follow the existing repository rules and identify any required team approvals before modifying protected contracts or files.
+
+Work on feature/automatic-transcription. You may create logical commits as tasks are completed without requesting approval for every commit.
+
+Do not merge into main, modify the original v1.0 tag, or push changes until I review the completed feature.
+
+At completion, provide a concise summary of what was implemented, test results, known limitations, and instructions for running the application with transcription enabled.

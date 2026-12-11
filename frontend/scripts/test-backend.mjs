@@ -6,6 +6,7 @@
 //   inside it BEFORE the backend process starts, because importing app.main
 //   creates the database (backend/app/main.py `app = create_app()`).
 // - Sets YAPPIFY_TEST_MODE=1 so the test-only POST /api/test/reset exists.
+// - Sets YAPPIFY_TRANSCRIPTION_ENGINE=fake (S-11): never real Whisper inference in tests.
 // - Refuses to use any path under backend/data/ (the developer database).
 // - Removes only its own temporary directory when it exits.
 // - Logs the FFmpeg, FFprobe and Python versions it runs with.
@@ -65,7 +66,7 @@ const child = spawn(
   {
     cwd: BACKEND_DIR,
     stdio: "inherit",
-    env: { ...process.env, YAPPIFY_DB_PATH: dbPath, YAPPIFY_TEST_MODE: "1" },
+    env: { ...process.env, YAPPIFY_DB_PATH: dbPath, YAPPIFY_TEST_MODE: "1", YAPPIFY_TRANSCRIPTION_ENGINE: "fake" },
   },
 );
 

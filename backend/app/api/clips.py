@@ -15,6 +15,7 @@ from app.deps import (
     PaginationParams,
     build_paginated_response,
     get_pagination,
+    notify_clip_saved,
     optional_current_user,
     require_current_user,
 )
@@ -185,6 +186,7 @@ async def upload_clip(
         audio=validated.data,
         expected_sha256=validated.sha256,
     )
+    notify_clip_saved(request, record.id)  # S-11: after commit; never raises
     payload = _clip_to_response(record)
     return JSONResponse(
         status_code=201,

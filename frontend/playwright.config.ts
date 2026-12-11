@@ -60,5 +60,13 @@ export default defineConfig({
       dependencies: ["reset-rest"],
       use: chrome,
     },
+    // S-11: runs last, after its own reset, against the fake transcription engine.
+    { name: "reset-ac11", testMatch: RESET, dependencies: ["chromium"], use: chrome },
+    {
+      name: "ac11",
+      testMatch: /acceptance\/ac-11-.*\.spec\.ts$/,
+      dependencies: ["reset-ac11"],
+      use: chrome,
+    },
   ],
 });

@@ -2329,7 +2329,7 @@ risk:
 - Ephemeral records live in `localStorage`, so another browser or a cleared profile loses them before sign-in.
 - `README.md` still describes the previous like behaviour; it is protected and was not touched.
 
-commit: `Task 26: make the feed a card list with ephemeral likes`.
+commit: `Task 36: make the feed a card list with ephemeral likes`.
 
 ## Entry 96
 
@@ -2370,7 +2370,7 @@ risk:
 - Multi-range requests (`bytes=0-1,4-5`) are not honoured; they receive the full body. Browsers use single ranges for media.
 - `Cache-Control: no-store` is unchanged, so re-opening a clip refetches; that is a separate contract decision.
 
-commit: `Task 27: honour byte ranges on clip audio so cards show the real duration`.
+commit: `Task 37: honour byte ranges on clip audio so cards show the real duration`.
 
 ## Entry 97
 
@@ -2409,7 +2409,7 @@ risk:
 - Deleting the service account cascades to the clip; the next start re-creates both with fresh ids.
 - The demo clip is the only content in a fresh database, so the feed's empty state is now only visible after deleting it (test mode via `/api/test/reset`).
 
-commit: `Task 28: publish the demo clip from a seeded service account`.
+commit: `Task 38: publish the demo clip from a seeded service account`.
 
 ## Entry 98
 
@@ -2439,7 +2439,7 @@ risk:
 - Any future test that wants a truly empty feed can no longer get one through the reset route; it must delete the demo clip explicitly. The frozen `tests/api` suite never asserts an empty list, so it is unaffected.
 - The demo clip's id changes after each reset (seen: `clip-1` → `clip-2`), which is why nothing may hardcode it.
 
-commit: `Task 29: keep the demo clip alive across test resets`.
+commit: `Task 39: keep the demo clip alive across test resets`.
 
 ## Entry 99
 
@@ -2492,7 +2492,7 @@ risk:
 - `uuid.uuid7()` ordering is strictly increasing within a process; across processes ordering holds at millisecond granularity only. Nothing in the app depends on id ordering — clips keep their own integer ids and ordering.
 - Pre-existing rows in a migrated database keep their `uuid5`-mapped ids, so `SERVICE_USER_ID` applies only to databases seeded after this change; lookups are by username, so behaviour is identical.
 
-commit: `Task 30: move user identity to UUIDv7`.
+commit: `Task 40: move user identity to UUIDv7`.
 
 ## Entry 100
 
@@ -2514,4 +2514,233 @@ evidence: `frontend/src/components/FeedView.tsx`.
 
 risk: none functional. If a clip is published in another tab the feed no longer has an explicit reload affordance; switching view mode or navigating back re-fetches.
 
-commit: `Task 31: drop the feed refresh button`.
+commit: `Task 41: drop the feed refresh button`.
+
+artifact: Task 27 (S-11, AC-11.1–AC-11.13) — S-11 automatic transcription design, documentation only, on branch `feature/automatic-transcription`. New: `docs/design/S-11.md` (problem, scope, non-goals, architecture, `transcriptions` table, additive migration, state machine, rules for failure isolation, worker, recovery/backfill, bounded decode memory, soft inference timeout, stale-result protection, disabled mode, silence/language, guards against real inference in tests; acceptance criteria; planned tests; manual checklist; decisions and open questions; phased plan Tasks 27–35), `docs/design/S-11-api-contract-proposal.md` (T1/T2, `TranscriptionResponse`, new error codes; marked PROPOSED, pending team approval), `docs/adr/0003-background-transcription-processing.md` (Option B: single in-process worker with a SQLite queue). Changed: `docs/backlog.md` (S-11 story with assumption A-5, INVEST row and failures, AC-11 summary row, ranking row 11 as a post-submission extension), `docs/traceability.md` (13 AC-11 rows with planned test names), `LEDGER.md` (this entry). New prompt record: `prompts/s11-task27-transcription-design.txt`. Not changed: `docs/backend-design.md` (contract changes wait for the team), all production code, tests, dependencies, and protected files.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-10 to 2026-12-11. No subagents. No model downloads. One approved install: `python-multipart==0.0.34` into `backend/.venv` (already pinned in `backend/requirements.txt`, which was not changed); no faster-whisper dependency was installed. PyPI JSON metadata was queried read-only for faster-whisper 1.2.1, ctranslate2 4.9.2, onnxruntime 1.32.0, av 19.0.2, tokenizers 0.23.3, huggingface-hub 2.7.0, and numpy 2.5.5 wheel availability.
+
+prompts: `prompts/s11-task27-transcription-design.txt`, verbatim: (1) the S-11 design request (2026-12-10); (2) the approval with eight decisions and additional requirements, scoped to "Task 17" only (2026-12-11); (3) the approval of the documentation with verification, prompt-record, commit, and remote-main inspection steps (2026-12-11); (4) the approval of the backup, rebase, and renumbering (2026-12-11). The prompts say "Task 17"/"Task 18"; after the rebase these are Tasks 27/28 (see review).
+
+review:
+- AI-proposed (agent suggestions, adopted by the student reviewer's approval): the separate-resource API (forced by the locked exact-key assertions in `tests/api/test_ac01_recordings.py` and `test_ac07_uploads.py` and the exact `/api/health` body), the `transcriptions` table with `UNIQUE(clip_id)` and `ON DELETE CASCADE`, enqueue after commit, ffmpeg command-line decoding instead of PyAV, and the restart-recovery and backfill design.
+- Added in response to the approval's additional requirements: the response-only `disabled` status and 503 `TRANSCRIPTION_DISABLED`; the `claim_token` fencing token (replacing the attempts-based fencing from the first proposal, because a database recreated at the same path could reuse ids and attempt counts); the integrity sweep for migrations; the `AUDIO_TOO_LONG` pre-check and decode byte cap (600 s ≈ 38.4 MB PCM); the soft-timeout wording; the `fake`-only-in-test-mode rule and the `PYTEST_CURRENT_TEST` guard; and the no-`av`-import check for validation code.
+- Rebase and renumbering (prompt 4): the task was first committed as `a7a14fc` ("Task 17", Entry 85) on top of local `main` `70ff2bd`. `origin/main` had moved to `f99c1ef`, which already uses Tasks 17–26 and Entries 85–94. The commit was backed up to the local branch `backup/s11-task17-pre-rebase` and rebased onto `f99c1ef`. The only conflict was `LEDGER.md` (both sides appended after Entry 84). It was resolved by keeping every remote entry unchanged and renumbering this entry to 95. The S-11 tasks were renumbered 17–25 → 27–35 in `docs/design/S-11.md`, `docs/backlog.md`, this entry, the prompt record (renamed from `s11-task17-…`; header note only, prompts verbatim), and the commit message.
+- Documentation updates for the remote changes: `docs/design/S-11.md` now records the rebase baseline; the panel placement after the feed became the home screen (`ClipCard` in `FeedView`, `MyClipsView`, `SearchView`, `UserProfileView`; `SwipeFeedPlayer` folded into `FeedView`); the exclusion of `GuestDemoClip`, which has no server clip id; the v2 tags `api-tests-v2`/`ui-tests-v2`; and characterization being outside the completion gate (`make characterize`). The backend design, schema, and contract proposal needed no change: `f99c1ef` touches no `backend/`, `tests/api/`, `docs/backend-design.md`, or `docs/openapi.json` file.
+- Pre-existing remote ledger issue, not changed: `origin/main` contains two `## Entry 93` headings (the second records Task 26).
+- Human decisions: the eight approval decisions above (student reviewer, 2026-12-11), and the approval of the rebase and renumbering. Team decisions: none yet; the contract proposal and the PyAV amendment to `docs/backend-design.md` §6 await team approval.
+
+checks:
+- `git status --porcelain` on `main` before branching → clean; `git switch -c feature/automatic-transcription` from `70ff2bd`. `git fetch --dry-run` reported `origin/main` at `f99c1ef` (ahead of local `main`); not pulled or merged.
+- Entry number: on `f99c1ef`, `grep -nE "^## Entry" LEDGER.md` ends with Entry 94 and a second Entry 93 (Task 26). `Entry 95` did not exist before this entry. Entry 83 is absent on both sides and is not reused.
+- Consistency: every AC-11.1–AC-11.13 appears in `docs/design/S-11.md` and exactly once in `docs/traceability.md`; every `test_ac11_*` name in `docs/traceability.md` appears in `docs/design/S-11.md`.
+- `grep -nE "/Users/|joshuageorge|@gmail"` over the new and changed docs → no matches.
+- `git diff --stat main -- frontend backend tests` → empty.
+- Venv repair (prompt 3): `backend/.venv/bin/python -m pip install python-multipart==0.0.34` → installed; `pip check` → no broken requirements; `pip freeze` compared with `backend/requirements.txt` → identical package set and versions; `git diff -- backend/requirements.txt` → empty.
+- Before the rebase (base `70ff2bd`, commit `a7a14fc`): backend 82 passed; `tests/api` 75 passed; `npm test` 36 passed; characterization 35 passed, 9 failed (the Entry 84 baseline).
+- After the rebase (base `f99c1ef`):
+  - `cd backend && .venv/bin/python -m pytest -q` → **82 passed** (31.8 s).
+  - `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed** (13.7 s).
+  - `cd frontend && npm test` → **33 passed** (1.3 min). The count matches `f99c1ef`'s own Entry 93 (33 passed) after its Task 18 retired v1 frontend tests.
+  - `make characterize` equivalent (`npx playwright test -c playwright.characterization.config.ts`) → **0 passed, 44 failed**, each with `TypeError: Failed to fetch dynamically imported module: …/src/data/clips.ts`. `frontend/src/data/clips.ts` was deleted on `origin/main` by `d674a5a` (Task 18, remote), so `f99c1ef` fails identically. This task does not cause it. `AGENTS.md` on `f99c1ef` still says the suite diverges on 9 of 44 cases, which is now stale.
+- Locked tests: `git diff --stat origin/main -- frontend/tests/acceptance tests/api tests/characterization` → empty. Tags unchanged: `final-tests-locked` 5efe650, `m2-tests-locked` d1732e7, `api-tests-v2` de042f6, `ui-tests-v2` de042f6, `v1.0` 1047da3. `main` (`70ff2bd`) unchanged.
+- Documentation only: `git diff --name-only origin/main` lists only `LEDGER.md`, `docs/…`, and `prompts/…`. `LEDGER.md` against `origin/main` has 0 removed lines.
+- Not run: backend coverage, frontend coverage (`npm run test:coverage`), mutation testing.
+
+evidence: S-11 (assumption A-5); AC-11.1–AC-11.13; `docs/design/S-11.md`; `docs/design/S-11-api-contract-proposal.md`; `docs/adr/0003-background-transcription-processing.md`.
+
+risk: Everything in S-11 is planned and unverified. faster-whisper compatibility rests on PyPI metadata only (Intel-Mac onnxruntime gap; huggingface-hub 2.x compatibility unknown). The API additions cannot be implemented (Task 23) until the team approves the contract. The branch is now based on `origin/main` `f99c1ef`. The local `main` branch (`70ff2bd`) was left behind it on purpose, and nothing was pushed. The characterization suite is fully red on `f99c1ef` because of the remote deletion of `clips.ts`, so it cannot detect S-11 regressions until the team decides whether to retire or rewrite it.
+
+commit: `Task 27 (S-11, AC-11.1–AC-11.13): add automatic transcription design, ADR 0003, and contract proposal` on `feature/automatic-transcription` (not pushed). Rebased from `a7a14fc` (kept on `backup/s11-task17-pre-rebase`). SHA: `f66748f` (backfilled in Task 28).
+
+## Entry 96
+
+artifact: Task 28 (S-11, AC-11.13) — optional faster-whisper dependencies and compatibility verification on `feature/automatic-transcription`. New: `backend/requirements-transcription.txt` (faster-whisper 1.2.1 plus 16 pinned dependencies, installed on top of the base set), `scripts/download_whisper_model.py` (explicit, configurable model download into the Hugging Face cache outside the repository; `--dry-run` contacts no server; refuses a cache inside the repository), `docs/design/S-11-dependency-verification.md` (environment, versions, compatibility findings, base-only check, script behavior, commands, risks), `prompts/s11-task28-dependency-verification.txt`. Changed: `docs/design/S-11.md` §4.4 (the compatibility bullet now cites the verification), `LEDGER.md` (this entry). Local environment only, not committed: `backend/.venv` gained the 17 optional packages. Not changed: `backend/requirements.txt`, `backend/app/`, `docs/backend-design.md`, `docs/openapi.json`, all tests, all protected files.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11. No subagents. pip 25.0 in `backend/.venv` (CPython 3.13.2, macOS 15.4.1 arm64). A temporary base-only venv was created under `/tmp` with Homebrew CPython 3.13.2 and deleted afterwards. No Whisper model was downloaded.
+
+prompts: `prompts/s11-task28-dependency-verification.txt`, verbatim: (1) the Task 28 request; (2) "continue" after an interrupted turn; (3) the commit approval, which keeps AC-11.13 and asks for the Entry 95 SHA backfill.
+
+review:
+- Resolution method: `pip install --dry-run --report` with `-c backend/requirements.txt` first, then the same install for real. The constraints guarantee no base pin moves; the before/after `pip freeze` comparison shows 17 added packages and 0 changed or removed. The pins in `requirements-transcription.txt` are exactly those 17, and `pip install --dry-run -r requirements.txt -r requirements-transcription.txt` installs nothing.
+- huggingface-hub 2.x compatibility (open in Task 27): resolved for the calls faster-whisper makes. `faster_whisper.utils.download_model` passes `local_files_only`, `allow_patterns`, `tqdm_class`, `revision`, `cache_dir`/`local_dir`, and maps `use_auth_token` to `token`; all are parameters of `huggingface_hub.snapshot_download` 2.7.0.
+- `int8` CPU support is verified at the CTranslate2 level (`get_supported_compute_types("cpu")`). End-to-end Whisper inference is **not** verified, because it needs the model, whose download is not approved; it is deferred to Task 35.
+- The download script adds no new Yappify setting: it uses Hugging Face's standard cache variables, which the runtime loader will also read. This is consistent with `YAPPIFY_WHISPER_ALLOW_DOWNLOAD=0` (S-11 §4.3).
+- The 16 s cold import time is recorded as a design input: faster-whisper must be imported lazily in the engine loader (S-11 §6.2).
+- Characterization was not repaired, as instructed.
+- AC tag: Task 28 is enabling infrastructure; it is tagged AC-11.13 (single model load / transcription disabled) because it establishes the optional install and the offline-load failure path that AC-11.13 and the `ENGINE_UNAVAILABLE` state rely on.
+- SHA backfill: as approved in prompt 3, this commit records the Task 27 SHA `f66748f` in Entry 95. That is the only change to an earlier entry.
+- Human decisions: the Task 28 scope and restrictions, keeping the AC-11.13 tag, and the commit approval (student reviewer, 2026-12-11). No team decision was required.
+
+checks:
+- Preconditions: `git branch --show-current` → `feature/automatic-transcription`; `git rev-parse --short HEAD` → `f66748f`; `git status --porcelain` → empty.
+- `backend/.venv/bin/python -m pip check` → No broken requirements found.
+- Imports of `faster_whisper` 1.2.1, `ctranslate2` 4.9.2, `onnxruntime` 1.32.0, `av` 19.0.2, `tokenizers` 0.23.3, `huggingface_hub` 2.7.0, `numpy` 2.5.5, `tqdm` 4.70.1 → all succeed (16.38 s cold, 0.48 s warm).
+- `ctranslate2.get_supported_compute_types("cpu")` → `float32`, `int8`, `int8_float32`; `get_cuda_device_count()` → 0.
+- Bundled Silero VAD: `get_speech_timestamps(3 s of zeros)` → `[]`.
+- `HF_HUB_OFFLINE=1`, `WhisperModel("base", device="cpu", compute_type="int8", local_files_only=True)` → `LocalEntryNotFoundError` immediately; no download.
+- `scripts/download_whisper_model.py`: seven cases (dry-run default and via env var, unknown model, cache inside the repository, offline real run, local directory, missing dependency) → exit codes 0, 0, 2, 4, 5, 0, 3, as documented. Afterwards `~/.cache/huggingface/hub` has 0 Whisper entries and `backend/data/` has only `yappify.db`.
+- `grep -rlE 'faster_whisper|ctranslate2|^import av|^from av' backend/app` → no files; no `YAPPIFY_TRANSCRIPTION_*` or `YAPPIFY_WHISPER_*` variable was set during the runs (transcription disabled; no transcription code exists yet).
+- With the optional packages installed (`backend/.venv`): `cd backend && .venv/bin/python -m pytest -q` → **82 passed**; `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**; `cd frontend && npm test` → **33 passed**.
+- Base-only venv (`/tmp/yappify-base-venv.*`, only `backend/requirements.txt`; `faster_whisper` and `av` not importable; `pip check` clean): backend → **82 passed**; `tests/api` → **75 passed**; download script `--dry-run` → exit 3 with install instructions. Venv deleted.
+- Characterization (record only, not repaired): `npx playwright test -c playwright.characterization.config.ts` → **44 failed, 0 passed**, each with `Failed to fetch dynamically imported module: …/src/data/clips.ts` (module deleted on `origin/main` by `d674a5a`), the same as Entry 95.
+- `git diff --stat -- backend/requirements.txt frontend/tests/acceptance tests/api tests/characterization backend/app docs/backend-design.md` → empty.
+- Not run: coverage, mutation testing, any Whisper inference.
+
+evidence: `docs/design/S-11-dependency-verification.md`; `backend/requirements-transcription.txt`; `scripts/download_whisper_model.py`.
+
+risk: Only Python 3.13.2 on macOS arm64 is verified. Python 3.14 on Linux x86_64 is unverified, and Intel Macs would need an older onnxruntime because 1.32.0 publishes no macOS x86_64 wheel. `backend/requirements.txt` and `AGENTS.md` name Python 3.14 while this venv is 3.13.2. No inference, model load time, or memory has been measured (Task 35). faster-whisper 1.2.1 is about 13 months old. The optional set adds about 205 MB to the venv plus about 145 MB for the `base` model. PyAV bundles its own FFmpeg libraries, which Yappify does not use. README and AGENTS.md setup instructions are pending protected-file approval (Task 35).
+
+commit: `Task 28 (S-11, AC-11.13): add optional faster-whisper dependencies, model download script, and compatibility verification` on `feature/automatic-transcription` (not pushed). The SHA is reported to the reviewer.
+
+## Entry 97
+
+artifact: Task 29 (S-11, AC-11.1, 11.2, 11.6–11.13) — S-11 API acceptance tests written before the implementation (red). New: `tests/api_s11/__init__.py`, `tests/api_s11/conftest.py` (stdlib WAV fixtures, a started-`TestClient` factory with per-test temporary SQLite, scripted fake-engine helper, polling helper), `tests/api_s11/test_ac11_transcription.py` (13 tests), `tests/api_s11/test_ac11_transcription_restart.py` (4 tests with a real `uvicorn` process, including a forced kill mid-job), `evidence/s11/api-s11-red.txt`, `prompts/s11-tasks29-35-implementation.txt`. Changed: `LEDGER.md`. No production code changed.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11. `backend/.venv` (CPython 3.13.2, macOS arm64), pytest 9.2.0.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt` (one prompt authorizing Tasks 29–35 without per-task approval).
+
+review:
+- Tests derive from `docs/design/S-11.md` §6 and §9 and `docs/design/S-11-api-contract-proposal.md`, not from code. They use only the fake engine (`YAPPIFY_TRANSCRIPTION_ENGINE=fake`, `YAPPIFY_TEST_MODE=1`) or the engine off; no Whisper model is loaded.
+- The fake-engine scripting route `POST /api/test/transcription-script` (`{"outcomes": [...]}`) is a test-mode-only interface defined in the contract proposal §5; these tests fix its shape (`text`, `noSpeech`, `language`, `languageProbability`, `failWith`, `delaySeconds`).
+- The locked `tests/api/` suite is untouched; `tests/api_s11/` is a separate directory (decision 1).
+- Planned deviation from `S-11.md` §11: the AC-11 Playwright spec is written test-first inside Task 34, when the panel's component boundary exists, instead of here.
+
+checks:
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q -rf` → **17 failed** (`evidence/s11/api-s11-red.txt`). Every failure is a missing feature: `GET /api/clips/{id}/transcription` and `POST /api/test/transcription-script` return 404 `CLIP_NOT_FOUND` (unknown route), or the OpenAPI paths lack the transcription route. No failure comes from fixture or helper errors.
+- `git diff --stat -- tests/api frontend/tests/acceptance tests/characterization backend/app` → empty.
+
+evidence: `evidence/s11/api-s11-red.txt`; AC-11.1, 11.2, 11.6–11.13.
+
+risk: Tests that rely on timing (the 2.5 s non-blocking upload bound and the 1.5–3 s scripted delays) may be slow or flaky on overloaded machines; bounds are generous. The restart tests start real `uvicorn` processes and take several seconds each.
+
+commit: `Task 29 (S-11, AC-11.1–AC-11.13): add S-11 API acceptance tests (red)`.
+
+## Entry 98
+
+artifact: Task 30 (S-11, AC-11.9, AC-11.10, AC-11.12) — `transcriptions` table and repository. Changed: `backend/app/db.py` (STRICT `transcriptions` table with `UNIQUE(clip_id)` and `ON DELETE CASCADE`, queue index, `TRANSCRIPTION_ERROR_CODES`; `reset_db` also clears `transcriptions`; repository functions `get_visible_clip_owner`, `get_transcription`, `enqueue_transcription`, `backfill_transcriptions`, `recover_transcriptions`, `sweep_stale_transcriptions`, `claim_next_transcription` (atomic `UPDATE … RETURNING` with a UUID claim token), `get_job_audio`, `complete_transcription` / `fail_transcription` (writes fenced on id, clip id, `processing`, claim token, and current clip digest), `request_transcription`). New: `backend/tests/db/test_transcriptions_schema.py` (17 tests). Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`.
+
+review:
+- Migration is additive: the DDL is appended to `_SCHEMA_SQL` and runs after `_migrate_existing_tables`; `clips` is not rebuilt. A test drops the table from an existing database and shows `init_db` re-creates it with clip ids, digests and audio bytes unchanged.
+- All SQL stays in `db.py`, as the existing convention requires; no engine import.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest tests/db/test_transcriptions_schema.py -q` → **17 passed**.
+- `cd backend && .venv/bin/python -m pytest -q` → **99 passed** (82 existing + 17).
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+
+evidence: `backend/tests/db/test_transcriptions_schema.py`.
+
+risk: `RETURNING` needs SQLite ≥ 3.35; the backend already refuses to start below 3.37.
+
+commit: `Task 30 (S-11, AC-11.9, AC-11.10, AC-11.12): add transcriptions table and repository`.
+
+## Entry 99
+
+artifact: Task 31 (S-11, AC-11.7, AC-11.8, AC-11.13) — transcription engine layer. Changed: `backend/app/config.py` (S-11 settings with defaults, engine `off` by default). New: `backend/app/transcription/__init__.py` (`build_engine`: `off`, `fake` only with `YAPPIFY_TEST_MODE=1`, `faster-whisper` only when the optional package is installed, otherwise off), `engine.py` (`TranscriptionEngine` protocol, `TranscriptResult`, `TranscriptionError`, `JobAbandoned`, `FasterWhisperEngine`: lazy import, process-wide model cache, `local_files_only` unless `YAPPIFY_WHISPER_ALLOW_DOWNLOAD=1`, `language=None, vad_filter=True, beam_size=5`, soft timeout between segments, no speech → `language = NULL`, refuses a real model under pytest), `fake.py` (scriptable `FakeEngine`), `audio.py` (ffmpeg CLI decode to 16 kHz mono f32le, capped at max seconds × 64,000 bytes, hard decode timeout, thread-based pipe draining so it also runs on Windows). New tests: `backend/tests/unit/test_transcription_engine.py`, `backend/tests/unit/test_transcription_audio.py`. Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`.
+
+review:
+- `faster_whisper` is imported only inside `FasterWhisperEngine._load`; a subprocess test starts the app with `YAPPIFY_TRANSCRIPTION_ENGINE=faster-whisper` and checks that neither `faster_whisper`, `av` nor `ctranslate2` was imported.
+- An AST test checks that `app/audio_validation.py` and `app/transcription/audio.py` import neither `av` nor `faster_whisper` (FFmpeg validation unchanged).
+- Unit tests replace `faster_whisper` with a stub module; no model is loaded.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest tests/unit/test_transcription_engine.py tests/unit/test_transcription_audio.py -q` → **30 passed**.
+- `cd backend && .venv/bin/python -m pytest -q` → **129 passed** (includes the 80 % coverage gate).
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+
+risk: the inference timeout is soft (checked between segments); a blocked native call is not interrupted (docs/design/S-11.md §6.5).
+
+commit: `Task 31 (S-11, AC-11.7, AC-11.8, AC-11.13): add transcription engine, fake engine, and bounded decoder`.
+
+## Entry 100
+
+artifact: Task 32 (S-11, AC-11.1, AC-11.2, AC-11.9–AC-11.12) — transcription service, worker and save hooks. New: `backend/app/transcription/service.py` (`TranscriptionService`: `enqueue_after_save` never raises; one daemon worker on a `threading.Event` with a 30 s idle poll; startup recovery → integrity sweep → backfill; SHA-256 verification before decoding; duration pre-check; fenced result writes; `stop()` and `abandon_current()` so shutdown and test reset write nothing). Changed: `backend/app/main.py` (lifespan starts and stops the service; the service is built per app instance), `backend/app/deps.py` (`notify_clip_saved`), `backend/app/api/{uploads,recordings,clips}.py` (one call after the committed save; response bodies, status codes and validation order unchanged), `backend/app/api/system.py` (test reset abandons the in-flight job and clears the fake script). New tests: `backend/tests/unit/test_transcription_service.py` (17). Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`.
+
+review:
+- With the engine `off` (the default) the service holds no engine, starts no thread and enqueues nothing, so the locked suites run exactly as before.
+- Routes reach the service only through `request.app.state.transcription`; no route imports the engine.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest tests/unit/test_transcription_service.py -q` → **17 passed**.
+- `cd backend && .venv/bin/python -m pytest -q` → **146 passed**.
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q` → 17 failed (expected: the T1/T2 endpoints arrive in Task 33).
+
+commit: `Task 32 (S-11, AC-11.1, AC-11.2, AC-11.9–AC-11.12): add transcription service, worker lifespan, and save hooks`.
+
+## Entry 101
+
+artifact: Task 33 (S-11, AC-11.1–AC-11.13) — transcription API (implements the **proposed** contract in `docs/design/S-11-api-contract-proposal.md`; `docs/backend-design.md` is unchanged pending team ratification). New: `backend/app/api/transcriptions.py` (T1 `GET` and T2 `POST /api/clips/{clipId}/transcription`, status reporting rules including the response-only `disabled` status, user-facing failure messages; the test-mode route `POST /api/test/transcription-script` exists only with `YAPPIFY_TEST_MODE=1` and the fake engine, and is hidden from the schema). Changed: `backend/app/schemas.py` (`TranscriptionResponse`, `TranscriptionFailure`, two new `ErrorCode` values), `backend/app/errors.py` (their messages), `backend/app/main.py` (router, `transcriptions` tag, 422 removed from T1/T2), `docs/openapi.json` (regenerated), `backend/tests/unit/test_openapi_contract.py` (T1/T2 statuses pinned). Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`; follow-up: "The previous test command was hanging for over 9 minutes. Diagnose the issue and safely stop any leftover test processes. … Use bounded test timeouts …".
+
+review:
+- A test run was interrupted after hanging for more than 9 minutes. No `pytest`, `uvicorn` or `ffmpeg` processes were left behind. The hang could not be reproduced: every S-11 test passed alone and the whole directory passed three times (about 18 s each) with `faulthandler_timeout`. Every wait in the new code is bounded (SQLite busy timeout, worker join of 5 s, decode watchdog, test polling loops). All later runs use a hard `perl -e 'alarm N; exec @ARGV'` limit (no `timeout` command on macOS) plus `-o faulthandler_timeout`.
+
+checks:
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q` → **17 passed** (red → green).
+- `cd backend && .venv/bin/python -m pytest -q` → **148 passed**.
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+
+commit: `Task 33 (S-11, AC-11.1–AC-11.13): add transcription API endpoints and OpenAPI`.
+
+## Entry 102
+
+artifact: Task 34 (S-11, AC-11.3–AC-11.6, AC-11.13) — frontend transcription panel. New: `frontend/src/components/TranscriptionPanel.tsx` (shows pending, processing, completed with language, no speech, failed with owner-only Retry, and disabled; polls every 2 s backing off to 10 s only while pending or processing; `aria-live="polite"`; Copy text button). Changed: `frontend/src/components/ClipCard.tsx` and `SwipeFeedPlayer.tsx` (panel directly under the player; the creator transcript toggle is unchanged and separate), `frontend/src/data/api.ts` (`getTranscription`, `requestTranscription`, two new error codes), `frontend/src/styles/app.css`, `frontend/scripts/test-backend.mjs` (`YAPPIFY_TRANSCRIPTION_ENGINE=fake`), `frontend/playwright.config.ts` (`reset-ac11` → `ac11`, run last). New: `frontend/tests/acceptance/ac-11-transcription.spec.ts` (4 tests; a new file under the protected pattern, approved as part of the S-11 implementation; no existing locked spec was edited). Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`.
+
+review:
+- Button names avoid the word "Transcript" ("Copy text", "Retry") because `new-ui.integration.spec.ts` selects the creator transcript toggle with `getByRole("button", { name: /Transcript/i })` inside a card.
+- `GuestDemoClip` gets no panel.
+- The disabled state is exercised by intercepting T1 in the browser, because the Playwright backend runs the fake engine.
+
+checks:
+- `cd frontend && npx playwright test` (the `npm test` command), run under a 560 s alarm → **38 passed** (33 existing + 1 reset + 4 AC-11).
+- Locked AC-01 failed once on a cold first run ("Unable to decode audio data" from browser-side recording, code untouched by S-11) and passed in three later runs, including the full suite.
+- `npm run build` → succeeds; strict `tsc --noEmit` on the changed components → 0 errors.
+
+commit: `Task 34 (S-11, AC-11.3–AC-11.6, AC-11.13): add transcription panel under clip players`.
+
+## Entry 103
+
+artifact: Task 35 (S-11, AC-11.1–AC-11.13) — real end-to-end verification, SQLite deadlock fix, cross-platform pins and docs. Changed: `backend/app/db.py` (raw `sqlite3.connect()`/`close()` serialized by a process-wide lock; queries are not), `backend/requirements-transcription.txt` (platform markers: Intel-macOS onnxruntime 1.23.2, Windows colorama, hf-xet machine marker; verified vs resolvable vs unsupported platforms), `README.md` (authorized by the user's request for install and startup instructions: feature bullet, "Automatic transcription (optional)" section, S-11 test command), `scripts/test.sh` (gate runs `tests/api_s11`), `docs/architecture.md`, `docs/design/S-11.md` (§6.4 measured memory), `docs/design/S-11-dependency-verification.md`. New: `backend/tests/db/test_sqlite_open_close_lock.py`, `docs/evidence/s11-manual-verification.md`. Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2, SQLite 3.51.0 (Homebrew).
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`; follow-up: "The previous test command was hanging for over 9 minutes. Diagnose the issue … Resume from where you stopped and finish the transcription feature, including frontend integration. Use bounded test timeouts, minimize documentation and repeated testing, and prioritize a working end-to-end implementation. Run final verification once the feature is complete. Do not restart from scratch, revert existing work, or push anything."
+
+review:
+- Real-model verification (script outside the repository, real `uvicorn`, `base`/cpu/int8, offline): backfill, recording, upload, publish, English/French detection, silence, restart persistence, failure + retry, kill recovery; results in `docs/evidence/s11-manual-verification.md`.
+- Root cause of the hangs: a native stack sample of a stuck server showed two request threads blocked in SQLite's unix VFS (`sqlite3WalClose` → `unixLock` and `openDatabase` → `findReusableFd`), the deadlock in SQLite 3.51.0 fixed in 3.51.2. A low-concurrency stress script hung on the previous `db.py` (killed by an 80 s alarm) and completed 32,135 operations after the fix. One leftover `uvicorn` from the hung run was stopped (SIGTERM was ignored while it waited on the deadlocked request; SIGKILL).
+- AGENTS.md was not changed (protected; its verified-counts paragraph is now stale: backend 150, tests/api 75, tests/api_s11 17, npm test 38).
+- `docs/backend-design.md` was not changed: T1/T2 follow the proposal pending team ratification.
+
+checks (all bounded with `perl -e 'alarm N; exec @ARGV'`):
+- `cd backend && .venv/bin/python -m pytest -q` → **150 passed**.
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q` → **17 passed**.
+- `cd frontend && npx playwright test` (`npm test`) → **38 passed**.
+- `cd frontend && npx playwright test -c playwright.characterization.config.ts` → 44 failed (unchanged, retired suite; not repaired).
+- `git diff --stat origin/main -- tests/api tests/characterization frontend/tests/acceptance/ac-01-record.spec.ts frontend/tests/acceptance/ac-07-upload.spec.ts AGENTS.md .gitignore .github frontend/package-lock.json backend/requirements.txt docs/backend-design.md` → empty.
+- `pip install --dry-run` of both requirement files → nothing to install; `pip check` → no broken requirements.
+
+commit: `Task 35 (S-11, AC-11.1–AC-11.13): verify real Whisper end to end, fix SQLite open/close deadlock, and document setup`.

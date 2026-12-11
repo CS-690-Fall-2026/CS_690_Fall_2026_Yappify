@@ -15,6 +15,7 @@ import {
 import { formatDuration } from "../utils/formatDuration";
 import { extractTags, formatBytes, formatDateTime } from "../utils/tags";
 import { ClipComments } from "./ClipComments";
+import { TranscriptionPanel } from "./TranscriptionPanel";
 
 export interface ClipCardProps {
   clip: ClipResponse;
@@ -235,6 +236,8 @@ export const ClipCard: React.FC<ClipCardProps> = ({
           <span>{formatBytes(clip.byteSize)}</span>
         </div>
       </div>
+
+      <TranscriptionPanel clipId={clip.id} viewerId={currentUser?.id ?? null} isOwner={isOwner} />
 
       <div className="clip-interactions-bar">
         <button

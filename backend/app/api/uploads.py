@@ -12,7 +12,7 @@ from starlette.requests import ClientDisconnect
 from app import audio_validation, db
 from app.config import MAX_UPLOAD_BYTES
 from app.db import ClipRecord, UserRecord
-from app.deps import optional_current_user
+from app.deps import notify_clip_saved, optional_current_user
 from app.errors import ApiError
 from app.schemas import ErrorResponse, UploadClipResponse
 
@@ -233,6 +233,7 @@ async def post_upload(
         audio=validated.data,
         expected_sha256=validated.sha256,
     )
+    notify_clip_saved(request, record.id)  # S-11: after commit; never raises
     payload = _record_to_upload_response(record)
     return JSONResponse(
         status_code=201,

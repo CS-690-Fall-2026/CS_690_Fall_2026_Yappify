@@ -21,10 +21,9 @@ from io import BytesIO
 from pathlib import Path
 from typing import Callable
 
-from app.config import MOCK_USER_ID
+from app.config import MOCK_USER_ID, SERVICE_USER_ID
 from app.db import connect
 
-SERVICE_USER_ID = "0193b7c1-0001-7000-8000-000000000002"
 SERVICE_USERNAME = "yappify"
 SERVICE_DISPLAY_NAME = "Yappify"
 DEMO_CLIP_TITLE = "oof"
