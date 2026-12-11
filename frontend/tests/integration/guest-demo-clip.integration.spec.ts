@@ -17,7 +17,7 @@ test("guest sees and can play the demo clip; it disappears after signing in", as
   await expect(card.getByText("Demo clip — no account needed.")).toBeVisible();
 
   const audio = card.locator("audio");
-  await expect(audio).toHaveAttribute("src", "/audio/oof.wav");
+  await expect(audio).toHaveAttribute("src", /\/assets\/oof\.wav$/);
   await expect
     .poll(() => audio.evaluate((el: HTMLAudioElement) => el.duration))
     .toBeGreaterThan(0.2);

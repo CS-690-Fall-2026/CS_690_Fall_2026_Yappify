@@ -2145,3 +2145,32 @@ risk:
 - Native controls round sub-second durations, so anything shorter than ~1 s will read as `0:00`; the clip is deliberately over one second now.
 
 commit: `Task 22: rename the demo clip to oof and make it playable at a readable length`.
+
+## Entry 91
+
+artifact: Demo audio moved from the `public/` directory to a bundled module import. Moved: `frontend/public/audio/oof.wav` → `frontend/src/assets/oof.wav`. Changed: `frontend/src/components/GuestDemoClip.tsx` (`import oofUrl from "../assets/oof.wav"`, `onError` fallback that replaces the dead player with a message and disables the button), `frontend/tests/integration/guest-demo-clip.integration.spec.ts` (src assertion), `evidence/guest-demo-clip.png`.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10.
+
+prompts: operator: "It is strange to me that opendesign updated with the sound card but not the fix to 0 seconds".
+
+review:
+- Reproduced the asymmetry: the app's JavaScript is current while a root-absolute `/audio/…` URL is not. Probed the running Open Design web sidecar (`127.0.0.1:44685`): `/audio/oof.wav` answers **200 `text/html`** (its SPA catch-all), which is exactly what an `<audio>` element turns into `duration = 0` and a button that does nothing. The card renders because the bundled JS is served correctly; the media URL is not.
+- Same failure mode applies to any non-root deployment (design-tool preview with a base path, sub-path hosting): `public/` assets are addressed as `base + path`, so an absolute `/audio/...` misses and falls back to the SPA document.
+- Fixed at the source by importing the asset instead of referencing a public path, so Vite rewrites it against the configured base (`/src/assets/oof.wav` in dev, `/assets/oof-<hash>.wav` in a build). Also added an `onError` state so a future asset failure is a visible message rather than a silent 0:00 player.
+
+checks:
+- Dev-server probe (Chromium): `src …/src/assets/oof.wav`, `duration 1.1`, `readyState 4`, no media error, `currentTime` 0.52 after clicking Play demo.
+- `npm run build` -> `dist/assets/oof-Bp6sZgIO.wav` emitted; build exit 0.
+- `cd frontend && npm test` -> 33 passed.
+- Screenshot re-captured (1280×760) showing `oof`, `0:00 / 0:01`, `Play demo`, `0:01`.
+- Open Design's own store inspected: project `yappify`, `baseDir` = this repository, single tab `frontend/index.html`, `designSystemId: spotify`.
+
+evidence: `evidence/guest-demo-clip.png`; `frontend/src/assets/oof.wav`.
+
+risk:
+- If Open Design still caches the old `/audio/oof.wav` request, its preview may need a reload; the new URL is distinct, so a stale response cannot be reused for it.
+- The design-tool preview still needs to rebuild or restart to pick up the new bundle.
+- The asset is a placeholder, not the copyrighted Roblox recording.
+
+commit: `Task 23: serve the demo audio through a bundled asset import`.
