@@ -15,6 +15,7 @@ import { formatDuration } from "../utils/formatDuration";
 import { extractTags } from "../utils/tags";
 import { AudioVisualizerCanvas } from "./AudioVisualizerCanvas";
 import { ClipComments } from "./ClipComments";
+import { TranscriptionPanel } from "./TranscriptionPanel";
 
 export interface SwipeFeedPlayerProps {
   onSelectUser?: (userId: number) => void;
@@ -404,6 +405,8 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
             Skip ⏭
           </button>
         </div>
+
+        <TranscriptionPanel clipId={activeClip.id} viewerId={currentUser?.id ?? null} isOwner={isOwner} />
 
         <div className="clip-interactions-bar">
           <button

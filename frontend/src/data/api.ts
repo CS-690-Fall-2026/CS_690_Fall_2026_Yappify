@@ -41,7 +41,9 @@ export type ErrorCode =
   | "CONFLICT"
   | "STORAGE_FAILED"
   | "DECODER_UNAVAILABLE"
-  | "INTERNAL_ERROR";
+  | "INTERNAL_ERROR"
+  | "TRANSCRIPTION_NOT_RETRYABLE"
+  | "TRANSCRIPTION_DISABLED";
 
 const ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   "VALIDATION_ERROR",
@@ -62,6 +64,8 @@ const ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   "STORAGE_FAILED",
   "DECODER_UNAVAILABLE",
   "INTERNAL_ERROR",
+  "TRANSCRIPTION_NOT_RETRYABLE",
+  "TRANSCRIPTION_DISABLED",
 ]);
 
 /** §5 error envelope. */
@@ -546,6 +550,47 @@ export async function likeClip(clipId: string, authUserId: number): Promise<Like
 export async function unlikeClip(clipId: string, authUserId: number): Promise<void> {
   await apiFetch(`/api/clips/${encodeURIComponent(clipId)}/likes`, {
     method: "DELETE",
+    headers: authHeaders(authUserId),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// S-11 automatic transcription (docs/design/S-11-api-contract-proposal.md)
+// ---------------------------------------------------------------------------
+
+export type TranscriptionStatus = "pending" | "processing" | "completed" | "failed" | "disabled";
+
+export interface TranscriptionResponse {
+  clipId: string;
+  status: TranscriptionStatus;
+  text: string | null;
+  noSpeech: boolean;
+  language: string | null;
+  languageProbability: number | null;
+  model: string | null;
+  error: { code: string; message: string } | null;
+  attempts: number;
+  updatedAt: string | null;
+  completedAt: string | null;
+}
+
+/** Automatic transcription state of a clip (GET /api/clips/{clipId}/transcription). */
+export async function getTranscription(
+  clipId: string,
+  authUserId?: number | null,
+): Promise<TranscriptionResponse> {
+  return apiJson<TranscriptionResponse>(`/api/clips/${encodeURIComponent(clipId)}/transcription`, {
+    headers: authHeaders(authUserId),
+  });
+}
+
+/** Retry a failed transcription, owner only (POST /api/clips/{clipId}/transcription). */
+export async function requestTranscription(
+  clipId: string,
+  authUserId: number,
+): Promise<TranscriptionResponse> {
+  return apiJson<TranscriptionResponse>(`/api/clips/${encodeURIComponent(clipId)}/transcription`, {
+    method: "POST",
     headers: authHeaders(authUserId),
   });
 }

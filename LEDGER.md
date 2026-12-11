@@ -2475,3 +2475,23 @@ checks:
 - `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
 
 commit: `Task 33 (S-11, AC-11.1–AC-11.13): add transcription API endpoints and OpenAPI`.
+
+## Entry 102
+
+artifact: Task 34 (S-11, AC-11.3–AC-11.6, AC-11.13) — frontend transcription panel. New: `frontend/src/components/TranscriptionPanel.tsx` (shows pending, processing, completed with language, no speech, failed with owner-only Retry, and disabled; polls every 2 s backing off to 10 s only while pending or processing; `aria-live="polite"`; Copy text button). Changed: `frontend/src/components/ClipCard.tsx` and `SwipeFeedPlayer.tsx` (panel directly under the player; the creator transcript toggle is unchanged and separate), `frontend/src/data/api.ts` (`getTranscription`, `requestTranscription`, two new error codes), `frontend/src/styles/app.css`, `frontend/scripts/test-backend.mjs` (`YAPPIFY_TRANSCRIPTION_ENGINE=fake`), `frontend/playwright.config.ts` (`reset-ac11` → `ac11`, run last). New: `frontend/tests/acceptance/ac-11-transcription.spec.ts` (4 tests; a new file under the protected pattern, approved as part of the S-11 implementation; no existing locked spec was edited). Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`.
+
+review:
+- Button names avoid the word "Transcript" ("Copy text", "Retry") because `new-ui.integration.spec.ts` selects the creator transcript toggle with `getByRole("button", { name: /Transcript/i })` inside a card.
+- `GuestDemoClip` gets no panel.
+- The disabled state is exercised by intercepting T1 in the browser, because the Playwright backend runs the fake engine.
+
+checks:
+- `cd frontend && npx playwright test` (the `npm test` command), run under a 560 s alarm → **38 passed** (33 existing + 1 reset + 4 AC-11).
+- Locked AC-01 failed once on a cold first run ("Unable to decode audio data" from browser-side recording, code untouched by S-11) and passed in three later runs, including the full suite.
+- `npm run build` → succeeds; strict `tsc --noEmit` on the changed components → 0 errors.
+
+commit: `Task 34 (S-11, AC-11.3–AC-11.6, AC-11.13): add transcription panel under clip players`.

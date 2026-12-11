@@ -15,6 +15,7 @@ import {
 import { formatDuration } from "../utils/formatDuration";
 import { extractTags, formatBytes, formatDateTime } from "../utils/tags";
 import { ClipComments } from "./ClipComments";
+import { TranscriptionPanel } from "./TranscriptionPanel";
 
 export interface ClipCardProps {
   clip: ClipResponse;
@@ -219,6 +220,8 @@ export const ClipCard: React.FC<ClipCardProps> = ({
         )}
         {audioError && <p className="inline-error">{audioError}</p>}
       </div>
+
+      <TranscriptionPanel clipId={clip.id} viewerId={currentUser?.id ?? null} isOwner={isOwner} />
 
       {clip.transcript && (
         <div className="transcript-box">
