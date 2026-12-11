@@ -2819,3 +2819,29 @@ risk:
 - A clip deleted and re-created by the reset route loses its old row and gets a fresh one on the next `ensure_demo_content`, which is the intended behaviour.
 
 commit: `Task 43: seed the demo fixture with a no-speech transcript`.
+
+## Entry 106
+
+artifact: `make demo` worked again, and the identity section of the architecture doc stopped describing integer ids.
+
+- `scripts/demo.sh`: the upload sent `X-User-Id: 1`, which the ratified UUID contract rejects. It now reads `MOCK_USER_ID` from `app.config` and sends that, so the script cannot drift from the seed again.
+- `docs/architecture.md` §Identity: `X-User-Id: <integer>` → `<uuid>`, and the fallback user is named by its fixed UUID instead of `id 1`.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- Both defects are residue from Task 40: the header parser and every application caller moved to UUIDs, but this shell script and one doc paragraph were never in the Python/TypeScript surface that the type system and tests cover.
+- Reading the id from config rather than pasting the literal means a future seed change cannot silently break the demo target again.
+
+checks:
+- `bash scripts/demo.sh` against a throwaway database on :8000 -> `201` with `clip-2`, `userId` `0193b7c1-0001-7000-8000-000000000001`.
+- The previous hardcoded header against the same server -> `401` (`Invalid X-User-Id header; expected a user UUID.`), confirming the failure the change fixes.
+- `GET /api/health` -> `{"status":"ok"}`.
+
+evidence: throwaway database `/tmp/demo-check.db` (deleted after the check).
+
+risk:
+- `scripts/demo.sh` now needs `backend/.venv` to exist, which the demo instructions already require; it fails loudly rather than silently posting as the wrong user.
+- No test covers this script; the check above is manual.
+
+commit: `Task 44: fix make demo for UUID identity`.

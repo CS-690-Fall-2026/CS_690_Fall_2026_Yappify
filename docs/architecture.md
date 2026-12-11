@@ -44,9 +44,9 @@ backend/data/yappify.db        users, clips, comments, likes, follows
 
 ## Identity
 
-`X-User-Id: <integer>` is validated against `users` on every user-scoped endpoint; `GET
-/api/users/me` falls back to the seeded demo user (`id 1`, `demo_user`). Passwords are out of
-scope — this is course-demo authentication, not production auth.
+`X-User-Id: <uuid>` is validated against `users` on every user-scoped endpoint; `GET
+/api/users/me` falls back to the seeded demo user (`0193b7c1-0001-7000-8000-000000000001`,
+`demo_user`). Passwords are out of scope — this is course-demo authentication, not production auth.
 
 ## Key quality attributes
 
