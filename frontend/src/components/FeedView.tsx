@@ -117,16 +117,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
               Swipe
             </button>
           </div>
-          {mode === "list" && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={loading}
-              onClick={refresh}
-            >
-              Refresh
-            </button>
-          )}
         </div>
       </div>
 

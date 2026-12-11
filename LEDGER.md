@@ -2493,3 +2493,25 @@ risk:
 - Pre-existing rows in a migrated database keep their `uuid5`-mapped ids, so `SERVICE_USER_ID` applies only to databases seeded after this change; lookups are by username, so behaviour is identical.
 
 commit: `Task 30: move user identity to UUIDv7`.
+
+## Entry 100
+
+artifact: Feed page no longer carries a manual Refresh button.
+
+- `frontend/src/components/FeedView.tsx`: the `Refresh` button and its `mode === "list"` guard were removed from the panel header, leaving the List/Swipe toggle alone. The `refresh()` callback stays because `ClipCard` still calls it through `onDeleted` after a clip is deleted; `refreshKey` therefore keeps driving the load effect.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- Nothing in the feed needs a manual reload: the first page loads on mount, further pages arrive from the scroll sentinel, and a delete already triggers `refresh()`.
+- `MyClipsView` and `SearchView` keep their own buttons on purpose — `My Clips` reloads a different list, and `Search → Refresh Index` rebuilds the search index rather than re-fetching a page. Neither was in scope here.
+
+checks:
+- `cd frontend && npm run build` -> exit 0, 287.96 kB (86.50 kB gzip).
+- `cd frontend && npm test` -> 33 passed (1.1m).
+
+evidence: `frontend/src/components/FeedView.tsx`.
+
+risk: none functional. If a clip is published in another tab the feed no longer has an explicit reload affordance; switching view mode or navigating back re-fetches.
+
+commit: `Task 31: drop the feed refresh button`.
