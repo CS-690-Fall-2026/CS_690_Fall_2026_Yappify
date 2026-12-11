@@ -2368,3 +2368,27 @@ evidence: `docs/design/S-11-dependency-verification.md`; `backend/requirements-t
 risk: Only Python 3.13.2 on macOS arm64 is verified. Python 3.14 on Linux x86_64 is unverified, and Intel Macs would need an older onnxruntime because 1.32.0 publishes no macOS x86_64 wheel. `backend/requirements.txt` and `AGENTS.md` name Python 3.14 while this venv is 3.13.2. No inference, model load time, or memory has been measured (Task 35). faster-whisper 1.2.1 is about 13 months old. The optional set adds about 205 MB to the venv plus about 145 MB for the `base` model. PyAV bundles its own FFmpeg libraries, which Yappify does not use. README and AGENTS.md setup instructions are pending protected-file approval (Task 35).
 
 commit: `Task 28 (S-11, AC-11.13): add optional faster-whisper dependencies, model download script, and compatibility verification` on `feature/automatic-transcription` (not pushed). The SHA is reported to the reviewer.
+
+## Entry 97
+
+artifact: Task 29 (S-11, AC-11.1, 11.2, 11.6–11.13) — S-11 API acceptance tests written before the implementation (red). New: `tests/api_s11/__init__.py`, `tests/api_s11/conftest.py` (stdlib WAV fixtures, a started-`TestClient` factory with per-test temporary SQLite, scripted fake-engine helper, polling helper), `tests/api_s11/test_ac11_transcription.py` (13 tests), `tests/api_s11/test_ac11_transcription_restart.py` (4 tests with a real `uvicorn` process, including a forced kill mid-job), `evidence/s11/api-s11-red.txt`, `prompts/s11-tasks29-35-implementation.txt`. Changed: `LEDGER.md`. No production code changed.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11. `backend/.venv` (CPython 3.13.2, macOS arm64), pytest 9.2.0.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt` (one prompt authorizing Tasks 29–35 without per-task approval).
+
+review:
+- Tests derive from `docs/design/S-11.md` §6 and §9 and `docs/design/S-11-api-contract-proposal.md`, not from code. They use only the fake engine (`YAPPIFY_TRANSCRIPTION_ENGINE=fake`, `YAPPIFY_TEST_MODE=1`) or the engine off; no Whisper model is loaded.
+- The fake-engine scripting route `POST /api/test/transcription-script` (`{"outcomes": [...]}`) is a test-mode-only interface defined in the contract proposal §5; these tests fix its shape (`text`, `noSpeech`, `language`, `languageProbability`, `failWith`, `delaySeconds`).
+- The locked `tests/api/` suite is untouched; `tests/api_s11/` is a separate directory (decision 1).
+- Planned deviation from `S-11.md` §11: the AC-11 Playwright spec is written test-first inside Task 34, when the panel's component boundary exists, instead of here.
+
+checks:
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q -rf` → **17 failed** (`evidence/s11/api-s11-red.txt`). Every failure is a missing feature: `GET /api/clips/{id}/transcription` and `POST /api/test/transcription-script` return 404 `CLIP_NOT_FOUND` (unknown route), or the OpenAPI paths lack the transcription route. No failure comes from fixture or helper errors.
+- `git diff --stat -- tests/api frontend/tests/acceptance tests/characterization backend/app` → empty.
+
+evidence: `evidence/s11/api-s11-red.txt`; AC-11.1, 11.2, 11.6–11.13.
+
+risk: Tests that rely on timing (the 2.5 s non-blocking upload bound and the 1.5–3 s scripted delays) may be slow or flaky on overloaded machines; bounds are generous. The restart tests start real `uvicorn` processes and take several seconds each.
+
+commit: `Task 29 (S-11, AC-11.1–AC-11.13): add S-11 API acceptance tests (red)`.
