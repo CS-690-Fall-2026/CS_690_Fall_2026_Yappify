@@ -91,9 +91,10 @@ in `localStorage` and sends it as `X-User-Id`. The seeded demo user is `demo_use
 
 ### Browse as a guest
 
-Logged-out visitors can read the feed and play the bundled demo clip on Home ("oof"); liking, commenting and publishing need an account. `frontend/public/audio/oof.wav` is a
-locally synthesized placeholder — the original Roblox death sound is copyrighted — so replace
-that one file with a licensed copy if you have one; no code changes are needed.
+Logged-out visitors can read the feed and play the bundled demo clip on Home ("oof"); liking, commenting and publishing need an account. `frontend/src/assets/oof.ts` is a
+generated, locally synthesized placeholder (`node frontend/scripts/make-oof.mjs`) — the original Roblox death sound is copyrighted. To use a licensed recording,
+point `OOF_DATA_URI` at a data URI built from that file (or swap the generator's
+output); the component reads only that constant.
 
 ### AC-1: record a clip (S-1)
 

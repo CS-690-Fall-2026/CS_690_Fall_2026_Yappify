@@ -2174,3 +2174,31 @@ risk:
 - The asset is a placeholder, not the copyrighted Roblox recording.
 
 commit: `Task 23: serve the demo audio through a bundled asset import`.
+
+## Entry 92
+
+artifact: Demo audio inlined as a generated WAV data URI. New: `frontend/scripts/make-oof.mjs` (synthesizer + emitter), `frontend/src/assets/oof.ts` (generated, 1.10 s, 22 050 Hz mono PCM, 65 KB base64). Removed: `frontend/src/assets/oof.wav` (no longer referenced), `frontend/public/audio/` (empty). Changed: `frontend/src/components/GuestDemoClip.tsx` (imports `OOF_DATA_URI`), `frontend/tests/integration/guest-demo-clip.integration.spec.ts` (asserts a `data:audio/wav;base64,` source), `README.md`, `evidence/guest-demo-clip.png`.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10. Node 26 for the generator; Chromium for verification.
+
+prompts: operator screenshot of the Open Design preview showing "The demo audio could not be loaded." after the bundled-import fix.
+
+review:
+- The previous fix replaced one failing URL with another: a bundled import still emits an **absolute** URL (`/src/assets/…` in dev, `/assets/oof-<hash>.wav` in a build), so a base-prefixed preview mount breaks it exactly like the public path did. The `onError` fallback added in Entry 91 is what surfaced the failure instead of a silent 0:00 player.
+- Removed the URL from the equation instead of guessing at the preview's mount: the clip is now bytes inside the bundle, so there is no request to rewrite, no MIME sniffing, and no base path. Regeneration is deterministic (`node frontend/scripts/make-oof.mjs`), so the binary left the tree.
+- Cost accepted and recorded: the production bundle grows from 291 KB to 356 KB (gzip 87 KB → 136 KB).
+
+checks:
+- Chromium on the dev server: `src` begins `data:audio/wav;base64,`, `duration 1.1`, `readyState 4`, no media error, `currentTime` 0.51 after Play.
+- `npm run build` -> exit 0, 355.60 KB (135.67 KB gzip).
+- `cd frontend && npm test` -> 33 passed.
+- Screenshot re-captured mid-playback (`Pause demo`, `0:00 / 0:01`, progress advanced).
+
+evidence: `evidence/guest-demo-clip.png`; `frontend/src/assets/oof.ts`; `frontend/scripts/make-oof.mjs`.
+
+risk:
+- Bundle bloat (~65 KB raw) for a demo asset; a runtime-synthesized Web Audio tone would cost zero bytes if that matters later.
+- Still a synthesized placeholder, not the copyrighted Roblox recording.
+- Design-tool previews must reload to pick up the new bundle.
+
+commit: `Task 24: inline the demo clip as a data URI so no URL resolution can break it`.
