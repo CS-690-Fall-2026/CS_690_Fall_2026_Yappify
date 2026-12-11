@@ -1,0 +1,97 @@
+{
+  "target": "feed screen (guest + signed-in), rendered DOM from http://localhost:5173/",
+  "commit_before_cuts": "6edd402",
+  "tool": {
+    "name": "design-element-audit",
+    "prefilter": "scripts/element_audit.py",
+    "elements_scanned": 48,
+    "prefilter_flagged": 0,
+    "note": "prefilter catches only provable repeats; all findings below are model adjudications"
+  },
+  "adjudicated_selectors": 25,
+  "cut": 4,
+  "shaky": 4,
+  "cut_rate_pct": 8.3,
+  "cards": [
+    {
+      "selector": "div.feed-stack > div.panel-header > div > p.muted",
+      "category": "subtitle/description",
+      "verdict": "cut",
+      "job": "duplicates h2#feed-heading and the empty-state copy below it",
+      "reason": "The heading already names the screen; the empty state already tells the user what to do next. The sentence adds no state, number or affordance.",
+      "action": "Delete it (applied)"
+    },
+    {
+      "selector": "article.clip-card > div.clip-card-header > div > p",
+      "category": "subtitle/description",
+      "verdict": "cut",
+      "job": "duplicates the DEMO badge and the explanatory paragraph in the same card",
+      "reason": "Three elements said 'this is a demo': badge, subtitle, paragraph. Removing the subtitle leaves the badge (state) and the paragraph (why it exists).",
+      "action": "Delete it (applied)"
+    },
+    {
+      "selector": "article.clip-card > div.action-row > span.clip-time",
+      "category": "metadata",
+      "verdict": "cut",
+      "job": "duplicates the native player's own total-duration readout",
+      "reason": "The <audio controls> element renders 0:01 itself; a separate span repeats the same value two lines later.",
+      "action": "Delete it (applied)"
+    },
+    {
+      "selector": "section[aria-label='Clip list'] > div[aria-label='Feed filter']",
+      "category": "control group",
+      "verdict": "cut",
+      "job": "offers a single option ('All Clips') to logged-out users",
+      "reason": "A segmented control with one choice cannot change anything; the other two filters render only for signed-in users.",
+      "action": "Render the control only when currentUser is set (applied)"
+    },
+    {
+      "selector": "header.app-header > div.header-inner > button.brand-block > span",
+      "category": "tagline",
+      "verdict": "shaky",
+      "job": "brand tagline; no task depends on it",
+      "reason": "Unique information would be 'what this product is', but the feed content and the empty state already answer that.",
+      "action": "Keep for now; delete if the header needs the width"
+    },
+    {
+      "selector": "h2#feed-heading",
+      "category": "heading",
+      "verdict": "shaky",
+      "job": "accessible name of the feed section",
+      "reason": "Visually it repeats the active nav item 'Feed', but it is the heading assistive tech uses to announce the region.",
+      "action": "Keep as a visually-hidden heading rather than deleting it"
+    },
+    {
+      "selector": "div.panel-header > div.action-row > button",
+      "category": "control",
+      "verdict": "shaky",
+      "job": "re-fetch the feed after a failed load",
+      "reason": "The feed loads automatically and errors surface as a toast with no retry, so Refresh is the only recovery path; it is redundant on the happy path.",
+      "action": "Keep, or replace with a retry action inside the error toast"
+    },
+    {
+      "selector": "article.clip-card > div.action-row > button (Play demo)",
+      "category": "control",
+      "verdict": "shaky",
+      "job": "primary affordance for trying the demo clip",
+      "reason": "The native player already has a play control; two transports for one 1.1 s clip is duplication, but the button is the discoverable/tested one.",
+      "action": "Keep the button and hide native transport, or drop the button — human call"
+    },
+    {
+      "selector": "section[aria-label='Clip list'] .empty-state",
+      "category": "empty state",
+      "verdict": "keep",
+      "job": "tells the user there is no content and what to do next",
+      "reason": "State plus affordance ('Upload a Clip'); nothing else reports emptiness.",
+      "action": "None"
+    },
+    {
+      "selector": "nav[aria-label='Primary navigation'] button",
+      "category": "navigation",
+      "verdict": "keep",
+      "job": "destination switching",
+      "reason": "Each item is the only route to its screen; after the fold there is no Home/Feed duplication left.",
+      "action": "None"
+    }
+  ]
+}

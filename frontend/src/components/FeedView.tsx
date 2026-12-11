@@ -96,7 +96,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
       <div className="panel-header">
         <div>
           <h2 id="feed-heading">Feed</h2>
-          <p className="muted">Listen, like, comment, and follow creators across Yappify.</p>
         </div>
         <div className="action-row">
           <div className="segmented-control" role="tablist" aria-label="Feed view">
@@ -142,6 +141,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
         />
       ) : (
         <section className="panel" aria-label="Clip list">
+          {currentUser && (
           <div className="segmented-control" role="tablist" aria-label="Feed filter">
             {currentUser && (
               <button
@@ -184,6 +184,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
               </button>
             )}
           </div>
+          )}
 
           {loading ? (
             <p className="muted" role="status">

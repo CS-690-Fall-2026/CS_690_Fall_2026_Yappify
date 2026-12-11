@@ -17,3 +17,5 @@ backend/data/
 
 # macOS metadata
 .DS_Store
+# Open Design preview frames
+.od-frames/

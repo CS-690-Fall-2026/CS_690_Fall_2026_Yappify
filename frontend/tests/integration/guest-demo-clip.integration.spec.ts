@@ -14,7 +14,6 @@ test("guest sees and can play the demo clip; it disappears after signing in", as
   const card = page.getByTestId("guest-demo-clip");
   await expect(card).toBeVisible();
   await expect(card.getByRole("heading", { name: "oof" })).toBeVisible();
-  await expect(card.getByText("Demo clip — no account needed.")).toBeVisible();
 
   const audio = card.locator("audio");
   await expect(audio).toHaveAttribute("src", /^data:audio\/wav;base64,/);

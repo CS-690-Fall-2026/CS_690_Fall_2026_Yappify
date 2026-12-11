@@ -2259,3 +2259,33 @@ risk:
 - The README still calls the app a "tabbed shell"; accurate (five tabs), no material drift left.
 
 commit: `Task 25 (docs): align README navigation with the folded feed`.
+
+## Entry 93
+
+artifact: Design-element audit of the feed screen plus four applied cuts. New: `docs/design/feed-audit.json` (cards), `docs/design/feed-audit-before.png`, `docs/design/feed-audit-after.png`. Changed: `frontend/src/components/FeedView.tsx` (feed subtitle removed; guest-only filter control removed), `frontend/src/components/GuestDemoClip.tsx` (demo subtitle and duplicate duration span removed; now-unused `duration` state and `formatDuration` import deleted), `frontend/tests/integration/guest-demo-clip.integration.spec.ts` (dropped the assertion on the removed subtitle), `.gitignore` (`.od-frames/`).
+
+tool: `design-element-audit` skill — `scripts/element_audit.py` prefilter plus a model adjudication pass, Chromium (Playwright) against the running dev server, 2026-12-10.
+
+prompts: operator invoked the `design-element-audit` skill, following the earlier instruction that the feed should absorb the home screen.
+
+review:
+- Denominator from the tool: **48** scanned elements; the prefilter flagged **0** (it only catches provable repeats). All findings are model adjudications over the 25 user-visible element groups in the rendered DOM, not source assumptions.
+- **Cut 4, applied one at a time with a re-render between cuts:** the feed subtitle (duplicated the `Feed` heading and the empty state), the demo subtitle (third element saying "this is a demo", after the badge and the paragraph), the standalone `0:01` span (the native player already renders duration), and the guest-only `Feed filter` control (a segmented control with exactly one option).
+- **Shaky 4, kept for a human:** the header tagline (branding, no task), `h2#feed-heading` (visually duplicates the active nav item but is the section's accessible name), `Refresh` (only recovery path for a failed load, redundant on the happy path), and `Play demo` versus the native transport (two affordances for one clip).
+- The Task 25 commits already in the tree (`84b58bd`, `6edd402` — feed as home, swipe folded in) are what made this screen worth auditing; the dashboard cards, Creators and Trending Tags panels are gone before this pass.
+- Reported rate: **4 / 48 = 8.3 % cut**, 4 shaky. The skill's prior-art number (16 % average on one-shot designs) is a self-report with no published denominator and is not used as a benchmark here.
+
+checks:
+- `python3 element_audit.py /tmp/home-guest.html` -> 0 flagged of 48 (prefilter clean, as expected).
+- Re-render after each cut in Chromium: subtitle count 0; demo subtitle count 0 with the badge still present; duration text count 0 while the player reports 1.1 s; guest filter tablist count 0 and signed-in count 1.
+- `cd frontend && npm test` -> 33 passed.
+- Screenshots: `docs/design/feed-audit-before.png` (pre-cut, 1280×900 full page) and `-after.png`.
+
+evidence: `docs/design/feed-audit.json`; before/after screenshots.
+
+risk:
+- The `shaky` verdicts are unresolved by design; deleting `Refresh` or the `Play demo` button without a retry path would remove the only recovery/affordance in its class.
+- The audit reads the guest view plus the signed-in delta; screens behind authentication (Upload, My Clips, Search, Profiles) were not audited.
+- Renaming or re-ordering elements later will invalidate the selectors in the JSON.
+
+commit: `Task 26 (design audit): cut four redundant elements from the feed`.

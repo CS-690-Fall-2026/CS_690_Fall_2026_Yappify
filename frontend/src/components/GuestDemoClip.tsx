@@ -9,13 +9,11 @@
 
 import React, { useRef, useState } from "react";
 import { OOF_DATA_URI } from "../assets/oof";
-import { formatDuration } from "../utils/formatDuration";
 
 const DEMO_SRC = OOF_DATA_URI;
 
 export const GuestDemoClip: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [duration, setDuration] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -31,7 +29,6 @@ export const GuestDemoClip: React.FC = () => {
       <div className="clip-card-header">
         <div>
           <h2 className="clip-title">oof</h2>
-          <p className="muted">Demo clip — no account needed.</p>
         </div>
         <span className="badge">Demo</span>
       </div>
@@ -46,7 +43,6 @@ export const GuestDemoClip: React.FC = () => {
           controls
           preload="metadata"
           src={DEMO_SRC}
-          onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
           onError={() => setFailed(true)}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
@@ -58,9 +54,6 @@ export const GuestDemoClip: React.FC = () => {
         <button type="button" className="btn btn-primary btn-sm" onClick={toggle} disabled={failed}>
           {playing ? "Pause demo" : "Play demo"}
         </button>
-        <span className="clip-time muted">
-          {duration === null ? "0:00" : formatDuration(duration)}
-        </span>
       </div>
 
       <p className="muted">
