@@ -2415,3 +2415,25 @@ evidence: `backend/tests/db/test_transcriptions_schema.py`.
 risk: `RETURNING` needs SQLite ≥ 3.35; the backend already refuses to start below 3.37.
 
 commit: `Task 30 (S-11, AC-11.9, AC-11.10, AC-11.12): add transcriptions table and repository`.
+
+## Entry 99
+
+artifact: Task 31 (S-11, AC-11.7, AC-11.8, AC-11.13) — transcription engine layer. Changed: `backend/app/config.py` (S-11 settings with defaults, engine `off` by default). New: `backend/app/transcription/__init__.py` (`build_engine`: `off`, `fake` only with `YAPPIFY_TEST_MODE=1`, `faster-whisper` only when the optional package is installed, otherwise off), `engine.py` (`TranscriptionEngine` protocol, `TranscriptResult`, `TranscriptionError`, `JobAbandoned`, `FasterWhisperEngine`: lazy import, process-wide model cache, `local_files_only` unless `YAPPIFY_WHISPER_ALLOW_DOWNLOAD=1`, `language=None, vad_filter=True, beam_size=5`, soft timeout between segments, no speech → `language = NULL`, refuses a real model under pytest), `fake.py` (scriptable `FakeEngine`), `audio.py` (ffmpeg CLI decode to 16 kHz mono f32le, capped at max seconds × 64,000 bytes, hard decode timeout, thread-based pipe draining so it also runs on Windows). New tests: `backend/tests/unit/test_transcription_engine.py`, `backend/tests/unit/test_transcription_audio.py`. Changed: `LEDGER.md`.
+
+tool: Claude Code (model `claude-opus-5-5`), 2026-12-11; `backend/.venv` CPython 3.13.2.
+
+prompts: `prompts/s11-tasks29-35-implementation.txt`.
+
+review:
+- `faster_whisper` is imported only inside `FasterWhisperEngine._load`; a subprocess test starts the app with `YAPPIFY_TRANSCRIPTION_ENGINE=faster-whisper` and checks that neither `faster_whisper`, `av` nor `ctranslate2` was imported.
+- An AST test checks that `app/audio_validation.py` and `app/transcription/audio.py` import neither `av` nor `faster_whisper` (FFmpeg validation unchanged).
+- Unit tests replace `faster_whisper` with a stub module; no model is loaded.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest tests/unit/test_transcription_engine.py tests/unit/test_transcription_audio.py -q` → **30 passed**.
+- `cd backend && .venv/bin/python -m pytest -q` → **129 passed** (includes the 80 % coverage gate).
+- `backend/.venv/bin/python -m pytest tests/api -q` → **75 passed**.
+
+risk: the inference timeout is soft (checked between segments); a blocked native call is not interrupted (docs/design/S-11.md §6.5).
+
+commit: `Task 31 (S-11, AC-11.7, AC-11.8, AC-11.13): add transcription engine, fake engine, and bounded decoder`.
