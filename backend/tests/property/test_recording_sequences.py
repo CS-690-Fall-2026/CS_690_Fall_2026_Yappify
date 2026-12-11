@@ -23,6 +23,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app import db  # noqa: E402
 from app.config import Settings  # noqa: E402
+from app.config import MOCK_USER_ID
 from app.main import create_app  # noqa: E402
 
 _ALLOWED_RECORDING_MIMES = frozenset(
@@ -264,10 +265,12 @@ def test_recording_sequence_invariants(actions: list[ActionKind]) -> None:
                 # INV-03: at most one current recording and one current upload row exist in SQLite
                 with closing(db.connect(db_path)) as conn:
                     rec_count = conn.execute(
-                        "SELECT COUNT(*) FROM clips WHERE owner_id = 1 AND source = 'recording'"
+                        "SELECT COUNT(*) FROM clips WHERE owner_id = ? AND source = 'recording'",
+                        (MOCK_USER_ID,),
                     ).fetchone()[0]
                     up_count = conn.execute(
-                        "SELECT COUNT(*) FROM clips WHERE owner_id = 1 AND source = 'upload'"
+                        "SELECT COUNT(*) FROM clips WHERE owner_id = ? AND source = 'upload'",
+                        (MOCK_USER_ID,),
                     ).fetchone()[0]
                 assert rec_count == (0 if expected_rec is None else 1)
                 assert up_count == (0 if expected_upload is None else 1)

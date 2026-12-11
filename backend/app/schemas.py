@@ -64,10 +64,13 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
+USER_ID_PATTERN = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+
+
 class CurrentUserResponse(CamelModel):
     """Mock current user response body for E2 GET /api/users/me."""
 
-    id: int = Field(ge=1)
+    id: str = Field(pattern=USER_ID_PATTERN)
     display_name: str = Field(min_length=1)
 
 
@@ -82,7 +85,7 @@ class ClipBase(CamelModel):
     """Fields shared by persisted upload and recording clip responses."""
 
     id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
-    owner_id: int = Field(ge=1)
+    owner_id: str = Field(pattern=USER_ID_PATTERN)
     status: Literal["unpublished"]
     audio_url: str
     created_at: datetime
@@ -141,7 +144,7 @@ class UserLoginRequest(CamelModel):
     """Request body for passwordless user login."""
 
     username: str | None = Field(default=None, min_length=1, max_length=64)
-    user_id: int | None = Field(default=None, ge=1)
+    user_id: str | None = Field(default=None, pattern=USER_ID_PATTERN)
 
     @field_validator("username")
     @classmethod
@@ -181,7 +184,7 @@ class UserUpdateRequest(CamelModel):
 class UserResponse(CamelModel):
     """User representation returned by user management endpoints."""
 
-    id: int = Field(ge=1)
+    id: str = Field(pattern=USER_ID_PATTERN)
     username: str = Field(min_length=1)
     display_name: str = Field(min_length=1)
     created_at: datetime
@@ -192,8 +195,8 @@ class FollowResponse(CamelModel):
     """Follow relationship record."""
 
     id: int = Field(ge=1)
-    follower_id: int = Field(ge=1)
-    followed_id: int = Field(ge=1)
+    follower_id: str = Field(pattern=USER_ID_PATTERN)
+    followed_id: str = Field(pattern=USER_ID_PATTERN)
     created_at: datetime
 
 
@@ -201,7 +204,7 @@ class ClipResponse(CamelModel):
     """Metadata response for uploaded audio clips."""
 
     id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
-    user_id: int = Field(ge=1)
+    user_id: str = Field(pattern=USER_ID_PATTERN)
     title: str = Field(min_length=1)
     description: str | None = None
     transcript: str | None = None
@@ -228,7 +231,7 @@ class CommentResponse(CamelModel):
     """Comment representation."""
 
     id: int = Field(ge=1)
-    user_id: int = Field(ge=1)
+    user_id: str = Field(pattern=USER_ID_PATTERN)
     clip_id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
     text: str = Field(min_length=1)
     created_at: datetime
@@ -238,7 +241,7 @@ class LikeResponse(CamelModel):
     """Like representation."""
 
     id: int = Field(ge=1)
-    user_id: int = Field(ge=1)
+    user_id: str = Field(pattern=USER_ID_PATTERN)
     clip_id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
     created_at: datetime
 

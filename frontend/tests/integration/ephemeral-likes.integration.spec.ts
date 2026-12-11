@@ -7,7 +7,7 @@ import { makeWav } from "../rules/wav";
  * reaches the backend, and moves to the account on sign-in before being purged.
  */
 const STORAGE_KEY = "yappify_ephemeral_likes_v1";
-const EPHEMERAL_USER_ID = -1;
+const EPHEMERAL_USER_ID = "00000000-0000-0000-0000-000000000000";
 
 test.beforeEach(async ({ request }) => {
   expect((await request.post("/api/test/reset")).status()).toBe(204);

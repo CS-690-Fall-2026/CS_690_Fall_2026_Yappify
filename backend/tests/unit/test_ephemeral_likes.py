@@ -50,11 +50,11 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
         yield tc
 
 
-def _new_user(client: TestClient, username: str) -> int:
-    return int(client.post("/api/users", json={"username": username}).json()["id"])
+def _new_user(client: TestClient, username: str) -> str:
+    return str(client.post("/api/users", json={"username": username}).json()["id"])
 
 
-def _publish(client: TestClient, owner_id: int, title: str) -> str:
+def _publish(client: TestClient, owner_id: str, title: str) -> str:
     response = client.post(
         "/api/clips",
         headers={"X-User-Id": str(owner_id)},
@@ -65,23 +65,20 @@ def _publish(client: TestClient, owner_id: int, title: str) -> str:
     return str(response.json()["id"])
 
 
-def test_ephemeral_user_id_defaults_and_rejects_real_user_ids(
+def test_ephemeral_user_id_defaults_to_the_nil_uuid_and_accepts_only_uuids(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv(config.EPHEMERAL_USER_ID_ENV, raising=False)
     assert config.get_ephemeral_user_id() == config.DEFAULT_EPHEMERAL_USER_ID
-    assert config.get_ephemeral_user_id() < 1
+    assert config.get_ephemeral_user_id() == config.EPHEMERAL_USER_ID
 
-    monkeypatch.setenv(config.EPHEMERAL_USER_ID_ENV, "-7")
-    assert config.get_ephemeral_user_id() == -7
+    monkeypatch.setenv(config.EPHEMERAL_USER_ID_ENV, "00000000-0000-7000-8000-0000000000ff")
+    assert config.get_ephemeral_user_id() == "00000000-0000-7000-8000-0000000000ff"
 
-    monkeypatch.setenv(config.EPHEMERAL_USER_ID_ENV, "9")
-    with pytest.raises(RuntimeError):
-        config.get_ephemeral_user_id()
-
-    monkeypatch.setenv(config.EPHEMERAL_USER_ID_ENV, "not-a-number")
-    with pytest.raises(RuntimeError):
-        config.get_ephemeral_user_id()
+    for bad in ("9", "-7", "not-a-uuid"):
+        monkeypatch.setenv(config.EPHEMERAL_USER_ID_ENV, bad)
+        with pytest.raises(RuntimeError):
+            config.get_ephemeral_user_id()
 
 
 def test_create_like_refuses_the_ephemeral_owner(client: TestClient) -> None:

@@ -13,7 +13,7 @@ import { ClipCard } from "./ClipCard";
 
 export interface SearchViewProps {
   initialQuery?: string;
-  onSelectUser: (userId: number) => void;
+  onSelectUser: (userId: string) => void;
 }
 
 type SearchScope = "all" | "clips" | "users";

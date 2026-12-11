@@ -123,7 +123,7 @@ def list_users(
 )
 def get_user_by_id(
     request: Request,
-    userId: int = PathParam(..., ge=1, description="Autoincrement user ID."),
+    userId: str = PathParam(..., description="User UUID."),
 ) -> UserResponse:
     """Retrieve a user profile by user ID."""
     user = db.get_user(request.app.state.db_path, user_id=userId)
@@ -147,7 +147,7 @@ def get_user_by_id(
 def patch_user(
     request: Request,
     body: UserUpdateRequest,
-    userId: int = PathParam(..., ge=1, description="Autoincrement user ID."),
+    userId: str = PathParam(..., description="User UUID."),
     current_user: UserRecord = Depends(require_current_user),
 ) -> UserResponse:
     """Update a user's username or display name (requires matching X-User-Id)."""
@@ -181,7 +181,7 @@ def patch_user(
 )
 def delete_user_by_id(
     request: Request,
-    userId: int = PathParam(..., ge=1, description="Autoincrement user ID."),
+    userId: str = PathParam(..., description="User UUID."),
     current_user: UserRecord = Depends(require_current_user),
 ) -> Response:
     """Delete a user account (requires matching X-User-Id)."""

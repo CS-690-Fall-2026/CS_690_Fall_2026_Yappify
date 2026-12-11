@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import uuid
 from dataclasses import dataclass
 from typing import TypeVar
 
@@ -15,6 +16,7 @@ from app.config import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
     MOCK_USER_ID,
+    get_ephemeral_user_id,
 )
 from app.db import UserRecord
 from app.errors import ApiError
@@ -23,20 +25,22 @@ from app.schemas import PaginatedResponse
 T = TypeVar("T")
 
 
-def _parse_user_id_header(raw_user_id: str) -> int:
+def _parse_user_id_header(raw_user_id: str) -> str:
+    """Return the canonical UUID from the header, rejecting malformed and ephemeral ids."""
     stripped = raw_user_id.strip()
-    if not stripped or not stripped.isdigit():
+    try:
+        user_id = str(uuid.UUID(stripped))
+    except ValueError:
         raise ApiError(
             "UNAUTHORIZED",
             401,
-            message=f"Invalid {AUTH_USER_HEADER} header; expected a positive integer user ID.",
-        )
-    user_id = int(stripped)
-    if user_id < 1:
+            message=f"Invalid {AUTH_USER_HEADER} header; expected a user UUID.",
+        ) from None
+    if user_id == get_ephemeral_user_id():
         raise ApiError(
             "UNAUTHORIZED",
             401,
-            message=f"Invalid {AUTH_USER_HEADER} header; expected a positive integer user ID.",
+            message=f"Invalid {AUTH_USER_HEADER} header; expected a user UUID.",
         )
     return user_id
 
@@ -46,7 +50,7 @@ def require_current_user(
     x_user_id: str | None = Header(
         default=None,
         alias=AUTH_USER_HEADER,
-        description="Authenticated user ID (positive integer).",
+        description="Authenticated user UUID.",
     ),
 ) -> UserRecord:
     """Require a valid X-User-Id header matching an existing row in `users`."""
@@ -72,7 +76,7 @@ def optional_current_user(
     x_user_id: str | None = Header(
         default=None,
         alias=AUTH_USER_HEADER,
-        description="Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+        description="Optional user UUID; defaults to the seeded demo user when omitted.",
     ),
 ) -> UserRecord:
     """Validate X-User-Id if provided; otherwise fall back to the default mock user."""

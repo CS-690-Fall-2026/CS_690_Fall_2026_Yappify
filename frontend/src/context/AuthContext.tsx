@@ -29,30 +29,31 @@ interface AuthContextValue {
   usersById: Readonly<Record<number, UserResponse>>;
   followingIds: ReadonlySet<number>;
   register: (username: string, displayName?: string) => Promise<UserResponse>;
-  login: (identifier: { username?: string; userId?: number }) => Promise<UserResponse>;
+  login: (identifier: { username?: string; userId?: string }) => Promise<UserResponse>;
   logout: () => void;
   updateProfile: (payload: { username?: string; displayName?: string }) => Promise<UserResponse>;
   deleteAccount: () => Promise<void>;
   cacheUsers: (users: readonly UserResponse[]) => void;
-  ensureUsersLoaded: (userIds: readonly number[]) => Promise<void>;
+  ensureUsersLoaded: (userIds: readonly string[]) => Promise<void>;
   refreshFollowing: () => Promise<void>;
   toggleFollow: (targetUserId: number) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function readStoredUserId(): number | null {
+const USER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function readStoredUserId(): string | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = Number(raw);
-    return Number.isInteger(parsed) && parsed >= 1 ? parsed : null;
+    if (!raw || !USER_ID_RE.test(raw)) return null;
+    return raw.toLowerCase();
   } catch {
     return null;
   }
 }
 
-function writeStoredUserId(userId: number | null): void {
+function writeStoredUserId(userId: string | null): void {
   try {
     if (userId === null) {
       localStorage.removeItem(STORAGE_KEY);
@@ -68,10 +69,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { showSuccess, showError, showInfo } = useAlerts();
   const [currentUser, setCurrentUser] = useState<UserResponse | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [usersById, setUsersById] = useState<Record<number, UserResponse>>({});
-  const [followingIds, setFollowingIds] = useState<Set<number>>(new Set());
-  const inFlightUserFetches = useRef<Map<number, Promise<UserResponse | null>>>(new Map());
-  const usersByIdRef = useRef<Record<number, UserResponse>>({});
+  const [usersById, setUsersById] = useState<Record<string, UserResponse>>({});
+  const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
+  const inFlightUserFetches = useRef<Map<string, Promise<UserResponse | null>>>(new Map());
+  const usersByIdRef = useRef<Record<string, UserResponse>>({});
   usersByIdRef.current = usersById;
 
   const cacheUsers = useCallback((users: readonly UserResponse[]) => {
@@ -96,9 +97,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const ensureUsersLoaded = useCallback(
-    async (userIds: readonly number[]) => {
+    async (userIds: readonly string[]) => {
       const missing = Array.from(
-        new Set(userIds.filter((id) => Number.isInteger(id) && id >= 1 && !usersByIdRef.current[id])),
+        new Set(userIds.filter((id) => USER_ID_RE.test(id) && !usersByIdRef.current[id])),
       );
       if (missing.length === 0) return;
 
@@ -120,7 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [cacheUsers],
   );
 
-  const loadAllFollowing = useCallback(async (userId: number) => {
+  const loadAllFollowing = useCallback(async (userId: string) => {
     const next = new Set<number>();
     let page = 1;
     let totalPages = 1;
@@ -193,7 +194,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const login = useCallback(
-    async (identifier: { username?: string; userId?: number }) => {
+    async (identifier: { username?: string; userId?: string }) => {
       const user = await loginUser(identifier);
       writeStoredUserId(user.id);
       setCurrentUser(user);

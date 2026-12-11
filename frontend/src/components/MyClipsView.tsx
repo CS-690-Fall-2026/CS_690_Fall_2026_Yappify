@@ -8,7 +8,7 @@ import { PaginationControls } from "./PaginationControls";
 export interface MyClipsViewProps {
   onOpenUpload?: () => void;
   onRequireAuth?: () => void;
-  onSelectUser?: (userId: number) => void;
+  onSelectUser?: (userId: string) => void;
   onSelectTag?: (tag: string) => void;
 }
 

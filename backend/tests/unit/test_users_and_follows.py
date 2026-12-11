@@ -1,4 +1,4 @@
-"""Tests for user management (POST, GET, PATCH, DELETE, login), autoincrement IDs, X-User-Id header auth, and following."""
+"""Tests for user management (POST, GET, PATCH, DELETE, login), UUID identities, X-User-Id header auth, and following."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from app.config import MOCK_USER_ID  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 
@@ -25,12 +26,12 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
         yield tc
 
 
-def test_users_crud_autoincrement_login_and_header_auth(client: TestClient) -> None:
+def test_users_crud_uuid_identity_login_and_header_auth(client: TestClient) -> None:
     # /api/auth/* routes are removed
     assert client.post("/api/auth/register", json={"username": "alice"}).status_code == 404
     assert client.post("/api/auth/login", json={"username": "alice"}).status_code == 404
 
-    # Create user via POST /api/users -> the next autoincrement id after the seed rows
+    # Create user via POST /api/users -> a server-generated UUIDv7
     reg = client.post(
         "/api/users",
         json={"username": "alice", "displayName": "Alice A"},
@@ -38,7 +39,6 @@ def test_users_crud_autoincrement_login_and_header_auth(client: TestClient) -> N
     assert reg.status_code == 201
     alice = reg.json()
     alice_id = alice["id"]
-    assert alice_id > 1
     assert alice["username"] == "alice"
     assert alice["displayName"] == "Alice A"
     assert alice["createdAt"].endswith("Z")
@@ -63,17 +63,17 @@ def test_users_crud_autoincrement_login_and_header_auth(client: TestClient) -> N
     assert (
         client.post(
             "/api/users/login",
-            json={"username": "alice", "userId": 1},
+            json={"username": "alice", "userId": MOCK_USER_ID},
         ).status_code
         == 404
     )
 
-    # Create second user -> next autoincrement id
+    # Create second user -> a distinct server-generated UUID
     bob_resp = client.post("/api/users", json={"username": "bob"})
     assert bob_resp.status_code == 201
     bob = bob_resp.json()
     bob_id = bob["id"]
-    assert bob_id == alice_id + 1
+    assert bob_id != alice_id
     assert bob["displayName"] == "bob"
 
     # GET /api/users paginated & GET /api/users/{userId}
@@ -171,14 +171,14 @@ def test_user_validation_errors(client: TestClient) -> None:
     assert client.post("/api/users/login", json={"username": "  "}).status_code == 422
     assert client.post("/api/users/login", json={"userId": 0}).status_code == 422
     assert (
-        client.patch("/api/users/1", json={}, headers={"X-User-Id": "1"}).status_code
+        client.patch(f"/api/users/{MOCK_USER_ID}", json={}, headers={"X-User-Id": MOCK_USER_ID}).status_code
         == 422
     )
     assert (
         client.patch(
-            "/api/users/1",
+            f"/api/users/{MOCK_USER_ID}",
             json={"username": "  "},
-            headers={"X-User-Id": "1"},
+            headers={"X-User-Id": MOCK_USER_ID},
         ).status_code
         == 422
     )

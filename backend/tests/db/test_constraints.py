@@ -14,7 +14,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.config import MAX_RECORDING_BYTES, MAX_UPLOAD_BYTES  # noqa: E402
+from app.config import MAX_RECORDING_BYTES, MAX_UPLOAD_BYTES, MOCK_USER_ID  # noqa: E402
 from app.db import (  # noqa: E402
     MAX_INT64,
     connect,
@@ -38,7 +38,7 @@ def _sha256(data: bytes) -> str:
 def _insert_raw_clip(
     conn: sqlite3.Connection,
     *,
-    owner_id: int = 1,
+    owner_id: str = MOCK_USER_ID,
     source: str = "upload",
     status: str = "unpublished",
     mime_type: str = "audio/wav",
@@ -94,17 +94,17 @@ def test_sqlite_version_and_pragmas(
 
 
 def test_inv16_seed_idempotent_and_user_checks(initialized_db: Path) -> None:
-    """INV-16: init_db idempotently seeds user 1/Demo User and rejects blank user fields."""
+    """INV-16: init_db idempotently seeds the demo user and rejects blank user fields."""
     init_db(initialized_db)
     init_db(initialized_db)
 
     with closing(connect(initialized_db)) as conn:
         rows = conn.execute("SELECT id, display_name FROM users").fetchall()
-    assert [(r["id"], r["display_name"]) for r in rows] == [(1, "Demo User")]
+    assert [(r["id"], r["display_name"]) for r in rows] == [(MOCK_USER_ID, "Demo User")]
 
     user = get_user(initialized_db)
     assert user is not None
-    assert (user.id, user.display_name) == (1, "Demo User")
+    assert (user.id, user.display_name) == (MOCK_USER_ID, "Demo User")
 
     with closing(connect(initialized_db)) as conn:
         with pytest.raises(sqlite3.IntegrityError):
@@ -121,7 +121,7 @@ def test_inv01_fk_enforced(initialized_db: Path) -> None:
     """INV-01: clips.owner_id must reference an existing user and cascades on delete."""
     with closing(connect(initialized_db)) as conn:
         with pytest.raises(sqlite3.IntegrityError):
-            _insert_raw_clip(conn, owner_id=999)
+            _insert_raw_clip(conn, owner_id="01a26702-0000-7000-8000-000000000000")
 
     replace_clip(
         initialized_db,
@@ -132,7 +132,7 @@ def test_inv01_fk_enforced(initialized_db: Path) -> None:
         audio=b"WAVBYTES",
     )
     with closing(connect(initialized_db)) as conn:
-        conn.execute("DELETE FROM users WHERE id = 1")
+        conn.execute("DELETE FROM users WHERE id = ?", (MOCK_USER_ID,))
         count = conn.execute("SELECT COUNT(*) FROM clips").fetchone()[0]
     assert count == 0
 
@@ -221,9 +221,9 @@ def test_inv07_blob_type_and_size_checks(initialized_db: Path) -> None:
                 INSERT INTO clips (
                     owner_id, source, status, mime_type, original_filename,
                     duration_seconds, byte_size, sha256, audio, created_at
-                ) VALUES (1, 'upload', 'unpublished', 'audio/wav', 'big.wav', 5.0, ?, ?, zeroblob(?), '2026-12-06T00:00:00Z')
+                ) VALUES (?, 'upload', 'unpublished', 'audio/wav', 'big.wav', 5.0, ?, ?, zeroblob(?), '2026-12-06T00:00:00Z')
                 """,
-                (MAX_UPLOAD_BYTES + 1, "0" * 64, MAX_UPLOAD_BYTES + 1),
+                (MOCK_USER_ID, MAX_UPLOAD_BYTES + 1, "0" * 64, MAX_UPLOAD_BYTES + 1),
             )
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(
@@ -231,9 +231,9 @@ def test_inv07_blob_type_and_size_checks(initialized_db: Path) -> None:
                 INSERT INTO clips (
                     owner_id, source, status, mime_type, original_filename,
                     duration_seconds, byte_size, sha256, audio, created_at
-                ) VALUES (1, 'recording', 'unpublished', 'audio/webm', NULL, 5.0, ?, ?, zeroblob(?), '2026-12-06T00:00:00Z')
+                ) VALUES (?, 'recording', 'unpublished', 'audio/webm', NULL, 5.0, ?, ?, zeroblob(?), '2026-12-06T00:00:00Z')
                 """,
-                (MAX_RECORDING_BYTES + 1, "0" * 64, MAX_RECORDING_BYTES + 1),
+                (MOCK_USER_ID, MAX_RECORDING_BYTES + 1, "0" * 64, MAX_RECORDING_BYTES + 1),
             )
 
 
@@ -435,8 +435,8 @@ def test_social_tables_constraints_and_cascades(initialized_db: Path) -> None:
 
     alice = create_user(initialized_db, username="alice")
     bob = create_user(initialized_db, username="bob")
-    assert alice.id == 2
-    assert bob.id == 3
+    assert alice.id != bob.id
+    assert alice.id != MOCK_USER_ID
     assert get_user_by_username(initialized_db, "alice") == alice
 
     # Multiple published clips per user are allowed while upload slot remains unique
@@ -545,12 +545,12 @@ def test_legacy_v1_schema_migrates_safely(tmp_path: Path) -> None:
 
     init_db(db_path)
 
-    user = get_user(db_path, 1)
+    user = get_user(db_path, MOCK_USER_ID)
     assert user is not None
-    assert user.id == 1
+    assert user.id == MOCK_USER_ID
     assert user.username == "demo_user"
     migrated_clip = get_current_clip(db_path, source="upload")
     assert migrated_clip is not None
-    assert migrated_clip.owner_id == 1
+    assert migrated_clip.owner_id == MOCK_USER_ID
     assert migrated_clip.original_filename == "tone.wav"
 

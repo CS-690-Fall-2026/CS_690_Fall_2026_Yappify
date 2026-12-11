@@ -131,7 +131,7 @@ def list_clip_comments(
 )
 def list_user_comments(
     request: Request,
-    userId: int = PathParam(..., ge=1, description="Autoincrement user ID."),
+    userId: str = PathParam(..., description="User UUID."),
     pagination: PaginationParams = Depends(get_pagination),
 ) -> PaginatedResponse[CommentResponse]:
     """Retrieve paginated comments made by a specific user."""
@@ -248,7 +248,7 @@ def list_clip_likes(
 )
 def list_user_likes(
     request: Request,
-    userId: int = PathParam(..., ge=1, description="Autoincrement user ID."),
+    userId: str = PathParam(..., description="User UUID."),
     pagination: PaginationParams = Depends(get_pagination),
 ) -> PaginatedResponse[LikeResponse]:
     """Retrieve paginated likes made by a specific user."""

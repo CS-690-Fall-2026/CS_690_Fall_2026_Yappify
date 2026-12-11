@@ -18,7 +18,7 @@ import { AudioVisualizerCanvas } from "./AudioVisualizerCanvas";
 import { ClipComments } from "./ClipComments";
 
 export interface SwipeFeedPlayerProps {
-  onSelectUser?: (userId: number) => void;
+  onSelectUser?: (userId: string) => void;
   onSelectTag?: (tag: string) => void;
   onOpenUpload?: () => void;
 }

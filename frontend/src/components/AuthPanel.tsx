@@ -5,7 +5,7 @@ import { formatApiError } from "../data/api";
 import { formatDateTime } from "../utils/tags";
 
 export interface AuthPanelProps {
-  onOpenProfile?: (userId: number) => void;
+  onOpenProfile?: (userId: string) => void;
 }
 
 export const AuthPanel: React.FC<AuthPanelProps> = ({ onOpenProfile }) => {
@@ -25,13 +25,15 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ onOpenProfile }) => {
     e.preventDefault();
     const trimmed = loginIdentifier.trim();
     if (!trimmed) {
-      showError("Enter a username or numeric user ID.");
+      showError("Enter a username or user ID.");
       return;
     }
     setSubmitting(true);
     try {
-      const asNumber = /^\d+$/.test(trimmed) ? Number(trimmed) : null;
-      await login(asNumber !== null && asNumber >= 1 ? { userId: asNumber } : { username: trimmed });
+      const asUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)
+        ? trimmed
+        : null;
+      await login(asUserId !== null ? { userId: asUserId } : { username: trimmed });
       setLoginIdentifier("");
     } catch (err) {
       showError(formatApiError(err, "Login failed."));

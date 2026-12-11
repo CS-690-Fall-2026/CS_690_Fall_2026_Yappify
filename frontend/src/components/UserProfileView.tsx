@@ -17,8 +17,8 @@ import { ClipCard } from "./ClipCard";
 import { PaginationControls } from "./PaginationControls";
 
 export interface UserProfileViewProps {
-  userId: number | null;
-  onSelectUser: (userId: number) => void;
+  userId: string | null;
+  onSelectUser: (userId: string) => void;
   onSelectTag?: (tag: string) => void;
   onRequireAuth?: () => void;
 }

@@ -123,9 +123,9 @@
             "title": "Transcript"
           },
           "userId": {
-            "minimum": 1.0,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Userid",
-            "type": "integer"
+            "type": "string"
           }
         },
         "required": [
@@ -184,9 +184,9 @@
             "type": "string"
           },
           "userId": {
-            "minimum": 1.0,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Userid",
-            "type": "integer"
+            "type": "string"
           }
         },
         "required": [
@@ -209,9 +209,9 @@
             "type": "string"
           },
           "id": {
-            "minimum": 1.0,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Id",
-            "type": "integer"
+            "type": "string"
           }
         },
         "required": [
@@ -296,14 +296,14 @@
             "type": "string"
           },
           "followedId": {
-            "minimum": 1.0,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Followedid",
-            "type": "integer"
+            "type": "string"
           },
           "followerId": {
-            "minimum": 1.0,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Followerid",
-            "type": "integer"
+            "type": "string"
           },
           "id": {
             "minimum": 1.0,
@@ -419,9 +419,9 @@
             "type": "integer"
           },
           "userId": {
-            "minimum": 1.0,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Userid",
-            "type": "integer"
+            "type": "string"
           }
         },
         "required": [
@@ -684,9 +684,9 @@
             "type": "string"
           },
           "ownerId": {
-            "minimum": 1.0,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Ownerid",
-            "type": "integer"
+            "type": "string"
           },
           "source": {
             "const": "recording",
@@ -758,9 +758,9 @@
             "type": "string"
           },
           "ownerId": {
-            "minimum": 1.0,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Ownerid",
-            "type": "integer"
+            "type": "string"
           },
           "source": {
             "const": "upload",
@@ -825,8 +825,8 @@
           "userId": {
             "anyOf": [
               {
-                "minimum": 1.0,
-                "type": "integer"
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                "type": "string"
               },
               {
                 "type": "null"
@@ -866,9 +866,9 @@
             "type": "string"
           },
           "id": {
-            "minimum": 1.0,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Id",
-            "type": "integer"
+            "type": "string"
           },
           "lastLoginAt": {
             "anyOf": [
@@ -1055,7 +1055,7 @@
         "operationId": "upload_clip_api_clips_post",
         "parameters": [
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -1068,7 +1068,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -1188,7 +1188,7 @@
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -1201,7 +1201,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -1337,7 +1337,7 @@
             }
           },
           {
-            "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+            "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -1350,7 +1350,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+              "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
               "title": "X-User-Id"
             }
           }
@@ -1522,7 +1522,7 @@
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -1535,7 +1535,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -1625,7 +1625,7 @@
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -1638,7 +1638,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -1799,7 +1799,7 @@
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -1812,7 +1812,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -1903,7 +1903,7 @@
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -1916,7 +1916,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -2030,7 +2030,7 @@
         "operationId": "import_likes_api_likes_import_post",
         "parameters": [
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -2043,7 +2043,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -2134,7 +2134,7 @@
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -2147,7 +2147,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -2219,7 +2219,7 @@
         "operationId": "post_recording_api_recordings_post",
         "parameters": [
           {
-            "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+            "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -2232,7 +2232,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+              "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
               "title": "X-User-Id"
             }
           }
@@ -2338,7 +2338,7 @@
         "operationId": "get_current_recording_api_recordings_current_get",
         "parameters": [
           {
-            "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+            "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -2351,7 +2351,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+              "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
               "title": "X-User-Id"
             }
           }
@@ -2420,7 +2420,7 @@
         "operationId": "post_upload_api_uploads_post",
         "parameters": [
           {
-            "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+            "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -2433,7 +2433,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+              "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
               "title": "X-User-Id"
             }
           },
@@ -2569,7 +2569,7 @@
         "operationId": "delete_current_upload_api_uploads_current_delete",
         "parameters": [
           {
-            "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+            "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -2582,7 +2582,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+              "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
               "title": "X-User-Id"
             }
           }
@@ -2632,7 +2632,7 @@
         "operationId": "get_current_upload_api_uploads_current_get",
         "parameters": [
           {
-            "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+            "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -2645,7 +2645,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+              "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
               "title": "X-User-Id"
             }
           }
@@ -2907,7 +2907,7 @@
         "operationId": "get_current_user_api_users_me_get",
         "parameters": [
           {
-            "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+            "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -2920,7 +2920,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional user ID (positive integer); defaults to seed user 1 when omitted.",
+              "description": "Optional user UUID; defaults to the seeded demo user when omitted.",
               "title": "X-User-Id"
             }
           }
@@ -2979,19 +2979,18 @@
         "operationId": "delete_user_by_id_api_users__userId__delete",
         "parameters": [
           {
-            "description": "Autoincrement user ID.",
+            "description": "User UUID.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Autoincrement user ID.",
-              "minimum": 1,
+              "description": "User UUID.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -3004,7 +3003,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -3074,15 +3073,14 @@
         "operationId": "get_user_by_id_api_users__userId__get",
         "parameters": [
           {
-            "description": "Autoincrement user ID.",
+            "description": "User UUID.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Autoincrement user ID.",
-              "minimum": 1,
+              "description": "User UUID.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           }
         ],
@@ -3138,19 +3136,18 @@
         "operationId": "patch_user_api_users__userId__patch",
         "parameters": [
           {
-            "description": "Autoincrement user ID.",
+            "description": "User UUID.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Autoincrement user ID.",
-              "minimum": 1,
+              "description": "User UUID.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -3163,7 +3160,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -3262,15 +3259,14 @@
         "operationId": "list_user_clips_api_users__userId__clips_get",
         "parameters": [
           {
-            "description": "Autoincrement user ID.",
+            "description": "User UUID.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Autoincrement user ID.",
-              "minimum": 1,
+              "description": "User UUID.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
@@ -3355,15 +3351,14 @@
         "operationId": "list_user_comments_api_users__userId__comments_get",
         "parameters": [
           {
-            "description": "Autoincrement user ID.",
+            "description": "User UUID.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Autoincrement user ID.",
-              "minimum": 1,
+              "description": "User UUID.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
@@ -3448,19 +3443,18 @@
         "operationId": "unfollow_user_api_users__userId__follow_delete",
         "parameters": [
           {
-            "description": "Target user ID to unfollow.",
+            "description": "Target user UUID to unfollow.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Target user ID to unfollow.",
-              "minimum": 1,
+              "description": "Target user UUID to unfollow.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -3473,7 +3467,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -3533,19 +3527,18 @@
         "operationId": "follow_user_api_users__userId__follow_post",
         "parameters": [
           {
-            "description": "Target user ID to follow.",
+            "description": "Target user UUID to follow.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Target user ID to follow.",
-              "minimum": 1,
+              "description": "Target user UUID to follow.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
-            "description": "Authenticated user ID (positive integer).",
+            "description": "Authenticated user UUID.",
             "in": "header",
             "name": "X-User-Id",
             "required": false,
@@ -3558,7 +3551,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Authenticated user ID (positive integer).",
+              "description": "Authenticated user UUID.",
               "title": "X-User-Id"
             }
           }
@@ -3637,15 +3630,14 @@
         "operationId": "list_followers_api_users__userId__followers_get",
         "parameters": [
           {
-            "description": "Target user ID.",
+            "description": "Target user UUID.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Target user ID.",
-              "minimum": 1,
+              "description": "Target user UUID.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
@@ -3730,15 +3722,14 @@
         "operationId": "list_following_api_users__userId__following_get",
         "parameters": [
           {
-            "description": "Target user ID.",
+            "description": "Target user UUID.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Target user ID.",
-              "minimum": 1,
+              "description": "Target user UUID.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           },
           {
@@ -3823,15 +3814,14 @@
         "operationId": "list_user_likes_api_users__userId__likes_get",
         "parameters": [
           {
-            "description": "Autoincrement user ID.",
+            "description": "User UUID.",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
-              "description": "Autoincrement user ID.",
-              "minimum": 1,
+              "description": "User UUID.",
               "title": "Userid",
-              "type": "integer"
+              "type": "string"
             }
           },
           {

@@ -26,7 +26,7 @@ const AppShell: React.FC = () => {
   const [profileUserId, setProfileUserId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const openProfile = (userId: number) => {
+  const openProfile = (userId: string) => {
     setProfileUserId(userId);
     setActiveTab("profile");
   };

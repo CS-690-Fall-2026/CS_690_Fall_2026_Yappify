@@ -8,7 +8,7 @@ import { SwipeFeedPlayer } from "./SwipeFeedPlayer";
 const PAGE_SIZE = 10;
 
 export interface FeedViewProps {
-  onSelectUser?: (userId: number) => void;
+  onSelectUser?: (userId: string) => void;
   onSelectTag?: (tag: string) => void;
   onOpenUpload?: () => void;
 }

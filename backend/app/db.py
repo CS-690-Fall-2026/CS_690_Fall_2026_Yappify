@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import uuid
 import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -31,7 +32,7 @@ ClipStatus = Literal["unpublished", "published"]
 
 _USERS_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS users (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  id            TEXT PRIMARY KEY,
   username      TEXT NOT NULL UNIQUE CHECK (length(trim(username)) > 0),
   display_name  TEXT NOT NULL CHECK (length(trim(display_name)) > 0),
   created_at    TEXT NOT NULL,
@@ -42,7 +43,7 @@ CREATE TABLE IF NOT EXISTS users (
 _CLIPS_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS clips (
   id                INTEGER PRIMARY KEY AUTOINCREMENT,
-  owner_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  owner_id          TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   source            TEXT    NOT NULL CHECK (source IN ('recording', 'upload', 'clip')),
   status            TEXT    NOT NULL DEFAULT 'unpublished' CHECK (status IN ('unpublished', 'published')),
   title             TEXT        NULL,
@@ -78,8 +79,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_clips_current_slot
 _FOLLOWS_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS follows (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  followed_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  follower_id TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  followed_id TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at  TEXT NOT NULL,
   UNIQUE (follower_id, followed_id),
   CHECK (follower_id <> followed_id)
@@ -89,7 +90,7 @@ CREATE TABLE IF NOT EXISTS follows (
 _COMMENTS_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS comments (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id    TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   clip_id    INTEGER NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
   text       TEXT    NOT NULL CHECK (length(trim(text)) > 0),
   created_at TEXT    NOT NULL
@@ -99,7 +100,7 @@ CREATE TABLE IF NOT EXISTS comments (
 _LIKES_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS likes (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id    TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   clip_id    INTEGER NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
   created_at TEXT    NOT NULL,
   UNIQUE (user_id, clip_id)
@@ -110,7 +111,7 @@ _SCHEMA_SQL = f"""
 {_USERS_TABLE_SQL}
 
 INSERT OR IGNORE INTO users (id, username, display_name, created_at, last_login_at)
-VALUES ({MOCK_USER_ID}, '{MOCK_USER_USERNAME}', '{MOCK_USER_DISPLAY_NAME}', '{MOCK_USER_CREATED_AT}', NULL);
+VALUES ('{MOCK_USER_ID}', '{MOCK_USER_USERNAME}', '{MOCK_USER_DISPLAY_NAME}', '{MOCK_USER_CREATED_AT}', NULL);
 
 {_CLIPS_TABLE_SQL}
 {_FOLLOWS_TABLE_SQL}
@@ -136,7 +137,7 @@ class ClipRecord:
 
     id: int
     clip_id: str
-    owner_id: int
+    owner_id: str
     source: ClipSource
     status: ClipStatus
     mime_type: str
@@ -156,7 +157,7 @@ class ClipAudio:
 
     id: int
     clip_id: str
-    owner_id: int
+    owner_id: str
     mime_type: str
     byte_size: int
     sha256: str
@@ -168,8 +169,8 @@ class FollowRecord:
     """Row from the `follows` table."""
 
     id: int
-    follower_id: int
-    followed_id: int
+    follower_id: str
+    followed_id: str
     created_at: str
 
 
@@ -178,7 +179,7 @@ class CommentRecord:
     """Row from the `comments` table."""
 
     id: int
-    user_id: int
+    user_id: str
     clip_id: str
     text: str
     created_at: str
@@ -189,7 +190,7 @@ class LikeRecord:
     """Row from the `likes` table."""
 
     id: int
-    user_id: int
+    user_id: str
     clip_id: str
     created_at: str
 
@@ -204,6 +205,24 @@ def ensure_sqlite_version() -> None:
         raise RuntimeError(
             f"SQLite >= 3.37.0 required for STRICT tables, found {sqlite3.sqlite_version}"
         )
+
+
+_USER_UUID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+)
+
+
+def new_user_id() -> str:
+    """Return a fresh UUIDv7 user identifier (time-ordered, so inserts stay local)."""
+    return str(uuid.uuid7())
+
+
+def _legacy_user_uuid(raw: str) -> str:
+    """Map a pre-UUID user id ('user-1', '1', '4') to the UUID it now owns."""
+    cleaned = raw.strip()
+    if cleaned in {"1", "user-1", MOCK_USER_ID}:
+        return MOCK_USER_ID
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"yappify:user:{cleaned}"))
 
 
 def format_clip_id(numeric_id: int) -> str:
@@ -253,163 +272,172 @@ def _rollback_quietly(conn: sqlite3.Connection) -> None:
             pass
 
 
-def _migrate_existing_tables(conn: sqlite3.Connection) -> None:
-    """Upgrade legacy TEXT-user-id / pre-revamp schemas to integer autoincrement PKs."""
-    tables = {
-        row["name"]
-        for row in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table'"
-        ).fetchall()
+def _table_columns(conn: sqlite3.Connection, table: str) -> dict[str, sqlite3.Row]:
+    return {
+        str(row["name"]): row
+        for row in conn.execute(f"PRAGMA table_info({table});").fetchall()
     }
 
+
+def _needs_uuid_migration(conn: sqlite3.Connection, tables: set[str]) -> bool:
+    """Return True when any user-id column is not UUID text."""
+    if _table_columns(conn, "users")["id"]["type"].upper() != "TEXT":
+        return True
+    for row in conn.execute("SELECT id FROM users;").fetchall():
+        if not _USER_UUID_RE.match(str(row["id"])):
+            return True
+    for table, column in (
+        ("clips", "owner_id"),
+        ("follows", "follower_id"),
+        ("follows", "followed_id"),
+        ("comments", "user_id"),
+        ("likes", "user_id"),
+    ):
+        if table in tables and _table_columns(conn, table)[column]["type"].upper() != "TEXT":
+            return True
+    return False
+
+
+def _migrate_existing_tables(conn: sqlite3.Connection) -> None:
+    """Upgrade legacy integer/`user-1` identity columns to UUID text (docs §11)."""
+    tables = {
+        str(row["name"])
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table';"
+        ).fetchall()
+    }
     if "users" not in tables:
         return
 
-    user_info = {
-        row["name"]: row for row in conn.execute("PRAGMA table_info(users)").fetchall()
-    }
-    user_id_type = str(user_info["id"]["type"]).upper()
-    has_username = "username" in user_info
+    missing_clip_title = "clips" in tables and "title" not in _table_columns(conn, "clips")
+    if not (_needs_uuid_migration(conn, tables) or missing_clip_title):
+        return
 
-    clip_cols: set[str] = set()
-    clip_owner_type = ""
-    if "clips" in tables:
-        clip_info = {
-            row["name"]: row
-            for row in conn.execute("PRAGMA table_info(clips)").fetchall()
-        }
-        clip_cols = set(clip_info.keys())
-        clip_owner_type = str(clip_info["owner_id"]["type"]).upper()
+    conn.execute("PRAGMA foreign_keys = OFF;")
+    conn.execute("BEGIN IMMEDIATE;")
+    try:
+        conn.execute(
+            _USERS_TABLE_SQL.replace(
+                "CREATE TABLE IF NOT EXISTS users", "CREATE TABLE users_new"
+            )
+        )
+        for row in conn.execute("SELECT * FROM users;").fetchall():
+            keys = set(row.keys())
+            new_id = _legacy_user_uuid(str(row["id"]))
+            username = (
+                str(row["username"])
+                if "username" in keys
+                else (MOCK_USER_USERNAME if new_id == MOCK_USER_ID else new_id)
+            )
+            conn.execute(
+                """
+                INSERT INTO users_new (id, username, display_name, created_at, last_login_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    new_id,
+                    username,
+                    str(row["display_name"]) if "display_name" in keys else username,
+                    str(row["created_at"]) if "created_at" in keys else MOCK_USER_CREATED_AT,
+                    row["last_login_at"] if "last_login_at" in keys else None,
+                ),
+            )
+        conn.execute("DROP TABLE users;")
+        conn.execute("ALTER TABLE users_new RENAME TO users;")
 
-    needs_user_rebuild = user_id_type != "INTEGER" or not has_username
-    needs_clip_rebuild = "clips" in tables and (
-        "title" not in clip_cols or clip_owner_type != "INTEGER"
-    )
-
-    if needs_user_rebuild or needs_clip_rebuild:
-        conn.execute("PRAGMA foreign_keys = OFF;")
-        conn.execute("BEGIN IMMEDIATE;")
-        try:
-            id_map: dict[str, int] = {}
-            if needs_user_rebuild:
-                old_users = conn.execute("SELECT * FROM users").fetchall()
-                conn.execute(
-                    _USERS_TABLE_SQL.replace("CREATE TABLE IF NOT EXISTS users", "CREATE TABLE users_new")
+        if "clips" in tables:
+            conn.execute(
+                _CLIPS_TABLE_SQL.split("CREATE UNIQUE INDEX")[0].replace(
+                    "CREATE TABLE IF NOT EXISTS clips", "CREATE TABLE clips_new"
                 )
-                next_id = 2
-                for row in old_users:
-                    raw_id = str(row["id"])
-                    if raw_id == "user-1" or raw_id == "1":
-                        new_id = MOCK_USER_ID
-                    else:
-                        new_id = int(raw_id) if raw_id.isdigit() else next_id
-                        if new_id >= next_id:
-                            next_id = new_id + 1
-                    id_map[raw_id] = new_id
-                    username = (
-                        str(row["username"])
-                        if has_username
-                        else (MOCK_USER_USERNAME if new_id == MOCK_USER_ID else raw_id)
-                    )
-                    created_at = (
-                        str(row["created_at"])
-                        if "created_at" in row.keys()
-                        else MOCK_USER_CREATED_AT
-                    )
-                    last_login_at = (
-                        row["last_login_at"] if "last_login_at" in row.keys() else None
-                    )
-                    conn.execute(
-                        """
-                        INSERT INTO users_new (id, username, display_name, created_at, last_login_at)
-                        VALUES (?, ?, ?, ?, ?)
-                        """,
-                        (new_id, username, str(row["display_name"]), created_at, last_login_at),
-                    )
-                conn.execute("DROP TABLE users;")
-                conn.execute("ALTER TABLE users_new RENAME TO users;")
-
-            if needs_clip_rebuild:
-                old_clips = conn.execute("SELECT * FROM clips").fetchall()
-                conn.execute(
-                    _CLIPS_TABLE_SQL.split("CREATE UNIQUE INDEX")[0].replace(
-                        "CREATE TABLE IF NOT EXISTS clips", "CREATE TABLE clips_new"
-                    )
-                )
-                for row in old_clips:
-                    raw_owner = str(row["owner_id"])
-                    mapped_owner = id_map.get(
-                        raw_owner,
-                        MOCK_USER_ID if raw_owner == "user-1" else int(raw_owner),
-                    )
-                    row_keys = set(row.keys())
-                    conn.execute(
-                        """
-                        INSERT INTO clips_new (
-                          id, owner_id, source, status, title, description, transcript,
-                          mime_type, original_filename, duration_seconds, byte_size, sha256, audio, created_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            int(row["id"]),
-                            mapped_owner,
-                            row["source"],
-                            row["status"],
-                            row["title"] if "title" in row_keys else None,
-                            row["description"] if "description" in row_keys else None,
-                            row["transcript"] if "transcript" in row_keys else None,
-                            row["mime_type"],
-                            row["original_filename"],
-                            row["duration_seconds"],
-                            row["byte_size"],
-                            row["sha256"],
-                            row["audio"],
-                            row["created_at"],
-                        ),
-                    )
-                conn.execute("DROP TABLE clips;")
-                conn.execute("ALTER TABLE clips_new RENAME TO clips;")
+            )
+            for row in conn.execute("SELECT * FROM clips;").fetchall():
+                keys = set(row.keys())
                 conn.execute(
                     """
-                    CREATE UNIQUE INDEX IF NOT EXISTS idx_clips_current_slot
-                      ON clips(owner_id, source)
-                      WHERE source IN ('recording', 'upload');
-                    """
+                    INSERT INTO clips_new (
+                      id, owner_id, source, status, title, description, transcript,
+                      mime_type, original_filename, duration_seconds, byte_size, sha256, audio, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        int(row["id"]),
+                        _legacy_user_uuid(str(row["owner_id"])),
+                        row["source"],
+                        row["status"],
+                        row["title"] if "title" in keys else None,
+                        row["description"] if "description" in keys else None,
+                        row["transcript"] if "transcript" in keys else None,
+                        row["mime_type"],
+                        row["original_filename"],
+                        row["duration_seconds"],
+                        row["byte_size"],
+                        row["sha256"],
+                        row["audio"],
+                        row["created_at"],
+                    ),
                 )
+            conn.execute("DROP TABLE clips;")
+            conn.execute("ALTER TABLE clips_new RENAME TO clips;")
+            conn.execute(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_clips_current_slot
+                  ON clips(owner_id, source)
+                  WHERE source IN ('recording', 'upload');
+                """
+            )
 
-            conn.execute("COMMIT;")
-        except Exception:
-            _rollback_quietly(conn)
-            raise
-        finally:
-            conn.execute("PRAGMA foreign_keys = ON;")
-
-    if "follows" in tables:
-        follow_cols = {
-            row["name"]
-            for row in conn.execute("PRAGMA table_info(follows)").fetchall()
-        }
-        if "id" not in follow_cols:
-            conn.execute("BEGIN IMMEDIATE;")
-            try:
-                conn.execute(
-                    _FOLLOWS_TABLE_SQL.replace(
-                        "CREATE TABLE IF NOT EXISTS follows", "CREATE TABLE follows_new"
+        for table, create_sql, columns, user_columns in (
+            (
+                "follows",
+                _FOLLOWS_TABLE_SQL,
+                ("id", "follower_id", "followed_id", "created_at"),
+                ("follower_id", "followed_id"),
+            ),
+            (
+                "comments",
+                _COMMENTS_TABLE_SQL,
+                ("id", "user_id", "clip_id", "text", "created_at"),
+                ("user_id",),
+            ),
+            (
+                "likes",
+                _LIKES_TABLE_SQL,
+                ("id", "user_id", "clip_id", "created_at"),
+                ("user_id",),
+            ),
+        ):
+            if table not in tables:
+                continue
+            present = _table_columns(conn, table)
+            conn.execute(
+                create_sql.replace(
+                    f"CREATE TABLE IF NOT EXISTS {table}", f"CREATE TABLE {table}_new"
+                )
+            )
+            insert_columns = [column for column in columns if column in present]
+            placeholders = ", ".join("?" for _ in insert_columns)
+            for row in conn.execute(f"SELECT * FROM {table};").fetchall():  # noqa: S608
+                values = []
+                for column in insert_columns:
+                    value = row[column]
+                    values.append(
+                        _legacy_user_uuid(str(value)) if column in user_columns else value
                     )
-                )
                 conn.execute(
-                    """
-                    INSERT INTO follows_new (follower_id, followed_id, created_at)
-                    SELECT CAST(follower_id AS INTEGER), CAST(followed_id AS INTEGER), created_at
-                    FROM follows;
-                    """
+                    f"INSERT INTO {table}_new ({', '.join(insert_columns)}) "
+                    f"VALUES ({placeholders})",
+                    tuple(values),
                 )
-                conn.execute("DROP TABLE follows;")
-                conn.execute("ALTER TABLE follows_new RENAME TO follows;")
-                conn.execute("COMMIT;")
-            except Exception:
-                _rollback_quietly(conn)
-                raise
+            conn.execute(f"DROP TABLE {table};")
+            conn.execute(f"ALTER TABLE {table}_new RENAME TO {table};")
+
+        conn.execute("COMMIT;")
+    except Exception:
+        _rollback_quietly(conn)
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON;")
 
 
 def init_db(db_path: Path) -> None:
@@ -438,7 +466,7 @@ def check_health(db_path: Path) -> None:
 
 def _row_to_user_record(row: sqlite3.Row) -> UserRecord:
     return UserRecord(
-        id=int(row["id"]),
+        id=str(row["id"]),
         username=str(row["username"]),
         display_name=str(row["display_name"]),
         created_at=str(row["created_at"]),
@@ -448,7 +476,7 @@ def _row_to_user_record(row: sqlite3.Row) -> UserRecord:
     )
 
 
-def get_user(db_path: Path, user_id: int = MOCK_USER_ID) -> UserRecord | None:
+def get_user(db_path: Path, user_id: str = MOCK_USER_ID) -> UserRecord | None:
     """Fetch a user record by integer id."""
     with _open_connection(db_path) as conn:
         row = conn.execute(
@@ -487,16 +515,14 @@ def create_user(
             if existing_name is not None:
                 raise ApiError("CONFLICT", 409, message="Username is already taken.")
 
-            cursor = conn.execute(
+            new_id = new_user_id()
+            conn.execute(
                 """
-                INSERT INTO users (username, display_name, created_at, last_login_at)
-                VALUES (?, ?, ?, NULL)
+                INSERT INTO users (id, username, display_name, created_at, last_login_at)
+                VALUES (?, ?, ?, ?, NULL)
                 """,
-                (username, resolved_display, created_at),
+                (new_id, username, resolved_display, created_at),
             )
-            new_id = cursor.lastrowid
-            if new_id is None:
-                raise ApiError("STORAGE_FAILED", 500)
 
             row = conn.execute(
                 "SELECT id, username, display_name, created_at, last_login_at FROM users WHERE id = ?",
@@ -515,7 +541,7 @@ def record_user_login(
     db_path: Path,
     *,
     username: str | None = None,
-    user_id: int | None = None,
+    user_id: str | None = None,
 ) -> UserRecord | None:
     """Update last_login_at for a user identified by username or id and return the updated row."""
     with _open_connection(db_path) as conn:
@@ -533,7 +559,7 @@ def record_user_login(
                 conn.execute("ROLLBACK;")
                 return None
 
-            target_id = int(row["id"])
+            target_id = str(row["id"])
             login_at = _utc_now_iso()
             conn.execute(
                 "UPDATE users SET last_login_at = ? WHERE id = ?",
@@ -577,7 +603,7 @@ def list_users(
 def update_user(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     username: str | None = None,
     display_name: str | None = None,
 ) -> UserRecord | None:
@@ -630,7 +656,7 @@ def update_user(
             raise
 
 
-def delete_user(db_path: Path, *, user_id: int) -> bool:
+def delete_user(db_path: Path, *, user_id: str) -> bool:
     """Delete a user by id (cascading clips, follows, comments, likes)."""
     with _open_connection(db_path) as conn:
         conn.execute("BEGIN IMMEDIATE;")
@@ -650,8 +676,8 @@ def delete_user(db_path: Path, *, user_id: int) -> bool:
 def _row_to_follow_record(row: sqlite3.Row) -> FollowRecord:
     return FollowRecord(
         id=int(row["id"]),
-        follower_id=int(row["follower_id"]),
-        followed_id=int(row["followed_id"]),
+        follower_id=str(row["follower_id"]),
+        followed_id=str(row["followed_id"]),
         created_at=str(row["created_at"]),
     )
 
@@ -659,8 +685,8 @@ def _row_to_follow_record(row: sqlite3.Row) -> FollowRecord:
 def create_follow(
     db_path: Path,
     *,
-    follower_id: int,
-    followed_id: int,
+    follower_id: str,
+    followed_id: str,
 ) -> FollowRecord:
     """Create a follow relationship between two distinct existing users."""
     if follower_id == followed_id:
@@ -706,8 +732,8 @@ def create_follow(
 def delete_follow(
     db_path: Path,
     *,
-    follower_id: int,
-    followed_id: int,
+    follower_id: str,
+    followed_id: str,
 ) -> bool:
     """Remove a follow relationship; raises USER_NOT_FOUND if target user doesn't exist."""
     with _open_connection(db_path) as conn:
@@ -733,7 +759,7 @@ def delete_follow(
 def list_followers(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     page: int,
     page_size: int,
 ) -> tuple[list[FollowRecord], int]:
@@ -763,7 +789,7 @@ def list_followers(
 def list_following(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     page: int,
     page_size: int,
 ) -> tuple[list[FollowRecord], int]:
@@ -799,7 +825,7 @@ def _row_to_clip_record(row: sqlite3.Row) -> ClipRecord:
     return ClipRecord(
         id=numeric_id,
         clip_id=format_clip_id(numeric_id),
-        owner_id=int(row["owner_id"]),
+        owner_id=str(row["owner_id"]),
         source=row["source"],
         status=row["status"],
         mime_type=str(row["mime_type"]),
@@ -854,7 +880,7 @@ def _verify_inserted_clip(
 def replace_clip(
     db_path: Path,
     *,
-    owner_id: int = MOCK_USER_ID,
+    owner_id: str = MOCK_USER_ID,
     source: Literal["recording", "upload"],
     mime_type: str,
     original_filename: str | None,
@@ -917,7 +943,7 @@ def replace_clip(
 def create_clip(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     title: str,
     description: str | None,
     transcript: str | None,
@@ -1004,7 +1030,7 @@ def list_clips(
     *,
     page: int,
     page_size: int,
-    user_id: int | None = None,
+    user_id: str | None = None,
 ) -> tuple[list[ClipRecord], int]:
     """Return a paginated list of uploaded clips (optionally filtered by user_id)."""
     offset = (page - 1) * page_size
@@ -1055,7 +1081,7 @@ def delete_clip(
     db_path: Path,
     *,
     clip_id: int,
-    user_id: int,
+    user_id: str,
 ) -> None:
     """Delete a clip by numeric id after verifying existence and ownership."""
     with _open_connection(db_path) as conn:
@@ -1067,7 +1093,7 @@ def delete_clip(
             ).fetchone()
             if row is None:
                 raise ApiError("CLIP_NOT_FOUND", 404)
-            if int(row["owner_id"]) != user_id:
+            if str(row["owner_id"]) != user_id:
                 raise ApiError("FORBIDDEN", 403)
             conn.execute("DELETE FROM clips WHERE id = ?", (clip_id,))
             conn.execute("COMMIT;")
@@ -1079,7 +1105,7 @@ def delete_clip(
 def get_current_clip(
     db_path: Path,
     *,
-    owner_id: int = MOCK_USER_ID,
+    owner_id: str = MOCK_USER_ID,
     source: Literal["recording", "upload"],
 ) -> ClipRecord | None:
     """Fetch the current clip metadata for (owner_id, source), or None."""
@@ -1102,7 +1128,7 @@ def get_current_clip(
 def delete_current_clip(
     db_path: Path,
     *,
-    owner_id: int = MOCK_USER_ID,
+    owner_id: str = MOCK_USER_ID,
     source: Literal["recording", "upload"],
 ) -> bool:
     """Idempotently delete the current clip for (owner_id, source) in one transaction."""
@@ -1124,7 +1150,7 @@ def get_clip_audio(
     db_path: Path,
     *,
     clip_id: int,
-    owner_id: int = MOCK_USER_ID,
+    owner_id: str = MOCK_USER_ID,
 ) -> ClipAudio | None:
     """Fetch audio bytes for a published clip or an owned slot clip, verifying SHA-256."""
     with _open_connection(db_path) as conn:
@@ -1150,7 +1176,7 @@ def get_clip_audio(
         return ClipAudio(
             id=numeric_id,
             clip_id=format_clip_id(numeric_id),
-            owner_id=int(row["owner_id"]),
+            owner_id=str(row["owner_id"]),
             mime_type=str(row["mime_type"]),
             byte_size=expected_size,
             sha256=expected_sha256,
@@ -1165,7 +1191,7 @@ def get_clip_audio(
 def _row_to_comment_record(row: sqlite3.Row) -> CommentRecord:
     return CommentRecord(
         id=int(row["id"]),
-        user_id=int(row["user_id"]),
+        user_id=str(row["user_id"]),
         clip_id=format_clip_id(int(row["clip_id"])),
         text=str(row["text"]),
         created_at=str(row["created_at"]),
@@ -1175,7 +1201,7 @@ def _row_to_comment_record(row: sqlite3.Row) -> CommentRecord:
 def _row_to_like_record(row: sqlite3.Row) -> LikeRecord:
     return LikeRecord(
         id=int(row["id"]),
-        user_id=int(row["user_id"]),
+        user_id=str(row["user_id"]),
         clip_id=format_clip_id(int(row["clip_id"])),
         created_at=str(row["created_at"]),
     )
@@ -1184,7 +1210,7 @@ def _row_to_like_record(row: sqlite3.Row) -> LikeRecord:
 def create_comment(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     clip_id: int,
     text: str,
 ) -> CommentRecord:
@@ -1257,7 +1283,7 @@ def list_clip_comments(
 def list_user_comments(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     page: int,
     page_size: int,
 ) -> tuple[list[CommentRecord], int]:
@@ -1288,7 +1314,7 @@ def delete_comment(
     db_path: Path,
     *,
     comment_id: int,
-    user_id: int,
+    user_id: str,
 ) -> None:
     """Delete a comment by id after verifying authorship."""
     with _open_connection(db_path) as conn:
@@ -1299,7 +1325,7 @@ def delete_comment(
             ).fetchone()
             if row is None:
                 raise ApiError("COMMENT_NOT_FOUND", 404)
-            if int(row["user_id"]) != user_id:
+            if str(row["user_id"]) != user_id:
                 raise ApiError("FORBIDDEN", 403)
             conn.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
             conn.execute("COMMIT;")
@@ -1308,7 +1334,7 @@ def delete_comment(
             raise
 
 
-def _reject_ephemeral_like_owner(user_id: int) -> None:
+def _reject_ephemeral_like_owner(user_id: str) -> None:
     """Enforce INV-L1: the backend never stores a like owned by the ephemeral user id."""
     if user_id == get_ephemeral_user_id():
         raise ApiError(
@@ -1321,7 +1347,7 @@ def _reject_ephemeral_like_owner(user_id: int) -> None:
 def create_like(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     clip_id: int,
 ) -> LikeRecord:
     """Like a clip on behalf of user_id."""
@@ -1366,7 +1392,7 @@ def create_like(
 def import_likes(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     clip_ids: list[int],
 ) -> tuple[list[LikeRecord], int]:
     """Idempotently store likes for user_id across many clips in one transaction.
@@ -1457,7 +1483,7 @@ def list_clip_likes(
 def list_user_likes(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     page: int,
     page_size: int,
 ) -> tuple[list[LikeRecord], int]:
@@ -1488,7 +1514,7 @@ def delete_like_by_id(
     db_path: Path,
     *,
     like_id: int,
-    user_id: int,
+    user_id: str,
 ) -> None:
     """Delete a like by id after verifying ownership."""
     with _open_connection(db_path) as conn:
@@ -1499,7 +1525,7 @@ def delete_like_by_id(
             ).fetchone()
             if row is None:
                 raise ApiError("LIKE_NOT_FOUND", 404)
-            if int(row["user_id"]) != user_id:
+            if str(row["user_id"]) != user_id:
                 raise ApiError("FORBIDDEN", 403)
             conn.execute("DELETE FROM likes WHERE id = ?", (like_id,))
             conn.execute("COMMIT;")
@@ -1511,7 +1537,7 @@ def delete_like_by_id(
 def delete_like_by_user_clip(
     db_path: Path,
     *,
-    user_id: int,
+    user_id: str,
     clip_id: int,
 ) -> None:
     """Delete the current user's like on a specific clip."""

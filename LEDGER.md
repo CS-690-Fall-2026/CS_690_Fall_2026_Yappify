@@ -2440,3 +2440,56 @@ risk:
 - The demo clip's id changes after each reset (seen: `clip-1` → `clip-2`), which is why nothing may hardcode it.
 
 commit: `Task 29: keep the demo clip alive across test resets`.
+
+## Entry 99
+
+artifact: User identity moved from `INTEGER AUTOINCREMENT` to **UUIDv7 strings**, with fixed UUIDs for the seed accounts and the nil UUID as the logged-out sentinel.
+
+- `backend/app/config.py`: `MOCK_USER_ID = "0193b7c1-0001-7000-8000-000000000001"`; new `EPHEMERAL_USER_ID = "00000000-0000-0000-0000-000000000000"`; `get_ephemeral_user_id()` now validates a UUID (raises otherwise) instead of requiring an integer below 1.
+- `backend/app/db.py`: `users.id` is `TEXT PRIMARY KEY`; `clips.owner_id`, `comments.user_id`, `likes.user_id`, `follows.follower_id`/`followed_id` are `TEXT`. New `db.new_user_id()` returns `uuid.uuid7()`; `create_user` inserts that id explicitly instead of relying on `lastrowid`. Every dataclass, signature and row conversion for user ids is now `str`.
+- `backend/app/db.py` migration: `_migrate_existing_tables` was rewritten for the new target. Legacy ids (`1`, `user-1`, `4`) map to stable UUIDs — legacy `1`/`user-1` → `MOCK_USER_ID`, everything else → `uuid5(NAMESPACE_URL, "yappify:user:<old>")` — and the mapping is applied to users, clips, follows, comments and likes inside one transaction with foreign keys off.
+- `backend/app/deps.py`: `X-User-Id` is parsed as a UUID (canonicalised, malformed and sentinel rejected with 401). Path segments stay opaque strings so an unknown id is `404`, never `422`.
+- `backend/app/schemas.py` + routers: `USER_ID_PATTERN`; `CurrentUserResponse.id`, `UserResponse.id`, `ClipResponse.userId`, `ClipBase.ownerId`, `FollowResponse.followerId/followedId`, `CommentResponse.userId`, `LikeResponse.userId`, and `UserLoginRequest.userId` are UUID strings.
+- `backend/app/seed.py`: the service account uses the fixed `SERVICE_USER_ID` (`…0002`).
+- Frontend: user-id types are `string` across `data/api.ts`, `AuthContext` (localStorage validation via UUID regex, caches keyed by string), every component prop, and `likes/ephemeral.ts`, whose sentinel is the nil UUID and whose env override must be a UUID. `AuthPanel` accepts a username or a UUID.
+- Docs: `docs/backend-design.md` §11 Identity/Authentication/Changed-response-field/Ephemeral-likes and the seeded-content service-account bullet; `README.md` account section. `docs/openapi.json` regenerated (deterministic serializer).
+
+**Changed assertion (documented amendment — ratified contract change)**
+
+Three lines of the frozen API suite encoded integer identity and were amended with the operator's ratification ("UUIDv7 as the primary key, fixed UUIDs for the seed users, nil UUID as the logged-out sentinel", 2026-12-11):
+
+- `tests/api/conftest.py`: `MOCK_USER_ID = 1` → the fixed seed UUID (used by `assert_valid_clip_common` for `ownerId`).
+- `tests/api/test_ac01_ac07_basics.py`: `me.json()` now equals `{"id": "<seed uuid>", "displayName": "Demo User"}` and the direct `users` query asserts the same id; the docstring was updated with it.
+
+Nothing else in `tests/api/` changed (audit: `git diff --stat api-tests-v2 -- tests/api` shows only these two files).
+
+Editable backend tests updated for the new identity: id assertions became UUID/inequality assertions, raw SQL that filtered `owner_id = 1` was parameterised, and the ephemeral-id test now covers UUID acceptance/rejection.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-11. Chromium against an isolated stack (uvicorn temp DB + Vite) for the end-to-end identity check.
+
+review:
+- UUIDv7 over v4: ids stay opaque but time-ordered, so inserts append to the B-tree instead of scattering; `uuid.uuid7()` is in the stdlib on Python 3.14, so no dependency was added.
+- Fixed seed UUIDs keep `/api/users/me` and the demo clip deterministic across machines; new accounts are server-generated and cannot collide with the seeds.
+- The sentinel is structural, not conventional: user ids are generated v7 values, the header parser rejects the nil UUID, the FK forbids it, and `create_like`/`import_likes` refuse it — all four still hold after the type change.
+- Path params deliberately did **not** get the UUID pattern: a malformed user id is an unknown user (404), matching the clip-id rule, instead of a 422 that leaks format expectations.
+- Migration was proven on a hand-built integer database: users, clips, follows, comments and likes all mapped, `PRAGMA foreign_key_check` empty. The checked-in dev database was also migrated in place (it holds only demo rows) and verified to keep its clip and like.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest` -> 92 passed (includes the coverage threshold test).
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed with the amended identity assertions.
+- `cd frontend && npm test` -> 33 passed (1.1m); server log shows `GET /api/users/<uuid>` and `X-User-Id` UUIDs.
+- `cd frontend && npm run test:coverage` -> 100% lines / 100% branches.
+- `cd frontend && npm run build` -> exit 0, 288.08 kB (86.53 kB gzip).
+- Migration probe (integer schema, two users, clip, follow, comment, like): ids mapped, `users.id` type `TEXT`, `foreign_key_check` empty.
+- Chromium, logged out: one card, `Yappify @yappify`, `Like 1`; registration produced `X-User-Id: 01a26709-a1c5-74e7-87bf-937034611c1e`, stored under `yappify_auth_user_id`; no console errors.
+- `docs/openapi.json`: `userId` path parameter is `string`, `UserResponse.id` and `ClipResponse.userId` carry the UUID pattern; the committed-copy test passes.
+
+evidence: `backend/app/db.py` (`new_user_id`, `_migrate_existing_tables`), `backend/app/deps.py`, `backend/app/config.py`, `docs/backend-design.md` §11, `docs/openapi.json`, `/tmp/uuid-feed.png`, `/tmp/uuid-profile.png`.
+
+risk:
+- Any external consumer that hardcoded integer ids must switch to strings; the API rejects integers now (header → 401, body → 422).
+- The migration is one-way. A database downgraded to the previous code would see TEXT ids where it expects integers.
+- `uuid.uuid7()` ordering is strictly increasing within a process; across processes ordering holds at millisecond granularity only. Nothing in the app depends on id ordering — clips keep their own integer ids and ordering.
+- Pre-existing rows in a migrated database keep their `uuid5`-mapped ids, so `SERVICE_USER_ID` applies only to databases seeded after this change; lookups are by username, so behaviour is identical.
+
+commit: `Task 30: move user identity to UUIDv7`.

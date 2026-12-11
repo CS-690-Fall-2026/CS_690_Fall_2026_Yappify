@@ -229,7 +229,7 @@ def list_all_clips(
 )
 def list_user_clips(
     request: Request,
-    userId: int = PathParam(..., ge=1, description="Autoincrement user ID."),
+    userId: str = PathParam(..., description="User UUID."),
     pagination: PaginationParams = Depends(get_pagination),
 ) -> PaginatedResponse[ClipResponse]:
     """Retrieve all audio clips uploaded by a specific user with pagination."""

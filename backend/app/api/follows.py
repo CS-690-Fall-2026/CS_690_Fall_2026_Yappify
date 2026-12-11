@@ -42,7 +42,7 @@ def _follow_to_response(record: FollowRecord) -> FollowResponse:
 )
 def follow_user(
     request: Request,
-    userId: int = PathParam(..., ge=1, description="Target user ID to follow."),
+    userId: str = PathParam(..., description="Target user UUID to follow."),
     current_user: UserRecord = Depends(require_current_user),
 ) -> JSONResponse:
     """Follow another user as the authenticated X-User-Id."""
@@ -70,7 +70,7 @@ def follow_user(
 )
 def unfollow_user(
     request: Request,
-    userId: int = PathParam(..., ge=1, description="Target user ID to unfollow."),
+    userId: str = PathParam(..., description="Target user UUID to unfollow."),
     current_user: UserRecord = Depends(require_current_user),
 ) -> Response:
     """Unfollow another user as the authenticated X-User-Id."""
@@ -95,7 +95,7 @@ def unfollow_user(
 )
 def list_followers(
     request: Request,
-    userId: int = PathParam(..., ge=1, description="Target user ID."),
+    userId: str = PathParam(..., description="Target user UUID."),
     pagination: PaginationParams = Depends(get_pagination),
 ) -> PaginatedResponse[FollowResponse]:
     """List paginated followers of a user."""
@@ -123,7 +123,7 @@ def list_followers(
 )
 def list_following(
     request: Request,
-    userId: int = PathParam(..., ge=1, description="Target user ID."),
+    userId: str = PathParam(..., description="Target user UUID."),
     pagination: PaginationParams = Depends(get_pagination),
 ) -> PaginatedResponse[FollowResponse]:
     """List paginated users followed by a user."""

@@ -18,7 +18,7 @@ import { ClipComments } from "./ClipComments";
 
 export interface ClipCardProps {
   clip: ClipResponse;
-  onSelectUser?: (userId: number) => void;
+  onSelectUser?: (userId: string) => void;
   onSelectTag?: (tag: string) => void;
   onDeleted?: (clipId: string) => void;
 }

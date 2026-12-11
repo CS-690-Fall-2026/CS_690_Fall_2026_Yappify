@@ -17,6 +17,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app import seed  # noqa: E402
+from app.config import MOCK_USER_ID  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 
@@ -63,7 +64,7 @@ def test_demo_clip_is_a_normal_published_clip(seeded: tuple[TestClient, Path]) -
     # Same shape as any uploaded clip: no demo-only field, no separate endpoint.
     uploaded = client.post(
         "/api/clips",
-        headers={"X-User-Id": "1"},
+        headers={"X-User-Id": MOCK_USER_ID},
         data={"title": "Reference upload"},
         files={"file": ("ref.wav", _make_wav(), "audio/wav")},
     ).json()

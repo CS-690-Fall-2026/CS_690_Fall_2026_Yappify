@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,11 +21,16 @@ DEFAULT_PROBE_TIMEOUT_SECONDS = 10.0
 DEFAULT_UPLOAD_DECODE_TIMEOUT_SECONDS = 30.0
 DEFAULT_RECORDING_DECODE_TIMEOUT_SECONDS = 120.0
 
-# Mock current user seed (docs/backend-design.md §3, OQ-12)
-MOCK_USER_ID = 1
+# Identity is a UUIDv7 string (docs/backend-design.md §11). Seed rows use fixed UUIDs so
+# `/api/users/me` and the demo content stay predictable across machines and resets.
+MOCK_USER_ID = "0193b7c1-0001-7000-8000-000000000001"
 MOCK_USER_DISPLAY_NAME = "Demo User"
 MOCK_USER_USERNAME = "demo_user"
 MOCK_USER_CREATED_AT = "2026-12-06T00:00:00Z"
+
+# The logged-out sentinel. Never stored: the header parser rejects it, `users` ids are
+# generated UUIDv7 values, and `create_like` refuses it as defence in depth.
+EPHEMERAL_USER_ID = "00000000-0000-0000-0000-000000000000"
 
 # Header authentication and pagination defaults
 AUTH_USER_HEADER = "X-User-Id"
@@ -34,29 +40,24 @@ MAX_PAGE_SIZE = 100
 
 
 # Ephemeral (logged-out) like identity. Client-side only: docs/backend-design.md
-# §11 (Ephemeral likes) forbids storing a like for this id. Values below 1 can never identify a
-# `users` row, and the X-User-Id parser rejects anything below 1, so the guard in
-# `db.create_like` is defence in depth rather than the only barrier.
-DEFAULT_EPHEMERAL_USER_ID = -1
+# §11 (Ephemeral likes) forbids storing a like for this id. The nil UUID can never be a
+# `users` row (ids are generated UUIDv7 values), and the X-User-Id parser rejects it, so the
+# guard in `db.create_like` is defence in depth rather than the only barrier.
+DEFAULT_EPHEMERAL_USER_ID = EPHEMERAL_USER_ID
 EPHEMERAL_USER_ID_ENV = "YAPPIFY_EPHEMERAL_USER_ID"
 
 
-def get_ephemeral_user_id() -> int:
+def get_ephemeral_user_id() -> str:
     """Return the client-only ephemeral user id, honoring YAPPIFY_EPHEMERAL_USER_ID."""
     raw = os.environ.get(EPHEMERAL_USER_ID_ENV, "").strip()
     if not raw:
         return DEFAULT_EPHEMERAL_USER_ID
     try:
-        value = int(raw)
+        value = str(uuid.UUID(raw))
     except ValueError as exc:
         raise RuntimeError(
-            f"{EPHEMERAL_USER_ID_ENV} must be an integer, got {raw!r}"
+            f"{EPHEMERAL_USER_ID_ENV} must be a UUID, got {raw!r}"
         ) from exc
-    if value >= 1:
-        raise RuntimeError(
-            f"{EPHEMERAL_USER_ID_ENV} must be below 1 so it can never identify a real "
-            f"user, got {value}"
-        )
     return value
 
 

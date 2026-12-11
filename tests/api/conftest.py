@@ -37,9 +37,9 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / "backend"
-# Contract v2 (docs/backend-design.md §11): users.id is an INTEGER; the
-# server-owned mock user is id 1 (backend/app/config.py MOCK_USER_ID).
-MOCK_USER_ID = 1
+# Contract v2 (docs/backend-design.md §11): users.id is a UUIDv7 string; the
+# server-owned mock user is the fixed seed UUID (backend/app/config.py MOCK_USER_ID).
+MOCK_USER_ID = "0193b7c1-0001-7000-8000-000000000001"
 
 DEMO_DB_PATH = (BACKEND_DIR / "data" / "yappify.db").resolve()
 

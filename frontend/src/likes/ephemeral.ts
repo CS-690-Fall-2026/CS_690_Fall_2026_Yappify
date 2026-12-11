@@ -2,8 +2,8 @@
  * Ephemeral likes: the likes a logged-out visitor leaves on clips.
  *
  * They never leave this browser. The reserved user id comes from
- * VITE_EPHEMERAL_USER_ID and must be below 1, so it can never name a real
- * `users` row; the backend refuses to store a like for it (docs/backend-design.md
+ * VITE_EPHEMERAL_USER_ID and defaults to the nil UUID, so it can never name a real
+ * `users` row (ids are UUIDv7); the backend refuses to store a like for it (docs/backend-design.md
  * §11 (Ephemeral likes), INV-L1). A like is identified by (clipId, userId) and keeps exactly the
  * shape the server returns, `LikeResponse`.
  *
@@ -15,17 +15,17 @@ import type { LikeResponse } from "../data/api";
 
 export const EPHEMERAL_LIKES_STORAGE_KEY = "yappify_ephemeral_likes_v1";
 
-const DEFAULT_EPHEMERAL_USER_ID = -1;
+const DEFAULT_EPHEMERAL_USER_ID = "00000000-0000-0000-0000-000000000000";
+const USER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type ViteEnv = { readonly VITE_EPHEMERAL_USER_ID?: string };
 
-function resolveEphemeralUserId(): number {
+function resolveEphemeralUserId(): string {
   // Read through a cast so the module compiles even where vite/client types are absent.
   const env = (import.meta as ImportMeta & { env?: ViteEnv }).env;
   const raw = env?.VITE_EPHEMERAL_USER_ID;
-  if (raw === undefined || raw === "") return DEFAULT_EPHEMERAL_USER_ID;
-  const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed < 1 ? parsed : DEFAULT_EPHEMERAL_USER_ID;
+  if (raw === undefined || raw === "" || !USER_ID_RE.test(raw)) return DEFAULT_EPHEMERAL_USER_ID;
+  return raw.toLowerCase();
 }
 
 /** Reserved user id for every ephemeral like; identical on all clients by default. */
@@ -38,7 +38,7 @@ function isEphemeralLike(value: unknown): value is LikeResponse {
     typeof record.id === "number" &&
     Number.isInteger(record.id) &&
     record.id < 1 &&
-    typeof record.userId === "number" &&
+    typeof record.userId === "string" &&
     record.userId === EPHEMERAL_USER_ID &&
     typeof record.clipId === "string" &&
     record.clipId.length > 0 &&

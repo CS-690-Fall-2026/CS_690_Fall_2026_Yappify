@@ -13,7 +13,7 @@ import { PaginationControls } from "./PaginationControls";
 
 export interface ClipCommentsProps {
   clipId: string;
-  onSelectUser?: (userId: number) => void;
+  onSelectUser?: (userId: string) => void;
   onCountChange?: (total: number) => void;
 }
 

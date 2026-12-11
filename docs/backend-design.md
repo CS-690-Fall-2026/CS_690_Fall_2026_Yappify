@@ -447,23 +447,35 @@ as the historical record of the shipped v1 contract; they were not rewritten.
 
 ### Identity
 
-- `users.id` is `INTEGER PRIMARY KEY AUTOINCREMENT` (was `TEXT 'user-1'`), with `username` unique,
-  `display_name`, `created_at`, `last_login_at`.
-- The server-owned seed user is id **1**, username `demo_user`, display name `Demo User`
-  (`backend/app/config.py` `MOCK_USER_ID`).
-- `GET /api/users/me` returns `{"id": 1, "displayName": "Demo User"}`; it falls back to the mock
-  user when no header is present.
+- `users.id` is a **UUIDv7 string** (was `INTEGER AUTOINCREMENT`, before that `TEXT 'user-1'`),
+  with `username` unique, `display_name`, `created_at`, `last_login_at`. Every user-id column —
+  `clips.owner_id`, `comments.user_id`, `likes.user_id`, `follows.follower_id`/`followed_id` — is
+  the same `TEXT` type. UUIDv7 rather than v4: ids stay opaque but time-ordered, so inserts land at
+  the end of the index instead of scattering across it.
+- New accounts get a server-generated UUIDv7 (`db.new_user_id()`). Seed rows use fixed UUIDs so the
+  demo identity is stable everywhere: `demo_user` is `0193b7c1-0001-7000-8000-000000000001`
+  (`config.MOCK_USER_ID`), the `yappify` service account is
+  `0193b7c1-0001-7000-8000-000000000002` (`seed.SERVICE_USER_ID`).
+- `GET /api/users/me` returns `{"id": "<uuid>", "displayName": "Demo User"}`; it falls back to the
+  seed user when no header is present.
+- Databases created before this change are migrated on startup: each legacy id (`1`, `user-1`, `4`,
+  …) maps to a stable UUID — legacy `1`/`user-1` becomes `MOCK_USER_ID`, anything else becomes
+  `uuid5(NAMESPACE_URL, "yappify:user:<old id>")` — and the mapping is applied to clips, comments,
+  likes and follows in one transaction (`db._migrate_existing_tables`).
 
 ### Authentication (interim)
 
-- User-scoped endpoints accept `X-User-Id: <positive integer>` and validate it against `users`
-  (401 `UNAUTHORIZED` when missing or unknown). Passwords remain out of scope.
+- User-scoped endpoints accept `X-User-Id: <uuid>` and validate it against `users`
+  (401 `UNAUTHORIZED` when missing, malformed, the ephemeral sentinel, or unknown). Path segments
+  (`/api/users/{id}/…`) stay opaque strings: an unknown or malformed id is a `404`, never a `422`.
+  Passwords remain out of scope.
 - Endpoints that mutate user state (comments, likes, follows, user management, publish) require it.
 
 ### Changed response field
 
 - Every clip response (`E3`, `E4`, `E6`, `E7`, and the new published-clip endpoints) carries
-  `ownerId` as an **integer**. All other clip fields keep their v1 names and meanings.
+  `ownerId` as the user **UUID string**. `userId` in comments, likes and follows, and `id` in user
+  responses, use the same type. All other clip fields keep their v1 names and meanings.
 
 ### Added resources
 
@@ -505,12 +517,14 @@ free of orphan rows.
 **Reserved identity**
 
 - One id, from the environment and stable across runs: `YAPPIFY_EPHEMERAL_USER_ID` (backend) and
-  `VITE_EPHEMERAL_USER_ID` (client, baked at build). Both default to `-1`.
-- The value **must be below 1**. `config.get_ephemeral_user_id()` raises on a non-integer or a value
-  `>= 1`, so a misconfiguration cannot name a real account (`users.id` starts at 1).
+  `VITE_EPHEMERAL_USER_ID` (client, baked at build). Both default to the nil UUID
+  `00000000-0000-0000-0000-000000000000`.
+- The value **must be a UUID**. `config.get_ephemeral_user_id()` raises on anything else, so a
+  misconfiguration fails closed. User ids are server-generated UUIDv7 values, so no account can
+  ever own the sentinel.
 - `INV-L1`: the backend never stores a like owned by this id. Three independent barriers: the
-  `X-User-Id` parser rejects anything below 1 (`401`), `likes.user_id` has a foreign key to `users`
-  so no such row can exist, and `db.create_like` / `db.import_likes` refuse the id explicitly
+  `X-User-Id` parser rejects the sentinel (`401`), `likes.user_id` has a foreign key to `users` so no
+  such row can exist, and `db.create_like` / `db.import_likes` refuse the id explicitly
   (`403 FORBIDDEN`, "Ephemeral user ids cannot own stored likes.").
 
 **Client store**
@@ -545,9 +559,10 @@ The feed opens with one real clip so a logged-out visitor can try playback. It i
 case in the UI: there is no demo flag, badge, endpoint or response field, and the card is the same
 `ClipResponse` every other clip uses.
 
-- **Service account.** `backend/app/seed.py` upserts `users` row `username = "yappify"`,
-  display name `yappify` (`SERVICE_DISPLAY_NAME`). The id is whatever SQLite assigns, so seeding is
-  safe on an existing database. Organic sign-ups therefore start one id later than on a pristine DB.
+- **Service account.** `backend/app/seed.py` upserts `users` row `username = "yappify"`, display
+  name `Yappify`, with the fixed UUID `seed.SERVICE_USER_ID`. Seeding looks the row up by username,
+  so it is safe on an existing database; a database migrated from integer ids keeps that account's
+  mapped UUID instead of the constant, and everything still resolves by username.
 - **Clip.** `source = 'clip'`, `status = 'published'`, title `oof`, description
   `The first sound on Yappify. #oof`, `audio/wav`, ~1.10 s, ~48 KiB. The bytes are synthesized with
   the standard library (two-syllable formant burst, seeded LCG noise) so the clip, its

@@ -24,6 +24,7 @@ from typing import Callable
 from app.config import MOCK_USER_ID
 from app.db import connect
 
+SERVICE_USER_ID = "0193b7c1-0001-7000-8000-000000000002"
 SERVICE_USERNAME = "yappify"
 SERVICE_DISPLAY_NAME = "Yappify"
 DEMO_CLIP_TITLE = "oof"
@@ -127,16 +128,16 @@ def ensure_demo_content(db_path: Path) -> None:
             "SELECT id FROM users WHERE username = ?", (SERVICE_USERNAME,)
         ).fetchone()
         if row is None:
-            cursor = conn.execute(
+            conn.execute(
                 """
-                INSERT INTO users (username, display_name, created_at, last_login_at)
-                VALUES (?, ?, ?, NULL)
+                INSERT INTO users (id, username, display_name, created_at, last_login_at)
+                VALUES (?, ?, ?, ?, NULL)
                 """,
-                (SERVICE_USERNAME, SERVICE_DISPLAY_NAME, DEMO_CREATED_AT),
+                (SERVICE_USER_ID, SERVICE_USERNAME, SERVICE_DISPLAY_NAME, DEMO_CREATED_AT),
             )
-            owner_id = int(cursor.lastrowid)
+            owner_id = SERVICE_USER_ID
         else:
-            owner_id = int(row["id"])
+            owner_id = str(row["id"])
 
         clip_row = conn.execute(
             """

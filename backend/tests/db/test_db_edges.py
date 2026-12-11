@@ -13,7 +13,8 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app import db  # noqa: E402
+from app import db
+from app.config import MOCK_USER_ID  # noqa: E402
 from app.errors import ApiError  # noqa: E402
 
 
@@ -31,7 +32,7 @@ def test_parse_clip_id_non_string_and_get_user_get_clip_audio_missing(
     assert db.get_clip_audio(db_path, clip_id=9999) is None
 
     with closing(db.connect(db_path)) as conn:
-        conn.execute("DELETE FROM users WHERE id = 1")
+        conn.execute("DELETE FROM users WHERE id = ?", (MOCK_USER_ID,))
     with pytest.raises(sqlite3.OperationalError, match="Seed user missing"):
         db.check_health(db_path)
 

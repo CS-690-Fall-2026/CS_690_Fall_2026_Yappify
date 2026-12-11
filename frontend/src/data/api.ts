@@ -75,13 +75,13 @@ export interface ApiErrorBody {
 
 /** E2 response. */
 export interface CurrentUserResponse {
-  id: number | string;
+  id: string;
   displayName: string;
 }
 
 /** Full user account returned by /api/users endpoints. */
 export interface UserResponse {
-  id: number;
+  id: string;
   username: string;
   displayName: string;
   createdAt: string;
@@ -91,15 +91,15 @@ export interface UserResponse {
 /** Follow relationship record returned by /api/users/{id}/follow* endpoints. */
 export interface FollowResponse {
   id: number;
-  followerId: number;
-  followedId: number;
+  followerId: string;
+  followedId: string;
   createdAt: string;
 }
 
 /** Published audio clip metadata returned by /api/clips endpoints. */
 export interface ClipResponse {
   id: string;
-  userId: number;
+  userId: string;
   title: string;
   description: string | null;
   transcript: string | null;
@@ -114,7 +114,7 @@ export interface ClipResponse {
 /** Comment representation returned by /api/clips/{id}/comments endpoints. */
 export interface CommentResponse {
   id: number;
-  userId: number;
+  userId: string;
   clipId: string;
   text: string;
   createdAt: string;
@@ -123,7 +123,7 @@ export interface CommentResponse {
 /** Like representation returned by /api/clips/{id}/likes endpoints. */
 export interface LikeResponse {
   id: number;
-  userId: number;
+  userId: string;
   clipId: string;
   createdAt: string;
 }
@@ -140,7 +140,7 @@ export interface PaginatedResponse<T> {
 /** E3/E4 response (UploadClipResponse, §7). */
 export interface UploadClipResponse {
   id: string;
-  ownerId: number | string;
+  ownerId: string;
   status: "unpublished";
   source: "upload";
   mimeType: "audio/mpeg" | "audio/wav" | "audio/mp4";
@@ -154,7 +154,7 @@ export interface UploadClipResponse {
 /** E6/E7 response (RecordingClipResponse, §7). */
 export interface RecordingClipResponse {
   id: string;
-  ownerId: number | string;
+  ownerId: string;
   status: "unpublished";
   source: "recording";
   mimeType: "audio/webm" | "audio/ogg" | "audio/mp4" | "audio/wav" | "audio/mpeg";
@@ -301,7 +301,7 @@ export function formatApiError(err: unknown, fallback = "Request failed. Please 
   return fallback;
 }
 
-function authHeaders(authUserId?: number | null): Record<string, string> {
+function authHeaders(authUserId?: string | null): Record<string, string> {
   if (authUserId === undefined || authUserId === null) return {};
   return { "X-User-Id": String(authUserId) };
 }
@@ -329,7 +329,7 @@ export async function registerUser(payload: {
 /** Passwordless login by username or userId (POST /api/users/login). */
 export async function loginUser(payload: {
   username?: string;
-  userId?: number;
+  userId?: string;
 }): Promise<UserResponse> {
   return apiJson<UserResponse>("/api/users/login", {
     method: "POST",
@@ -344,15 +344,15 @@ export async function listUsers(page = 1, pageSize = 20): Promise<PaginatedRespo
 }
 
 /** Fetch a single user profile by ID (GET /api/users/{userId}). */
-export async function getUser(userId: number): Promise<UserResponse> {
+export async function getUser(userId: string): Promise<UserResponse> {
   return apiJson<UserResponse>(`/api/users/${encodeURIComponent(userId)}`);
 }
 
 /** Update the authenticated user's profile (PATCH /api/users/{userId}). */
 export async function updateUser(
-  userId: number,
+  userId: string,
   payload: { username?: string; displayName?: string },
-  authUserId: number,
+  authUserId: string,
 ): Promise<UserResponse> {
   return apiJson<UserResponse>(`/api/users/${encodeURIComponent(userId)}`, {
     method: "PATCH",
@@ -365,7 +365,7 @@ export async function updateUser(
 }
 
 /** Delete the authenticated user's account (DELETE /api/users/{userId}). */
-export async function deleteUser(userId: number, authUserId: number): Promise<void> {
+export async function deleteUser(userId: string, authUserId: string): Promise<void> {
   await apiFetch(`/api/users/${encodeURIComponent(userId)}`, {
     method: "DELETE",
     headers: authHeaders(authUserId),
@@ -377,7 +377,7 @@ export async function deleteUser(userId: number, authUserId: number): Promise<vo
 // ---------------------------------------------------------------------------
 
 /** Follow another user (POST /api/users/{userId}/follow). */
-export async function followUser(targetUserId: number, authUserId: number): Promise<FollowResponse> {
+export async function followUser(targetUserId: string, authUserId: string): Promise<FollowResponse> {
   return apiJson<FollowResponse>(`/api/users/${encodeURIComponent(targetUserId)}/follow`, {
     method: "POST",
     headers: authHeaders(authUserId),
@@ -385,7 +385,7 @@ export async function followUser(targetUserId: number, authUserId: number): Prom
 }
 
 /** Unfollow another user (DELETE /api/users/{userId}/follow). */
-export async function unfollowUser(targetUserId: number, authUserId: number): Promise<void> {
+export async function unfollowUser(targetUserId: string, authUserId: string): Promise<void> {
   await apiFetch(`/api/users/${encodeURIComponent(targetUserId)}/follow`, {
     method: "DELETE",
     headers: authHeaders(authUserId),
@@ -394,7 +394,7 @@ export async function unfollowUser(targetUserId: number, authUserId: number): Pr
 
 /** List paginated followers of a user (GET /api/users/{userId}/followers). */
 export async function listFollowers(
-  userId: number,
+  userId: string,
   page = 1,
   pageSize = 20,
 ): Promise<PaginatedResponse<FollowResponse>> {
@@ -405,7 +405,7 @@ export async function listFollowers(
 
 /** List paginated users followed by a user (GET /api/users/{userId}/following). */
 export async function listFollowing(
-  userId: number,
+  userId: string,
   page = 1,
   pageSize = 20,
 ): Promise<PaginatedResponse<FollowResponse>> {
@@ -426,7 +426,7 @@ export async function uploadPublishedClip(
     description?: string;
     transcript?: string;
   },
-  authUserId: number,
+  authUserId: string,
 ): Promise<ClipResponse> {
   const formData = new FormData();
   formData.append("file", params.file);
@@ -451,7 +451,7 @@ export async function listClips(page = 1, pageSize = 20): Promise<PaginatedRespo
 
 /** List published clips for a specific user (GET /api/users/{userId}/clips). */
 export async function listUserClips(
-  userId: number,
+  userId: string,
   page = 1,
   pageSize = 20,
 ): Promise<PaginatedResponse<ClipResponse>> {
@@ -466,7 +466,7 @@ export async function getClip(clipId: string): Promise<ClipResponse> {
 }
 
 /** Delete an owned published clip (DELETE /api/clips/{clipId}). */
-export async function deleteClip(clipId: string, authUserId: number): Promise<void> {
+export async function deleteClip(clipId: string, authUserId: string): Promise<void> {
   await apiFetch(`/api/clips/${encodeURIComponent(clipId)}`, {
     method: "DELETE",
     headers: authHeaders(authUserId),
@@ -492,7 +492,7 @@ export async function listClipComments(
 export async function createComment(
   clipId: string,
   text: string,
-  authUserId: number,
+  authUserId: string,
 ): Promise<CommentResponse> {
   return apiJson<CommentResponse>(`/api/clips/${encodeURIComponent(clipId)}/comments`, {
     method: "POST",
@@ -505,7 +505,7 @@ export async function createComment(
 }
 
 /** Delete a comment owned by the authenticated user (DELETE /api/comments/{commentId}). */
-export async function deleteComment(commentId: number, authUserId: number): Promise<void> {
+export async function deleteComment(commentId: number, authUserId: string): Promise<void> {
   await apiFetch(`/api/comments/${encodeURIComponent(commentId)}`, {
     method: "DELETE",
     headers: authHeaders(authUserId),
@@ -525,7 +525,7 @@ export async function listClipLikes(
 
 /** List paginated likes created by a user (GET /api/users/{userId}/likes). */
 export async function listUserLikes(
-  userId: number,
+  userId: string,
   page = 1,
   pageSize = 20,
 ): Promise<PaginatedResponse<LikeResponse>> {
@@ -535,7 +535,7 @@ export async function listUserLikes(
 }
 
 /** Like a clip (POST /api/clips/{clipId}/likes). */
-export async function likeClip(clipId: string, authUserId: number): Promise<LikeResponse> {
+export async function likeClip(clipId: string, authUserId: string): Promise<LikeResponse> {
   return apiJson<LikeResponse>(`/api/clips/${encodeURIComponent(clipId)}/likes`, {
     method: "POST",
     headers: authHeaders(authUserId),
@@ -545,7 +545,7 @@ export async function likeClip(clipId: string, authUserId: number): Promise<Like
 /** Import client-held (ephemeral) likes for the signed-in user (POST /api/likes/import). */
 export async function importLikes(
   clipIds: readonly string[],
-  authUserId: number,
+  authUserId: string,
 ): Promise<{ imported: number; skipped: number }> {
   return apiJson<{ imported: number; skipped: number }>("/api/likes/import", {
     method: "POST",
@@ -558,7 +558,7 @@ export async function importLikes(
 }
 
 /** Remove the authenticated user's like from a clip (DELETE /api/clips/{clipId}/likes). */
-export async function unlikeClip(clipId: string, authUserId: number): Promise<void> {
+export async function unlikeClip(clipId: string, authUserId: string): Promise<void> {
   await apiFetch(`/api/clips/${encodeURIComponent(clipId)}/likes`, {
     method: "DELETE",
     headers: authHeaders(authUserId),
