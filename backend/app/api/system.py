@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from app import audio_validation, db
+from app import audio_validation, db, seed
 from app.db import UserRecord
 from app.deps import optional_current_user
 from app.schemas import CurrentUserResponse, ErrorResponse, HealthResponse
@@ -49,6 +49,7 @@ def get_current_user(
     include_in_schema=False,
 )
 def reset_test_database(request: Request) -> Response:
-    """Test-only route (YAPPIFY_TEST_MODE=1): clear clips and re-seed default user."""
+    """Test-only route (YAPPIFY_TEST_MODE=1): clear clips and re-seed the fixtures."""
     db.reset_db(request.app.state.db_path)
+    seed.ensure_demo_content(request.app.state.db_path)
     return Response(status_code=204)

@@ -110,3 +110,33 @@ def test_seeding_is_idempotent(seeded: tuple[TestClient, Path]) -> None:
 
     likes = client.get(f"/api/clips/{clip_ids[0]}/likes").json()
     assert likes["total"] == 1, "re-seeding must not duplicate the demo like"
+
+
+def test_reset_restores_the_demo_clip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The demo clip is a fixture: /api/test/reset clears user data but keeps it."""
+    monkeypatch.setenv("YAPPIFY_DB_PATH", str(tmp_path / "reset.db"))
+    monkeypatch.setenv("YAPPIFY_TEST_MODE", "1")
+    with TestClient(create_app()) as client:
+        created = client.post(
+            "/api/users", json={"username": "reset_viewer"}
+        ).json()
+        uploaded = client.post(
+            "/api/clips",
+            headers={"X-User-Id": str(created["id"])},
+            data={"title": "Gone after reset"},
+            files={"file": ("gone.wav", _make_wav(), "audio/wav")},
+        )
+        assert uploaded.status_code == 201
+
+        assert client.post("/api/test/reset").status_code == 204
+
+        titles = [
+            item["title"]
+            for item in client.get("/api/clips", params={"pageSize": 100}).json()["items"]
+        ]
+        assert titles == [seed.DEMO_CLIP_TITLE]
+
+        demo = _find_demo_clip(client)
+        assert client.get(f"/api/clips/{demo['id']}/likes").json()["total"] == 1

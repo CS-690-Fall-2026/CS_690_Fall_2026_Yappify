@@ -556,8 +556,11 @@ case in the UI: there is no demo flag, badge, endpoint or response field, and th
 - **Like.** One row in `likes` from the mock user (id 1), so the seeded clip arrives with
   `total: 1`. Re-seeding never duplicates it (`INSERT OR IGNORE`); re-seeding also re-creates the
   clip if it was deleted.
-- **When.** `create_app()` runs `seed.ensure_demo_content()` after `db.init_db()`. `reset_db()`
-  (test mode) still clears all clips and users except id 1, so suites start from an empty feed.
+- **When.** `create_app()` runs `seed.ensure_demo_content()` after `db.init_db()`, and
+  `POST /api/test/reset` runs it again after `db.reset_db()`. The clip is therefore a fixture: it
+  survives every reset, so browser suites always start from a feed containing exactly one clip
+  (`reset_db()` still deletes all other clips and users except id 1). Rows are re-created with new
+  ids, so a test must find the demo clip by title, not by `clip-<n>`.
 
 ### Byte-range audio delivery (2026-12-11, supersedes the OQ-10 deferral)
 

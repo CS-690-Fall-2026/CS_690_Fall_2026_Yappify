@@ -2410,3 +2410,33 @@ risk:
 - The demo clip is the only content in a fresh database, so the feed's empty state is now only visible after deleting it (test mode via `/api/test/reset`).
 
 commit: `Task 28: publish the demo clip from a seeded service account`.
+
+## Entry 98
+
+artifact: The seeded demo clip became a real test fixture — it now survives `POST /api/test/reset`, so it is present in every browser run and in the app the operator inspects.
+
+- `backend/app/api/system.py`: `reset_test_database` calls `seed.ensure_demo_content()` after `db.reset_db()`, so the reset contract is "clear user data, restore fixtures" instead of "clear everything".
+- `backend/tests/unit/test_demo_seed.py`: new `test_reset_restores_the_demo_clip` — a created user and clip are wiped by reset, the feed then holds exactly the demo clip, and it still carries one like.
+- `docs/backend-design.md` §11 "Seeded demo content": the *When* bullet now records the fixture semantics and the fact that rows get new ids on each reset (find the clip by title, not `clip-<n>`).
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-11. Chromium against a `YAPPIFY_TEST_MODE=1` stack (uvicorn temp DB + Vite) after calling reset.
+
+review:
+- Root cause of "I don't see the demo clip": the row was present in `backend/data/yappify.db` (`clip-1`, owner `yappify`), but every browser suite resets the database first, and `reset_db()` deleted it because it lived only in `init_db()`/`create_app()`. Nothing served `/api` at the time of the report either, so a static preview would show the 404 alert instead of any clip.
+- Re-seeding from the reset route keeps the fixture and the clean-slate guarantee: user-created rows still disappear, only the service account, its clip and its like come back.
+- Ids advance across resets (`sqlite_sequence` is intentionally not rewound), so the fixture is located by title in tests; rewinding would risk id reuse against stale client state.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest` -> 92 passed (91 + reset-restores test).
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed.
+- `cd frontend && npm test` -> 33 passed (1.1m) with the demo card now present in every spec's starting feed.
+- `POST /api/test/reset` -> 204, then `GET /api/clips` -> one item `clip-2`, `userId` 3, title `oof`.
+- Chromium, logged out, after reset: one card, "Yappify @yappify", `oof`, `#oof`, native player `0:00 / 0:01` (`audio.duration` 1.1), `Like 1`, `Comments (0)`, no console errors.
+
+evidence: `backend/app/api/system.py`, `backend/tests/unit/test_demo_seed.py`, `docs/backend-design.md` §11, `/tmp/after-reset.png`.
+
+risk:
+- Any future test that wants a truly empty feed can no longer get one through the reset route; it must delete the demo clip explicitly. The frozen `tests/api` suite never asserts an empty list, so it is unaffected.
+- The demo clip's id changes after each reset (seen: `clip-1` → `clip-2`), which is why nothing may hardcode it.
+
+commit: `Task 29: keep the demo clip alive across test resets`.
