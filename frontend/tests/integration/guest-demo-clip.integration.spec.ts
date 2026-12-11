@@ -1,7 +1,7 @@
 import { expect, test } from "../coverage-test";
 
 /**
- * Guest demo clip: a logged-out visitor gets a bundled, playable sample on Home,
+ * Guest demo clip: a logged-out visitor gets a bundled, playable sample on the feed,
  * and it disappears once an account is active.
  */
 test.beforeEach(async ({ request }) => {
@@ -35,6 +35,6 @@ test("guest sees and can play the demo clip; it disappears after signing in", as
   await page.getByRole("button", { name: "Create Account" }).click();
   await expect(page.getByText("Authenticated via X-User-Id:")).toBeVisible();
 
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Home" }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Feed", exact: true }).click();
   await expect(page.getByTestId("guest-demo-clip")).toHaveCount(0);
 });

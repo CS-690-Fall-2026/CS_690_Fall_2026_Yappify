@@ -2202,3 +2202,33 @@ risk:
 - Design-tool previews must reload to pick up the new bundle.
 
 commit: `Task 24: inline the demo clip as a data URI so no URL resolution can break it`.
+
+## Entry 93
+
+artifact: One feed destination; the dashboard is gone. Removed: `frontend/src/components/HomeView.tsx` (hero strip with four CTA buttons, "Latest Clips" card with View All/Refresh duplicates, "Creators" sidebar card, "Trending Tags" card and the tag-count derivation behind it), plus the `.hero-strip`, `.hero-copy`, `.home-grid`, `.home-sidebar` and `.home-stack` CSS. Changed: `frontend/src/App.tsx` (navigation 7 → 5 items; the `home` and `swipe` tabs deleted; feed is the landing tab; the brand button returns to the feed), `frontend/src/components/FeedView.tsx` (page header "Feed" carrying a List/Swipe view toggle and the only Refresh; guest demo card for logged-out visitors; the list panel keeps the filter tabs, clip cards and pagination), `frontend/src/components/SwipeFeedPlayer.tsx` (now rendered inside the feed; duplicate "Swipe Audio Feed" heading dropped; region labelled "Swipe feed"), `frontend/tests/integration/new-ui.integration.spec.ts`, `frontend/tests/integration/guest-demo-clip.integration.spec.ts`.
+
+tool: omp agent session (Bifrost `opencode-go/deepseek-v4.1-flash`), 2026-12-10. Chromium at 1280×900 against the isolated stack for the layout check.
+
+prompts: operator: "The current design has way too many cards and features that we don't explicitly need. We don't want trending tags and for now the home can be the feed. 'feed' and 'swipe feed' are redundant." Scope answer on the swipe deck: fold it into the feed as a List/Swipe toggle, do not delete it.
+
+review:
+- `ac-01` and `ac-07` reach the app only through the `Upload Clip` navigation button, so the locked acceptance suites were untouched; the two integration specs that pinned the removed Home dashboard were rewritten to the trimmed surface.
+- AGENTS.md lists "feed and swipe playback" as an in-scope feature, so the deck was kept and folded rather than deleted: canvas visualizer, swipe drag, Skip, likes, comments and the transcript all still run, one tab-click away.
+- The swipe panel kept its single card but lost its own `h2`; the page heading "Feed" plus the List/Swipe tab already name it, and the duplicate heading was the second card the operator objected to.
+- `.follow-list` and `.tag-chip` were kept: Search, profiles and `ClipCard` still use them.
+
+checks:
+- `cd frontend && npm test` -> 33 passed (1.1m), including both rewritten integration flows.
+- `cd frontend && npm run build` -> exit 0, 351.36 kB (134.80 kB gzip).
+- `cd backend && .venv/bin/python -m pytest` -> 82 passed.
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed.
+- Chromium: primary navigation reads Feed / Upload Clip / My Clips / Search / Profiles; the feed page renders headings "Feed" and "oof" only; List and Swipe modes both render and no Creators/Trending/Latest-clips cards remain.
+
+evidence: `frontend/src/App.tsx`, `frontend/src/components/FeedView.tsx`; layout screenshots taken during the check, not committed.
+
+risk:
+- `HomeView` is deleted, not parked; restoring the dashboard means `git revert`.
+- The feed remounts on every tab switch, so returning to it re-reads page 1 of the current filter.
+- `README.md:84` and `README.md:130` still describe the old "Home, Feed, Swipe Feed" tab set. README is a protected file, so it was left untouched pending authorization.
+
+commit: `Task 25: make the feed the home surface and fold swipe into it`.

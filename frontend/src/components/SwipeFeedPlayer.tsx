@@ -232,8 +232,7 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
 
   if (loading) {
     return (
-      <section className="panel" aria-labelledby="swipe-heading">
-        <h2 id="swipe-heading">Swipe Audio Feed</h2>
+      <section className="panel" aria-label="Swipe feed">
         <p className="muted" role="status">
           Loading audio deck…
         </p>
@@ -243,8 +242,7 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
 
   if (!activeClip) {
     return (
-      <section className="panel" aria-labelledby="swipe-heading">
-        <h2 id="swipe-heading">Swipe Audio Feed</h2>
+      <section className="panel" aria-label="Swipe feed">
         <div className="empty-state">
           <p>No clips available in the swipe feed yet.</p>
           {onOpenUpload && (
@@ -263,14 +261,11 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
   const tags = extractTags(activeClip.description);
 
   return (
-    <section className="panel" aria-labelledby="swipe-heading">
+    <section className="panel" aria-label="Swipe feed">
       <div className="panel-header">
-        <div>
-          <h2 id="swipe-heading">Swipe Audio Feed</h2>
-          <p className="muted">
-            Swipe left/right or use Skip controls · Clip {index + 1} of {clips.length}
-          </p>
-        </div>
+        <p className="muted">
+          Swipe left/right or use Skip controls · Clip {index + 1} of {clips.length}
+        </p>
         <button
           type="button"
           className="btn btn-secondary btn-sm"

@@ -203,9 +203,10 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await page.getByLabel("Search users and clips").fill("creator_a");
     await expect(page.getByRole("heading", { name: "Users (1)" })).toBeVisible();
 
-    // 5. Swipe Feed with Canvas Visualizer, Play/Pause, Skip, and Collapsible Transcript
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Swipe Feed" }).click();
-    await expect(page.getByRole("heading", { name: "Swipe Audio Feed" })).toBeVisible();
+    // 5. Feed swipe mode with Canvas Visualizer, Play/Pause, Skip, and Collapsible Transcript
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Feed", exact: true }).click();
+    await page.getByRole("tab", { name: "Swipe" }).click();
+    await expect(page.getByRole("region", { name: "Swipe feed" })).toBeVisible();
     const canvas = page.locator("canvas.visualizer-canvas");
     await expect(canvas).toBeVisible();
     const box = await canvas.boundingBox();
@@ -251,11 +252,9 @@ test.describe("New Yappify UI end-to-end flows", () => {
     expect(overflow).toBe(false);
   });
 
-  test("Home page renders hero, recent clips, creators, trending tags, and allows recording with metadata", async ({
-    page,
-  }) => {
-    await expect(page.getByRole("heading", { name: "Share 60-second audio moments" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Latest Clips/i })).toBeVisible();
+  test("Feed is the landing view and allows recording with metadata", async ({ page }) => {
+    await expect(page.getByRole("heading", { name: "Feed", exact: true })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "List" })).toHaveAttribute("aria-selected", "true");
 
     await registerViaUi(page, "rec_publisher", "Recorder User");
 
@@ -276,11 +275,11 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await expect(page.getByRole("heading", { name: "My Uploaded Clips" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Live Mic Take" })).toBeVisible();
 
-    // Return to Home and verify the new clip, creator, and trending tags appear
-    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Home" }).click();
-    await expect(page.getByRole("heading", { name: "Welcome back, Recorder User" })).toBeVisible();
+    // Return to the feed: the new clip shows there, and the removed dashboard cards stay gone
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Feed", exact: true }).click();
+    await page.getByRole("tab", { name: "All Clips" }).click();
     await expect(page.getByRole("heading", { name: "Live Mic Take" })).toBeVisible();
-    await expect(page.getByRole("complementary", { name: "Community highlights" })).toContainText("@rec_publisher");
-    await expect(page.getByRole("complementary", { name: "Community highlights" })).toContainText("#voice");
+    await expect(page.getByRole("heading", { name: "Creators", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Trending Tags", exact: true })).toHaveCount(0);
   });
 });

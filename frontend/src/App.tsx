@@ -2,29 +2,17 @@ import React, { useState } from "react";
 import { AlertBanner } from "./components/AlertBanner";
 import { AuthPanel } from "./components/AuthPanel";
 import { FeedView } from "./components/FeedView";
-import { HomeView } from "./components/HomeView";
 import { MyClipsView } from "./components/MyClipsView";
 import { PublishClipForm } from "./components/PublishClipForm";
 import { SearchView } from "./components/SearchView";
-import { SwipeFeedPlayer } from "./components/SwipeFeedPlayer";
 import { UserProfileView } from "./components/UserProfileView";
 import { AlertProvider } from "./context/AlertContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
-type AppTab =
-  | "home"
-  | "feed"
-  | "swipe"
-  | "publish"
-  | "my-clips"
-  | "search"
-  | "profile"
-  | "account";
+type AppTab = "feed" | "publish" | "my-clips" | "search" | "profile" | "account";
 
 const NAV_ITEMS: readonly { id: AppTab; label: string; shortLabel: string }[] = [
-  { id: "home", label: "Home", shortLabel: "Home" },
   { id: "feed", label: "Feed", shortLabel: "Feed" },
-  { id: "swipe", label: "Swipe Feed", shortLabel: "Swipe" },
   { id: "publish", label: "Upload Clip", shortLabel: "Upload" },
   { id: "my-clips", label: "My Clips", shortLabel: "Mine" },
   { id: "search", label: "Search", shortLabel: "Search" },
@@ -33,7 +21,7 @@ const NAV_ITEMS: readonly { id: AppTab; label: string; shortLabel: string }[] = 
 
 const AppShell: React.FC = () => {
   const { currentUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<AppTab>("home");
+  const [activeTab, setActiveTab] = useState<AppTab>("feed");
   const [profileUserId, setProfileUserId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -54,7 +42,7 @@ const AppShell: React.FC = () => {
           <button
             type="button"
             className="brand-block brand-btn"
-            onClick={() => setActiveTab("home")}
+            onClick={() => setActiveTab("feed")}
           >
             <h1 className="brand-title">Yappify</h1>
             <span className="brand-tagline">Short-form audio</span>
@@ -102,29 +90,8 @@ const AppShell: React.FC = () => {
       <AlertBanner />
 
       <main className="app-main">
-        {activeTab === "home" && (
-          <HomeView
-            onOpenFeed={() => setActiveTab("feed")}
-            onOpenSwipeFeed={() => setActiveTab("swipe")}
-            onOpenUpload={() => setActiveTab("publish")}
-            onOpenSearch={() => setActiveTab("search")}
-            onOpenAccount={() => setActiveTab("account")}
-            onSelectUser={openProfile}
-            onSelectTag={openTagSearch}
-          />
-        )}
-
         {activeTab === "feed" && (
           <FeedView
-            onSelectUser={openProfile}
-            onSelectTag={openTagSearch}
-            onOpenSwipeFeed={() => setActiveTab("swipe")}
-            onOpenUpload={() => setActiveTab("publish")}
-          />
-        )}
-
-        {activeTab === "swipe" && (
-          <SwipeFeedPlayer
             onSelectUser={openProfile}
             onSelectTag={openTagSearch}
             onOpenUpload={() => setActiveTab("publish")}

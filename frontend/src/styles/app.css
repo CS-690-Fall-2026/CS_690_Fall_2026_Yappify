@@ -189,45 +189,10 @@ audio {
   margin: 0.25rem 0 0;
 }
 
-.hero-strip {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(236, 72, 153, 0.12));
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1.1rem 1.25rem;
-  margin-bottom: 1rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-}
-
-.hero-strip h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
-.home-stack {
+.feed-stack {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-}
-
-.home-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
-  align-items: start;
-}
-
-.home-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.hero-copy {
-  max-width: 620px;
 }
 
 .btn {
@@ -1010,10 +975,6 @@ select:focus {
 
   .mobile-nav {
     display: none;
-  }
-
-  .home-grid {
-    grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
   }
 
   .form-grid {
