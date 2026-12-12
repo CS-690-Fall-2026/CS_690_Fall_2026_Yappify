@@ -17,5 +17,11 @@ backend/data/
 
 # macOS metadata
 .DS_Store
-# Open Design preview frames
+
+# Open Design workspace state and local preview fixtures. None of this is app code: the design
+# tool writes here, and `.od-preview/` holds captured API responses used to preview a feed
+# without a backend. Ignored in the repository (not just locally) so a clone stays clean.
 .od-frames/
+.od-skills/
+.open-design/
+.od-preview/

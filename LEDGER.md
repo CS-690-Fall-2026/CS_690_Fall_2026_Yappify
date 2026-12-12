@@ -2887,3 +2887,33 @@ risk:
 - The liker preview still fetches up to 100 likes when opened; it is no longer on the mount path.
 
 commit: `Task 45: put the interaction summary on the clip resource`.
+
+## Entry 108
+
+artifact: Open Design's workspace state and the local fixture preview are ignored by the repository itself, and the Feed can be previewed in the design pane without a backend.
+
+- `.gitignore`: added a single documented block for `.od-frames/`, `.od-skills/`, `.open-design/` and `.od-preview/`. The first three were previously ignored only through `.git/info/exclude`, which is local and lost on clone; those two lines were removed from that file so there is one place to look.
+- `.od-preview/` (local, untracked): `data/clips.json`, `data/users/<ownerId>.json`, `data/clips/<clipId>/{likes,comments,transcription}.json`, `data/audio/<clipId>.wav`, and `feed.html`, which renders those captured responses with no server. It is a fixture viewer, not the application, and it says so on the page.
+- Nothing about Open Design is tracked in this repository today: `git ls-files` matches none of `.od*`/`.open-design`, and `git log --all --diff-filter=A` on those paths is empty.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- The preview exists because the design pane is a static file renderer: `frontend/index.html` is a Vite entry that cannot run there, and every `/api` call 404s against the pane's origin. Captured responses are the documented Open Design idiom for a data-driven page; a live backend is not an option it offers.
+- Fixtures are a convenience, not a second implementation: no application code imports them, and the page is explicitly labelled as a viewer so it cannot be mistaken for the real UI.
+- `.gitignore` is a protected file. The change is exactly the ignore rules requested, with no other edits to it.
+- Regenerating fixtures means curling the six read endpoints into `data/`: `/api/clips`, `/api/users/{ownerId}`, and per clip `/likes`, `/comments`, `/transcription`, `/audio`. The owner id must be read from the clip payload — a migrated database does not use the fixed `…0002` seed UUID.
+
+checks:
+- `git check-ignore -v` -> `.od-preview`, `.od-skills`, `.open-design`, `.od-frames` all resolve to `.gitignore`.
+- `git status --porcelain` -> only `.gitignore` modified and the pre-existing untracked `image.png`; the preview directory is invisible to git.
+- Static-server render of `feed.html` in Chromium: 1 card, `Like 1`, `Comments (0)`, "No speech detected.", audio at `0:00 / 0:01`, no console errors and no failed requests.
+
+evidence: `/tmp/od-preview-fixture.png`.
+
+risk:
+- A fresh clone has no fixtures; the page shows an empty feed until they are captured. That is the intended cost of keeping the repository clean.
+- `.od-preview/` duplicates presentation logic in miniature. It is not imported by the app and will drift if the card design changes; treat it as a snapshot, and regenerate rather than maintain it.
+- Ignoring `.open-design/` means the project file is not shared, so a teammate opening the repository in Open Design gets a new project rather than this one.
+
+commit: `Task 46: ignore Open Design state and add a local fixture preview`.
