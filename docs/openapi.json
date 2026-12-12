@@ -65,6 +65,11 @@
             "title": "Bytesize",
             "type": "integer"
           },
+          "commentCount": {
+            "minimum": 0.0,
+            "title": "Commentcount",
+            "type": "integer"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -97,6 +102,15 @@
             "title": "Id",
             "type": "string"
           },
+          "likeCount": {
+            "minimum": 0.0,
+            "title": "Likecount",
+            "type": "integer"
+          },
+          "likedByMe": {
+            "title": "Likedbyme",
+            "type": "boolean"
+          },
           "mimeType": {
             "enum": [
               "audio/mpeg",
@@ -104,6 +118,11 @@
               "audio/mp4"
             ],
             "title": "Mimetype",
+            "type": "string"
+          },
+          "ownerId": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Ownerid",
             "type": "string"
           },
           "title": {
@@ -121,23 +140,21 @@
               }
             ],
             "title": "Transcript"
-          },
-          "userId": {
-            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-            "title": "Userid",
-            "type": "string"
           }
         },
         "required": [
           "id",
-          "userId",
+          "ownerId",
           "title",
           "mimeType",
           "fileName",
           "durationSeconds",
           "byteSize",
           "audioUrl",
-          "createdAt"
+          "createdAt",
+          "likeCount",
+          "commentCount",
+          "likedByMe"
         ],
         "title": "ClipResponse",
         "type": "object"
@@ -1139,7 +1156,7 @@
   "paths": {
     "/api/clips": {
       "get": {
-        "description": "Retrieve all uploaded audio clips with pagination.",
+        "description": "Retrieve all uploaded audio clips, newest first, with pagination.\n\nSending `X-User-Id` fills `likedByMe`; counts are always present.",
         "operationId": "list_all_clips_api_clips_get",
         "parameters": [
           {
@@ -1167,6 +1184,24 @@
               "minimum": 1,
               "title": "Pagesize",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Optional viewer UUID; enables per-viewer fields such as `likedByMe`.",
+            "in": "header",
+            "name": "X-User-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional viewer UUID; enables per-viewer fields such as `likedByMe`.",
+              "title": "X-User-Id"
             }
           }
         ],
@@ -1436,6 +1471,24 @@
               "description": "Clip identifier formatted as clip-<positive_int>.",
               "title": "Clipid",
               "type": "string"
+            }
+          },
+          {
+            "description": "Optional viewer UUID; enables per-viewer fields such as `likedByMe`.",
+            "in": "header",
+            "name": "X-User-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional viewer UUID; enables per-viewer fields such as `likedByMe`.",
+              "title": "X-User-Id"
             }
           }
         ],
@@ -3606,7 +3659,7 @@
     },
     "/api/users/{userId}/clips": {
       "get": {
-        "description": "Retrieve all audio clips uploaded by a specific user with pagination.",
+        "description": "Retrieve all audio clips uploaded by a specific user, newest first, with pagination.",
         "operationId": "list_user_clips_api_users__userId__clips_get",
         "parameters": [
           {
@@ -3645,6 +3698,24 @@
               "minimum": 1,
               "title": "Pagesize",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Optional viewer UUID; enables per-viewer fields such as `likedByMe`.",
+            "in": "header",
+            "name": "X-User-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional viewer UUID; enables per-viewer fields such as `likedByMe`.",
+              "title": "X-User-Id"
             }
           }
         ],

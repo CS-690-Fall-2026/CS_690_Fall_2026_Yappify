@@ -206,7 +206,7 @@ class ClipResponse(CamelModel):
     """Metadata response for uploaded audio clips."""
 
     id: str = Field(pattern=r"^clip-[1-9][0-9]*$")
-    user_id: str = Field(pattern=USER_ID_PATTERN)
+    owner_id: str = Field(pattern=USER_ID_PATTERN)
     title: str = Field(min_length=1)
     description: str | None = None
     transcript: str | None = None
@@ -216,6 +216,11 @@ class ClipResponse(CamelModel):
     byte_size: int = Field(gt=0, le=20_971_520)
     audio_url: str
     created_at: datetime
+    # Interaction summary so a card can render without a request per clip. `liked_by_me` is
+    # always false when the request carries no `X-User-Id`.
+    like_count: int = Field(ge=0)
+    comment_count: int = Field(ge=0)
+    liked_by_me: bool
 
 
 class CommentCreateRequest(CamelModel):

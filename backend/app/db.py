@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import re
-import uuid
 import sqlite3
 import threading
 import uuid
+from collections.abc import Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -1065,6 +1065,42 @@ def create_clip(
         except Exception:
             _rollback_quietly(conn)
             raise
+
+
+def clip_interaction_summary(
+    db_path: Path,
+    *,
+    clip_ids: Sequence[int],
+    viewer_id: str | None,
+) -> dict[int, tuple[int, int, bool]]:
+    """Return `{clip_id: (like_count, comment_count, liked_by_me)}` for a page of clips.
+
+    Three indexed queries regardless of page size, so a feed page costs the same as one clip.
+    `liked_by_me` is always False for an anonymous viewer (viewer_id is None).
+    """
+    if not clip_ids:
+        return {}
+    marks = ", ".join("?" for _ in clip_ids)
+    params = tuple(clip_ids)
+    summary = {clip_id: [0, 0, False] for clip_id in clip_ids}
+    with _open_connection(db_path) as conn:
+        for clip_id, count in conn.execute(
+            f"SELECT clip_id, COUNT(*) FROM likes WHERE clip_id IN ({marks}) GROUP BY clip_id",
+            params,
+        ):
+            summary[int(clip_id)][0] = int(count)
+        for clip_id, count in conn.execute(
+            f"SELECT clip_id, COUNT(*) FROM comments WHERE clip_id IN ({marks}) GROUP BY clip_id",
+            params,
+        ):
+            summary[int(clip_id)][1] = int(count)
+        if viewer_id is not None:
+            for (clip_id,) in conn.execute(
+                f"SELECT clip_id FROM likes WHERE user_id = ? AND clip_id IN ({marks})",
+                (viewer_id, *params),
+            ):
+                summary[int(clip_id)][2] = True
+    return {clip_id: (v[0], v[1], v[2]) for clip_id, v in summary.items()}
 
 
 def get_clip(

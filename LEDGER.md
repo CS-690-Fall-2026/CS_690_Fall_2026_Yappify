@@ -2845,3 +2845,45 @@ risk:
 - No test covers this script; the check above is manual.
 
 commit: `Task 44: fix make demo for UUID identity`.
+
+## Entry 107
+
+artifact: A clip now carries its own interaction summary, and `ClipResponse` finally emits the `ownerId` the contract has always specified.
+
+- `backend/app/schemas.py`: `ClipResponse.user_id` → `owner_id` (conformance fix — §11 already said clip responses carry `ownerId`; uploads and recordings did, the feed did not). Added `like_count`, `comment_count`, `liked_by_me`.
+- `backend/app/db.py`: `clip_interaction_summary()` returns `{clip_id: (likes, comments, liked_by_me)}` in three indexed queries regardless of page size. Also removed a duplicate `import uuid` found while editing.
+- `backend/app/deps.py`: `viewer_id_or_none()` distinguishes an anonymous caller from the demo-user fallback, which matters because `likedByMe` must be false when nobody is asking.
+- `backend/app/api/clips.py`: `GET /api/clips`, `GET /api/users/{userId}/clips` and `GET /api/clips/{clipId}` take the optional viewer and fill the summary; `POST /api/clips` reports `0/0/false` for the row it just created.
+- `frontend/src/data/api.ts`: `setViewerId()` — every request now carries `X-User-Id` when signed in, so reads can be viewer-aware (requests that already name a user keep their header). `ClipResponse` type renamed and extended.
+- `frontend/src/components/ClipCard.tsx`: renders counts from the payload; the per-card likes and comment-count requests are gone. The liker preview is fetched only when its panel is opened. Liking updates local state instead of refetching. Signing in re-derives the viewer's own like state once per mounted card via `GET /api/clips/{clipId}`.
+- `frontend/src/components/SwipeFeedPlayer.tsx`: same treatment — the deck reads counts from the active clip instead of fetching per navigation.
+- `frontend/src/context/AuthContext.tsx`: keeps the API module's viewer id in step with the signed-in user.
+- `docs/backend-design.md` §11: new "Clip interaction summary" section; regenerated `docs/openapi.json`.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11. Reviews that motivated it: `agent://ApiShapeReview`, `agent://ApiClientFitReview`.
+
+review:
+- This is a contract change, ratified by the operator before implementation ("go ahead with that change"). It is additive apart from `userId` → `ownerId`, which removes a contradiction rather than introducing one.
+- The rename was frozen-safe: `tests/api/` asserts `ownerId` only on unpublished upload/recording responses (`conftest.py:376`), which already used that name.
+- `likedByMe` derived from the first 100 likes was a real defect, not just a cost: past 100 likes the button showed unliked and clicking produced `409`. Reading the flag from the payload removes the failure mode by construction.
+- The demo fixture's like belongs to `demo_user`, so a request carrying that UUID legitimately reports `likedByMe: true`; anonymous requests report false.
+- `POST /api/clips` reports `0/0/false` rather than querying, because a row that was created in the same handler cannot have interactions yet.
+
+checks:
+- `cd backend && .venv/bin/python -m pytest -q` -> 155 passed, 10 skipped (4 new tests in `backend/tests/unit/test_clip_summary.py`; coverage gate still passes).
+- `backend/.venv/bin/python -m pytest tests/api -q` -> 75 passed (frozen suite, untouched).
+- `backend/.venv/bin/python -m pytest tests/api_s11 -q` -> 17 passed.
+- `cd frontend && npm test` -> 38 passed (1.5m).
+- `cd frontend && npm run build` -> exit 0, 291.61 kB (87.48 kB gzip).
+- Measured in Chromium at 1280×900, logged out, 1 clip: **5 `/api` requests** — list (twice: React StrictMode double-effect in dev), author, audio, transcription. The two per-card interaction requests are gone. Card renders `Like 1`, `Comments (0)`, "No speech detected."
+- Live API: anonymous list `likedByMe: false`; with the demo user's header `likedByMe: true`; both report `likeCount: 1`.
+
+evidence: `/tmp/summary-feed.png`, `/tmp/count-api.js` (throwaway measurement script).
+
+risk:
+- Clients other than this app would need to switch `userId` → `ownerId` on clip payloads. Nothing else consumes the API.
+- Every signed-in request now sends `X-User-Id`, including reads; a stale stored id would turn previously anonymous reads into `401`. `AuthContext` clears the stored id on logout and on a `401` from `/me`.
+- A feed page is now one summary query triple; on a very large page the `IN` list grows, but it is bounded by `pageSize ≤ 100`.
+- The liker preview still fetches up to 100 likes when opened; it is no longer on the mount path.
+
+commit: `Task 45: put the interaction summary on the clip resource`.

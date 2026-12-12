@@ -6,8 +6,6 @@ import {
   fetchAudioBlob,
   formatApiError,
   likeClip,
-  listClipComments,
-  listClipLikes,
   listClips,
   unlikeClip,
   type ClipResponse,
@@ -73,7 +71,7 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
         });
         setTotalPages(Math.max(1, res.totalPages));
         setNextPageToFetch(res.page + 1);
-        await ensureUsersLoaded(res.items.map((c) => c.userId));
+        await ensureUsersLoaded(res.items.map((c) => c.ownerId));
       } catch (err) {
         showError(formatApiError(err, "Failed to load swipe feed."));
       } finally {
@@ -134,26 +132,14 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
     };
   }, [activeClip, showError]);
 
-  const loadActiveInteractions = useCallback(async () => {
-    if (!activeClip) return;
-    try {
-      const [likesRes, commentsRes] = await Promise.all([
-        listClipLikes(activeClip.id, 1, 100),
-        listClipComments(activeClip.id, 1, 1),
-      ]);
-      setLikesTotal(likesRes.total);
-      setCommentsTotal(commentsRes.total);
-      setLikedByMe(
-        currentUser ? likesRes.items.some((like) => like.userId === currentUser.id) : false,
-      );
-    } catch {
-      // Ignore interaction load failures while browsing.
-    }
-  }, [activeClip, currentUser]);
-
+  // The clip payload carries its own counts and the viewer's like state, so moving through the
+  // deck costs no interaction requests.
   useEffect(() => {
-    void loadActiveInteractions();
-  }, [loadActiveInteractions]);
+    if (!activeClip) return;
+    setLikesTotal(activeClip.likeCount);
+    setCommentsTotal(activeClip.commentCount);
+    setLikedByMe(activeClip.likedByMe);
+  }, [activeClip]);
 
   const goPrevious = useCallback(() => {
     setIndex((prev) => Math.max(0, prev - 1));
@@ -192,11 +178,14 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
       if (likedByMe) {
         await unlikeClip(activeClip.id, currentUser.id);
         showSuccess("Removed like.");
+        setLikesTotal((prev) => Math.max(0, prev - 1));
+        setLikedByMe(false);
       } else {
         await likeClip(activeClip.id, currentUser.id);
         showSuccess(`Liked "${activeClip.title}".`);
+        setLikesTotal((prev) => prev + 1);
+        setLikedByMe(true);
       }
-      await loadActiveInteractions();
     } catch (err) {
       showError(formatApiError(err, "Could not update like."));
     }
@@ -263,9 +252,9 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
     );
   }
 
-  const author = usersById[activeClip.userId];
-  const isOwner = currentUser?.id === activeClip.userId;
-  const isFollowing = followingIds.has(activeClip.userId);
+  const author = usersById[activeClip.ownerId];
+  const isOwner = currentUser?.id === activeClip.ownerId;
+  const isFollowing = followingIds.has(activeClip.ownerId);
   const tags = extractTags(activeClip.description);
   const ephemeralLiked = ephemeralLikes.isLiked(activeClip.id);
   const shownLiked = currentUser ? likedByMe : ephemeralLiked;
@@ -302,14 +291,14 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
           <button
             type="button"
             className="author-pill"
-            onClick={() => onSelectUser?.(activeClip.userId)}
+            onClick={() => onSelectUser?.(activeClip.ownerId)}
           >
             <span className="avatar-circle" aria-hidden="true">
               {(author?.displayName ?? author?.username ?? "U").slice(0, 1).toUpperCase()}
             </span>
             <span>
-              <strong>{author?.displayName ?? `User #${activeClip.userId}`}</strong>
-              <small>@{author?.username ?? `user${activeClip.userId}`}</small>
+              <strong>{author?.displayName ?? `User #${activeClip.ownerId}`}</strong>
+              <small>@{author?.username ?? `user${activeClip.ownerId}`}</small>
             </span>
           </button>
 
@@ -318,7 +307,7 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
               type="button"
               className={`btn btn-sm ${isFollowing ? "btn-following" : "btn-secondary"}`}
               aria-pressed={isFollowing}
-              onClick={() => void toggleFollow(activeClip.userId)}
+              onClick={() => void toggleFollow(activeClip.ownerId)}
             >
               {isFollowing ? "Following ✓" : "Follow"}
             </button>

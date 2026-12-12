@@ -76,7 +76,7 @@ def test_demo_clip_is_a_normal_published_clip(seeded: tuple[TestClient, Path]) -
     author = next(
         user
         for user in client.get("/api/users", params={"pageSize": 100}).json()["items"]
-        if user["id"] == demo["userId"]
+        if user["id"] == demo["ownerId"]
     )
     assert author["username"] == seed.SERVICE_USERNAME
     assert author["displayName"] == seed.SERVICE_DISPLAY_NAME

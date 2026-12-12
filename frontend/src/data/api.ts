@@ -103,7 +103,7 @@ export interface FollowResponse {
 /** Published audio clip metadata returned by /api/clips endpoints. */
 export interface ClipResponse {
   id: string;
-  userId: string;
+  ownerId: string;
   title: string;
   description: string | null;
   transcript: string | null;
@@ -113,6 +113,10 @@ export interface ClipResponse {
   byteSize: number;
   audioUrl: string;
   createdAt: string;
+  likeCount: number;
+  commentCount: number;
+  /** Always false for a logged-out reader; the banner counts saved likes separately. */
+  likedByMe: boolean;
 }
 
 /** Comment representation returned by /api/clips/{id}/comments endpoints. */
@@ -198,14 +202,28 @@ function isErrorEnvelope(value: unknown): value is ApiErrorBody {
 }
 
 /**
+ * The signed-in viewer, sent on every request so GETs can fill per-viewer fields such as
+ * `likedByMe`. AuthContext keeps this in sync; requests that already name a user win.
+ */
+let currentViewerId: string | null = null;
+
+export function setViewerId(userId: string | null): void {
+  currentViewerId = userId;
+}
+
+/**
  * Sends a request and returns the 2xx response. Throws `ApiRejectionError`
  * for an error envelope and `OutcomeUnknownError` when no usable response
  * arrived.
  */
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  if (currentViewerId && !headers.has("X-User-Id")) {
+    headers.set("X-User-Id", currentViewerId);
+  }
   let response: Response;
   try {
-    response = await fetch(path, { cache: "no-store", ...init });
+    response = await fetch(path, { cache: "no-store", ...init, headers });
   } catch {
     throw new OutcomeUnknownError();
   }

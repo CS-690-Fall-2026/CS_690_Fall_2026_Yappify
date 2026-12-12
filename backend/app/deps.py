@@ -71,6 +71,24 @@ def require_current_user(
     return user
 
 
+def viewer_id_or_none(
+    request: Request,
+    x_user_id: str | None = Header(
+        default=None,
+        alias=AUTH_USER_HEADER,
+        description="Optional viewer UUID; enables per-viewer fields such as `likedByMe`.",
+    ),
+) -> str | None:
+    """Return the validated viewer id, or None when the header is absent.
+
+    Unlike `optional_current_user` this distinguishes "anonymous" from "the demo user", which
+    matters for viewer-relative fields: an anonymous reader has not liked anything.
+    """
+    if x_user_id is None or not x_user_id.strip():
+        return None
+    return require_current_user(request, x_user_id).id
+
+
 def optional_current_user(
     request: Request,
     x_user_id: str | None = Header(

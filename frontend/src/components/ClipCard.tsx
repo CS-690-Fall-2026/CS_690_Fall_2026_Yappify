@@ -1,12 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useAlerts } from "../context/AlertContext";
 import { useAuth } from "../context/AuthContext";
 import { useEphemeralLikes } from "../context/EphemeralLikesContext";
 import {
   deleteClip,
   formatApiError,
+  getClip,
   likeClip,
-  listClipComments,
   listClipLikes,
   unlikeClip,
   type ClipResponse,
@@ -71,48 +71,73 @@ export const ClipCard: React.FC<ClipCardProps> = ({
   const { showSuccess, showError, showInfo } = useAlerts();
 
   const [audioFailed, setAudioFailed] = useState(false);
-  const [serverLikesTotal, setServerLikesTotal] = useState(0);
-  const [serverLikedByMe, setServerLikedByMe] = useState(false);
+  const [likeState, setLikeState] = useState({ count: clip.likeCount, liked: clip.likedByMe });
   const [likesPreview, setLikesPreview] = useState<LikeResponse[]>([]);
   const [showLikers, setShowLikers] = useState(false);
-  const [commentsTotal, setCommentsTotal] = useState(0);
+  const [commentsTotal, setCommentsTotal] = useState(clip.commentCount);
   const [showComments, setShowComments] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
 
-  const author = usersById[clip.userId];
-  const isOwner = currentUser?.id === clip.userId;
-  const isFollowing = followingIds.has(clip.userId);
+  const author = usersById[clip.ownerId];
+  const isOwner = currentUser?.id === clip.ownerId;
+  const isFollowing = followingIds.has(clip.ownerId);
   const tags = extractTags(clip.description);
 
   const ephemeralLiked = ephemeralLikes.isLiked(clip.id);
-  const likedByMe = currentUser ? serverLikedByMe : ephemeralLiked;
-  const likesTotal = serverLikesTotal + (!currentUser && ephemeralLiked ? 1 : 0);
+  const likedByMe = currentUser ? likeState.liked : ephemeralLiked;
+  const likesTotal = likeState.count + (!currentUser && ephemeralLiked ? 1 : 0);
 
-  const loadInteractions = useCallback(async () => {
-    try {
-      const [likesRes, commentsRes] = await Promise.all([
-        listClipLikes(clip.id, 1, 100),
-        listClipComments(clip.id, 1, 1),
-      ]);
-      setServerLikesTotal(likesRes.total);
-      setLikesPreview(likesRes.items);
-      setCommentsTotal(commentsRes.total);
-      setServerLikedByMe(
-        currentUser ? likesRes.items.some((like) => like.userId === currentUser.id) : false,
-      );
-      await ensureUsersLoaded([
-        clip.userId,
-        ...likesRes.items.slice(0, 10).map((like) => like.userId),
-      ]);
-    } catch {
-      // Non-fatal: metadata still renders.
-    }
-  }, [clip.id, clip.userId, currentUser, ensureUsersLoaded]);
+  // Counts and viewer flags ship with the clip, so mounting a feed page costs no per-card
+  // requests. Only the liker preview is fetched, and only when its panel is opened.
+  useEffect(() => {
+    void ensureUsersLoaded([clip.ownerId]);
+  }, [clip.ownerId, ensureUsersLoaded]);
 
   useEffect(() => {
-    void loadInteractions();
-  }, [loadInteractions]);
+    setLikeState({ count: clip.likeCount, liked: clip.likedByMe });
+    setCommentsTotal(clip.commentCount);
+  }, [clip.id, clip.likeCount, clip.commentCount, clip.likedByMe]);
+
+  // Signing in changes who is asking, so re-derive my like state from the server once per card
+  // instead of inferring it from the first page of likes (wrong past 100).
+  const knownViewer = useRef<string | null>(currentUser?.id ?? null);
+  useEffect(() => {
+    const viewerId = currentUser?.id ?? null;
+    if (knownViewer.current === viewerId) return;
+    knownViewer.current = viewerId;
+    if (viewerId === null) return;
+    let cancelled = false;
+    getClip(clip.id)
+      .then((fresh) => {
+        if (cancelled) return;
+        setLikeState({ count: fresh.likeCount, liked: fresh.likedByMe });
+        setCommentsTotal(fresh.commentCount);
+      })
+      .catch(() => {
+        // Non-fatal: the payload values still render.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clip.id, currentUser?.id]);
+
+  useEffect(() => {
+    if (!showLikers) return;
+    let cancelled = false;
+    listClipLikes(clip.id, 1, 100)
+      .then(async (res) => {
+        if (cancelled) return;
+        setLikesPreview(res.items);
+        await ensureUsersLoaded(res.items.slice(0, 10).map((like) => like.userId));
+      })
+      .catch(() => {
+        // The preview is optional; the count still renders.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showLikers, clip.id, ensureUsersLoaded]);
 
   const handleToggleLike = async () => {
     if (!currentUser) {
@@ -129,11 +154,12 @@ export const ClipCard: React.FC<ClipCardProps> = ({
       if (likedByMe) {
         await unlikeClip(clip.id, currentUser.id);
         showSuccess("Removed like.");
+        setLikeState((prev) => ({ count: Math.max(0, prev.count - 1), liked: false }));
       } else {
         await likeClip(clip.id, currentUser.id);
         showSuccess(`Liked "${clip.title}".`);
+        setLikeState((prev) => ({ count: prev.count + 1, liked: true }));
       }
-      await loadInteractions();
     } catch (err) {
       showError(formatApiError(err, "Could not update like."));
     } finally {
@@ -162,14 +188,14 @@ export const ClipCard: React.FC<ClipCardProps> = ({
           <button
             type="button"
             className="author-pill"
-            onClick={() => onSelectUser?.(clip.userId)}
+            onClick={() => onSelectUser?.(clip.ownerId)}
           >
             <span className="avatar-circle" aria-hidden="true">
               {(author?.displayName ?? author?.username ?? "U").slice(0, 1).toUpperCase()}
             </span>
             <span>
-              <strong>{author?.displayName ?? `User #${clip.userId}`}</strong>
-              <small>@{author?.username ?? `user${clip.userId}`}</small>
+              <strong>{author?.displayName ?? `User #${clip.ownerId}`}</strong>
+              <small>@{author?.username ?? `user${clip.ownerId}`}</small>
             </span>
           </button>
           <span className="clip-time muted">{formatDateTime(clip.createdAt)}</span>
@@ -181,7 +207,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
               type="button"
               className={`btn btn-sm ${isFollowing ? "btn-following" : "btn-secondary"}`}
               aria-pressed={isFollowing}
-              onClick={() => void toggleFollow(clip.userId)}
+              onClick={() => void toggleFollow(clip.ownerId)}
             >
               {isFollowing ? "Following ✓" : "Follow"}
             </button>

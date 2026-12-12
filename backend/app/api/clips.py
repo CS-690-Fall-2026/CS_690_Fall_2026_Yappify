@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, Path as PathParam, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
@@ -18,6 +20,7 @@ from app.deps import (
     notify_clip_saved,
     optional_current_user,
     require_current_user,
+    viewer_id_or_none,
 )
 from app.errors import ApiError
 from app.schemas import ClipResponse, ErrorResponse, PaginatedResponse
@@ -58,12 +61,16 @@ def _parse_byte_range(raw: str, size: int) -> tuple[int, int] | None:
     return start, min(end, size - 1)
 
 
-def _clip_to_response(record: ClipRecord) -> ClipResponse:
+def _clip_to_response(
+    record: ClipRecord,
+    summary: tuple[int, int, bool] = (0, 0, False),
+) -> ClipResponse:
     assert record.title is not None
     assert record.original_filename is not None
+    like_count, comment_count, liked_by_me = summary
     return ClipResponse(
         id=record.clip_id,
-        user_id=record.owner_id,
+        owner_id=record.owner_id,
         title=record.title,
         description=record.description,
         transcript=record.transcript,
@@ -73,6 +80,21 @@ def _clip_to_response(record: ClipRecord) -> ClipResponse:
         byte_size=record.byte_size,
         audio_url=f"/api/clips/{record.clip_id}/audio",
         created_at=record.created_at,  # type: ignore[arg-type]
+        like_count=like_count,
+        comment_count=comment_count,
+        liked_by_me=liked_by_me,
+    )
+
+
+def _summaries(
+    db_path: Path,
+    records: Sequence[ClipRecord],
+    viewer_id: str | None,
+) -> dict[int, tuple[int, int, bool]]:
+    return db.clip_interaction_summary(
+        db_path,
+        clip_ids=[record.id for record in records],
+        viewer_id=viewer_id,
     )
 
 
@@ -206,15 +228,20 @@ async def upload_clip(
 def list_all_clips(
     request: Request,
     pagination: PaginationParams = Depends(get_pagination),
+    viewer_id: str | None = Depends(viewer_id_or_none),
 ) -> PaginatedResponse[ClipResponse]:
-    """Retrieve all uploaded audio clips with pagination."""
+    """Retrieve all uploaded audio clips, newest first, with pagination.
+
+    Sending `X-User-Id` fills `likedByMe`; counts are always present.
+    """
     records, total = db.list_clips(
         request.app.state.db_path,
         page=pagination.page,
         page_size=pagination.page_size,
     )
+    summaries = _summaries(request.app.state.db_path, records, viewer_id)
     return build_paginated_response(
-        [_clip_to_response(r) for r in records],
+        [_clip_to_response(r, summaries.get(r.id, (0, 0, False))) for r in records],
         pagination=pagination,
         total=total,
     )
@@ -233,16 +260,18 @@ def list_user_clips(
     request: Request,
     userId: str = PathParam(..., description="User UUID."),
     pagination: PaginationParams = Depends(get_pagination),
+    viewer_id: str | None = Depends(viewer_id_or_none),
 ) -> PaginatedResponse[ClipResponse]:
-    """Retrieve all audio clips uploaded by a specific user with pagination."""
+    """Retrieve all audio clips uploaded by a specific user, newest first, with pagination."""
     records, total = db.list_clips(
         request.app.state.db_path,
         page=pagination.page,
         page_size=pagination.page_size,
         user_id=userId,
     )
+    summaries = _summaries(request.app.state.db_path, records, viewer_id)
     return build_paginated_response(
-        [_clip_to_response(r) for r in records],
+        [_clip_to_response(r, summaries.get(r.id, (0, 0, False))) for r in records],
         pagination=pagination,
         total=total,
     )
@@ -262,6 +291,7 @@ def get_clip_metadata(
         ...,
         description="Clip identifier formatted as clip-<positive_int>.",
     ),
+    viewer_id: str | None = Depends(viewer_id_or_none),
 ) -> ClipResponse:
     """Retrieve metadata for a specific uploaded audio clip."""
     numeric_id = db.parse_clip_id(clipId)
@@ -271,7 +301,10 @@ def get_clip_metadata(
     record = db.get_clip(request.app.state.db_path, clip_id=numeric_id)
     if record is None:
         raise ApiError("CLIP_NOT_FOUND", 404)
-    return _clip_to_response(record)
+    summary = db.clip_interaction_summary(
+        request.app.state.db_path, clip_ids=[record.id], viewer_id=viewer_id
+    ).get(record.id, (0, 0, False))
+    return _clip_to_response(record, summary)
 
 
 @router.delete(

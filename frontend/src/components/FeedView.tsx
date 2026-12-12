@@ -46,7 +46,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
         if (cancelled) return;
         setClips((prev) => (replace ? res.items : [...prev, ...res.items]));
         setTotalPages(res.totalPages);
-        await ensureUsersLoaded(res.items.map((clip) => clip.userId));
+        await ensureUsersLoaded(res.items.map((clip) => clip.ownerId));
       })
       .catch((err) => {
         if (cancelled) return;

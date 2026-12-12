@@ -103,7 +103,7 @@ export const SearchView: React.FC<SearchViewProps> = ({ initialQuery = "", onSel
   const matchedClips = useMemo(() => {
     if (!normalized) return allClips;
     return allClips.filter((clip) => {
-      const author = usersMap.get(clip.userId);
+      const author = usersMap.get(clip.ownerId);
       const tags = extractTags(clip.description);
       const titleMatch = clip.title.toLowerCase().includes(normalized);
       const descMatch = (clip.description ?? "").toLowerCase().includes(normalized);

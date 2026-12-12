@@ -477,6 +477,22 @@ as the historical record of the shipped v1 contract; they were not rewritten.
   `ownerId` as the user **UUID string**. `userId` in comments, likes and follows, and `id` in user
   responses, use the same type. All other clip fields keep their v1 names and meanings.
 
+### Clip interaction summary
+
+- Every published-clip response (`GET /api/clips`, `GET /api/users/{userId}/clips`,
+  `GET /api/clips/{clipId}`, and `POST /api/clips`) carries `likeCount`, `commentCount` and
+  `likedByMe`, so a feed card renders from the list it already fetched.
+- `likeCount` and `commentCount` are `COUNT(*)` over `likes` and `comments`; they never depend on
+  the caller. `likedByMe` is `false` unless the request carries a valid `X-User-Id`; a malformed or
+  unknown header is `401`, never a silent `false`. `POST /api/clips` reports `0/0/false` for the
+  row it just created.
+- Rationale: a card previously needed two extra requests (all likes of a clip, plus a one-item
+  comment page) to recover what the clip already implies, and derived the viewer's own like state
+  from the first 100 likes — which reported "not liked" once that viewer's like fell past the page.
+  Counts are computed with three indexed queries per page, independent of page size.
+- `ownerId` above is now emitted by `ClipResponse`; before this change it shipped as `userId`,
+  contradicting this section. The rename is the conformance fix, not a new field.
+
 ### Added resources
 
 - `POST/GET/PATCH/DELETE /api/users`, `POST /api/users/login`.

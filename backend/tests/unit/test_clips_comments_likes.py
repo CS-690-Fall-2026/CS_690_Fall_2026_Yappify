@@ -132,7 +132,7 @@ def test_clip_upload_60s_limit_retrieve_list_and_delete(
     )
     assert ok_60.status_code == 201
     c1 = ok_60.json()
-    assert c1["userId"] == u1
+    assert c1["ownerId"] == u1
     assert c1["title"] == "Exact Sixty"
     assert c1["description"] == "60s clip"
     assert c1["transcript"] == "tone"

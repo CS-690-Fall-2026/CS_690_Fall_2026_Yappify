@@ -15,6 +15,7 @@ import {
   listFollowing,
   loginUser,
   registerUser,
+  setViewerId,
   unfollowUser,
   updateUser,
   type UserResponse,
@@ -74,6 +75,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const inFlightUserFetches = useRef<Map<string, Promise<UserResponse | null>>>(new Map());
   const usersByIdRef = useRef<Record<string, UserResponse>>({});
   usersByIdRef.current = usersById;
+
+  // Every request carries the viewer so reads can fill `likedByMe`; keep it in step with auth.
+  useEffect(() => {
+    setViewerId(currentUser?.id ?? null);
+  }, [currentUser?.id]);
 
   const cacheUsers = useCallback((users: readonly UserResponse[]) => {
     if (users.length === 0) return;
