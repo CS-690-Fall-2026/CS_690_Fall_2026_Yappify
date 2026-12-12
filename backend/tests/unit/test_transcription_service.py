@@ -71,7 +71,11 @@ def _save(db_path: Path, audio: bytes | None = None, *, duration: float = 1.0, s
     return record.id
 
 
-def _wait(db_path: Path, clip_id: int, statuses: set[str], timeout: float = 15) -> db.TranscriptionRecord:
+# The worker polls on a background thread, so this wait has to survive a loaded box: a
+# mutation run (or any parallel suite) starves it well past 15 s, and a starved worker
+# is indistinguishable from a real failure. The poll still returns as soon as the row
+# reaches a terminal state, so the generous ceiling costs nothing on an idle machine.
+def _wait(db_path: Path, clip_id: int, statuses: set[str], timeout: float = 60) -> db.TranscriptionRecord:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         record = db.get_transcription(db_path, clip_id=clip_id)

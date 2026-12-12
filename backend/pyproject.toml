@@ -13,5 +13,20 @@ do_not_mutate = [
     "app/main.py",
     "app/schemas.py",
 ]
-pytest_add_cli_args_test_selection = ["tests/unit", "tests/db"]
+# Everything mutmut can see from `backend/`. `tests/api` and `tests/api_s11` live
+# outside this directory, and mutmut copies only its working directory, so the
+# API-level suites cannot take part in a mutation run; their invariants that are
+# cheap to re-express live in `backend/tests` (see tests/unit/test_pagination.py).
+#
+# `test_committed_openapi_json_matches_the_app` compares against
+# `docs/openapi.json`, a repo-level artifact that is outside the copy, so it can
+# only fail there — deselected rather than skipped, which keeps the assertion
+# itself untouched.
+pytest_add_cli_args_test_selection = [
+    "tests/unit",
+    "tests/db",
+    "tests/property",
+    "--deselect",
+    "tests/unit/test_openapi_contract.py::test_committed_openapi_json_matches_the_app",
+]
 

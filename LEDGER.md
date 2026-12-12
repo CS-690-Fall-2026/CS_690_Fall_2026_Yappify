@@ -3175,3 +3175,46 @@ risk:
 - Pre-existing transcription failure above is not fixed here; while it fires, the backend coverage gate cannot pass on this machine.
 
 commit: `Task 54 (like toggle): make the like control an idempotent, server-owned toggle`.
+
+## Entry 117
+
+task: `Task 55 (mutation): pin mutmut, widen the selection, and close the pagination gap`
+ac: no numbered AC; serves the AGENTS.md testing conventions and the mutation-tooling record
+
+artifact:
+
+- `backend/requirements.txt`: `mutmut==3.10.0` under the test/development block, with its transitive pins (`libcst`, `linkify-it-py`, `markdown-it-py`, `mdit-py-plugins`, `mdurl`, `platformdirs`, `PyYAML`, `rich`, `setproctitle`, `textual`). The tool had been configured in `pyproject.toml` since an earlier run but was never installable from the manifest, so a fresh clone could not reproduce a mutation score.
+- `backend/pyproject.toml`: `pytest_add_cli_args_test_selection` now covers `tests/property`, and deselects `test_committed_openapi_json_matches_the_app` — that test compares against `docs/openapi.json`, which lives outside `backend/`, and mutmut copies only its working directory, so the comparison is impossible inside the sandbox. Deselected rather than skipped so the assertion itself is untouched.
+- `backend/tests/unit/test_pagination.py` (new): three page-2 tests (feed, comments, likes) that require two pages to be disjoint. `app/db.py` computes `offset = (page - 1) * page_size` in eight places and SQLite clamps a negative `OFFSET` to zero, so an off-by-one re-serves page 1 instead of failing.
+- `backend/tests/unit/test_transcription_service.py`: `_wait` ceiling 15 s → 60 s. The transcription worker polls on a background thread, and a loaded box starves it past 15 s; the poll still returns as soon as the row is terminal.
+- `scripts/mutation.sh` (new), `Makefile`: `make mutation` / `mutation-backend` / `mutation-frontend` / `mutation-clean`. The script refuses to run on a dirty tree (`MUTATION_ALLOW_DIRTY=1` overrides) because mutmut copies the working tree wholesale, so uncommitted edits silently become mutants.
+- `.gitignore`: `backend/mutants/`, `frontend/.stryker-tmp/`; the stale `feed.html`/`card-parity` comment now describes `design/preview/app.html`.
+
+prompts: "I thought we already had some kind of mutation testing installed please integrate mutation testing properly into the repo in a way that doesn't dirty the tree. I approve updating the gitignore if needed. Additionally make the other changes you mentioned / recommended."
+
+evidence:
+
+- The prior record was half true: Stryker is a declared devDependency (`@stryker-mutator/core`) with `frontend/stryker.config.mjs`, but mutmut was only configured, never pinned.
+- The pagination tests were proven non-vacuous: rewriting all eight offsets to `(page - 2) * page_size` in a disposable worktree turns all three red (`assert 2 == 1`).
+- `cd /tmp/mut-wt/backend && mutmut run --max-children 16` (clean worktree at `3abde1d`, widened selection): 4990 mutants, 3676 killed, 1226 survived, 84 timeout, 4 no-tests, 1.95 mutations/second, ~42 min. Survivors by module: `app.db` 437, `app.transcription` 354, `app.api` 218, `app.audio_validation` 158, `app.seed` 86, `app.errors` 34, `app.deps` 27.
+- Flakiness found and fixed: `test_transcription_service.py` failed 1 of 3 standalone runs in the worktree, and the failing run took 18 s against 3 s for the passing runs. With the 60 s ceiling the whole mutation run completed with green stats.
+- `./scripts/mutation.sh backend` on the dirty tree exits 1 and lists the files, as intended.
+
+checks:
+
+- `git worktree add --detach /tmp/mut-wt HEAD` -> clean tree at `3abde1d`; the operator's in-progress ADR-0004 work was left untouched.
+- `/tmp/mut-wt` `pytest backend/tests/unit/test_pagination.py` -> 3 passed (0.98 s).
+- Same tests with `(page - 2) * page_size` in all eight offsets -> 3 failed.
+- `/tmp/mut-wt/backend` `mutmut run --max-children 16` -> exit 0, 4990/4990, 3676 killed.
+- `./scripts/mutation.sh backend` (dirty tree) -> exit 1.
+- `make -n mutation mutation-backend mutation-frontend mutation-clean` -> the four expected commands.
+- Not run: Stryker (no frontend source changed; it was measured earlier in the session at 14 mutants / 85.7% over `constants.ts` + `formatDuration.ts`), and the full `npm test` / `pytest` gates, because the working tree carries the operator's uncommitted ADR-0004 implementation.
+
+risk:
+
+- `tests/api` and `tests/api_s11` cannot join a mutation run: mutmut copies `backend/` only, and both suites live at the repository root. Their invariants that matter are re-expressed in `backend/tests` (the pagination gap being the first), not mirrored wholesale.
+- The score is reported, not gated. 73.7% would fail any threshold set today, and 84 timeouts are still unclassified (a hanging mutant is behaviourally killed, but mutmut counts it separately).
+- Widening to `tests/property` cost 18.8 → 42 min while kills moved 3683 → 3676 across two different tree states. The gain is not measurable at this sample; one line in `pyproject.toml` reverses it.
+- `mutmut browse` needs the `backend/mutants/` cache, so `make mutation-clean` throws away both the cache and the incrementality that makes re-runs cheap.
+
+commit: `Task 55 (mutation): pin mutmut, widen the selection, and close the pagination gap`
