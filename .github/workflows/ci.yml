@@ -35,10 +35,19 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      # Server-side audio validation shells out to these; the runner image ships them, and this
-      # step fails loudly if a future image does not.
+      # Server-side audio validation shells out to these. Recent runner images do not ship them,
+      # so install when absent — and prove it with `command -v`, because `ffmpeg -version | head -1`
+      # exits 0 on a missing binary (the pipe returns head's status), which is exactly how this
+      # went unnoticed until the suite hit the ENOENT.
       - name: Media toolchain
-        run: ffmpeg -version | head -1 && ffprobe -version | head -1
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -o Acquire::Retries=3
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg && command -v ffprobe
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
       - name: Install dependencies
         run: pip install -r backend/requirements.txt
       - name: Unit, db and property tests
@@ -66,9 +75,16 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       # Upload tests exercise server-side duration probing, so the media toolchain is required here
-      # as well; naming it makes a missing binary an obvious failure instead of a cryptic one.
+      # as well; install when absent and prove the binaries resolve (the pipe alone proves nothing).
       - name: Media toolchain
-        run: ffmpeg -version | head -1 && ffprobe -version | head -1
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -o Acquire::Retries=3
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg && command -v ffprobe
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
       - name: Backend venv for the Playwright web server
         run: |
           python -m venv backend/.venv
