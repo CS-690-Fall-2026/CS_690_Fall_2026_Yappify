@@ -102,8 +102,8 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
 
       // Background gradient
       const bg = ctx2d.createLinearGradient(0, 0, 0, height);
-      bg.addColorStop(0, "rgba(25, 28, 52, 0.92)");
-      bg.addColorStop(1, "rgba(15, 18, 34, 0.96)");
+      bg.addColorStop(0, "rgba(34, 27, 29, 0.92)");
+      bg.addColorStop(1, "rgba(15, 12, 13, 0.96)");
       ctx2d.fillStyle = bg;
       ctx2d.fillRect(0, 0, width, height);
 
@@ -118,9 +118,9 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
       }
 
       const barGrad = ctx2d.createLinearGradient(0, height, 0, 0);
-      barGrad.addColorStop(0, "#6366f1");
-      barGrad.addColorStop(0.55, "#a855f7");
-      barGrad.addColorStop(1, "#ec4899");
+      barGrad.addColorStop(0, "#ffd23f");
+      barGrad.addColorStop(0.55, "#ff3b52");
+      barGrad.addColorStop(1, "#ff5fc8");
       ctx2d.fillStyle = barGrad;
 
       for (let i = 0; i < bars; i++) {
@@ -143,7 +143,7 @@ export const AudioVisualizerCanvas: React.FC<AudioVisualizerCanvasProps> = ({
       // Waveform overlay
       ctx2d.beginPath();
       ctx2d.lineWidth = Math.max(1.5, width * 0.003);
-      ctx2d.strokeStyle = "rgba(248, 250, 252, 0.72)";
+      ctx2d.strokeStyle = "rgba(255, 248, 238, 0.72)";
       const midY = height * 0.42;
 
       if (isPlaying && waveData) {
