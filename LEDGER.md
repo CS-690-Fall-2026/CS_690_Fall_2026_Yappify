@@ -2951,3 +2951,34 @@ risk:
 - Slots added to only one side fail loudly; slots added to neither pass silently, which is out of scope by design.
 
 commit: `Task 47: hold the fixture card to the real card at commit time`.
+
+## Entry 110
+
+artifact: The fixture preview is reachable from the Open Design pane — the previous location was structurally impossible to serve.
+
+- Root cause: Open Design serves an imported project's files through `/api/projects/{id}/raw/{path}` and answers `400 {"code":"BAD_REQUEST","message":"Error: hidden path segments are not accessible in imported folders"}` for any path containing a dot-directory. `.od-preview/feed.html` therefore could never be previewed, no matter what was selected in the pane.
+- `design/preview/feed.html` (moved from `.od-preview/feed.html`) is the same page at a servable path; `design/preview/data/` holds the captured responses and stays ignored.
+- `.gitignore`, the page's own header note, and `frontend/tests/integration/card-parity.spec.ts` updated for the new path.
+- The pane also loads the file the Design Files tab has selected: with `frontend/index.html` selected it renders a Vite entry that cannot run, which is why the feed looked empty regardless of what the project contained.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- Diagnosed from the server, not guessed: probed `/projects/.../files/...`, `/files/...` and `/.od-preview/...` (all returned the SPA shell), then read the live preview iframe's `src` to find `/api/projects/yappify/raw/...`, which produced the explicit hidden-segment error.
+- A non-hidden directory serving the same page returns `200` for both the HTML and the JSON it fetches, and the page renders the card with its audio player through that route.
+- Moving the page into `design/` puts the second implementation under a name that says what it is, rather than hiding it.
+
+checks:
+- `curl` on `/api/projects/yappify/raw/design/preview/feed.html` and `/design/preview/data/clips.json` -> `200` both; the same paths under `.od-preview/` -> `400 hidden path segments`.
+- Chromium against the raw route: 1 card, `Like 1`, `View likes`, `Comments (0)`, "No speech detected.", audio at `0:00 / 0:01`, no console errors or failed requests.
+- `npx playwright test tests/integration/card-parity.spec.ts --project=chromium` -> 6 passed.
+- `git check-ignore` -> `design/preview/data` ignored, `design/preview/feed.html` tracked.
+
+evidence: `/tmp/od-raw-preview.png`.
+
+risk:
+- The pane still shows whatever file is selected; the fixture is visible only when `design/preview/feed.html` is the selected file. Selecting the Vite entry shows an empty page, which is expected.
+- `design/` is a new top-level directory in the repository, chosen because a hidden one cannot be served at all.
+- The captured data is local. A clone shows an empty feed in the pane until it is regenerated.
+
+commit: `Task 48: move the fixture preview where Open Design can serve it`.

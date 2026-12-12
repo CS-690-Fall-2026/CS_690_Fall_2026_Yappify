@@ -4,7 +4,7 @@ import { test, expect, type Locator } from "@playwright/test";
 /**
  * Design-surface parity between the two card renderings.
  *
- * `.od-preview/feed.html` exists so the design pane can show a feed without a backend. That makes
+ * `design/preview/feed.html` exists so the design pane can show a feed without a backend. That makes
  * it a second description of how a card looks. This test holds the two together on the surface
  * that is actually duplicated — the ordered list of `data-slot` elements and their rendered text —
  * and deliberately ignores everything else (styling, behaviour, the follow button, comments thread,
@@ -15,7 +15,7 @@ import { test, expect, type Locator } from "@playwright/test";
  */
 
 const PREVIEW_PATH = fileURLToPath(
-  new URL("../../../.od-preview/feed.html", import.meta.url),
+  new URL("../../../design/preview/feed.html", import.meta.url),
 );
 
 type Slot = { slot: string; text: string };
