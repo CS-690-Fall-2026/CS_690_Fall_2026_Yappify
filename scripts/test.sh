@@ -2,6 +2,8 @@
 # Run every test suite in the repository.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/toolchain.sh
+source scripts/toolchain.sh
 export YAPPIFY_DB_PATH="$(mktemp -d)/pytest.db"
 backend/.venv/bin/python -m pytest backend/tests -q
 backend/.venv/bin/python -m pytest tests/api -q

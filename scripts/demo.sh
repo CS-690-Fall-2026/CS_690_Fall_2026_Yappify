@@ -2,6 +2,8 @@
 # Load demo data into a running backend: one 2-second WAV upload.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/toolchain.sh
+source scripts/toolchain.sh
 TMP="$(mktemp -d)"
 backend/.venv/bin/python - "$TMP/demo.wav" <<'PY'
 import math, struct, sys, wave

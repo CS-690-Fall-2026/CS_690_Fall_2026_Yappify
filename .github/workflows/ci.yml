@@ -35,37 +35,23 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      # Server-side audio validation shells out to these. The runner image ships no ffmpeg at all
-      # (`ffmpeg -version | head -1` hid that: the pipe returns head's status, not ffmpeg's), and the
-      # distro package on the current image is 8.0.x, whose Opus decoder logs "Error parsing Opus
-      # packet header" on stderr for every WebM it can otherwise decode perfectly. The validator
-      # rejects any error-level stderr line, so 8.0.x fails valid recordings. Pin the 9.1 series the
-      # app is developed and graded against instead of trusting the image's package.
+      # Server-side audio validation shells out to these, and the app refuses to start without a
+      # 9.1+ pair. `make toolchain` is the same command a teammate runs: it keeps a system pair that
+      # meets the floor, otherwise it downloads the pinned static build and verifies its digest.
+      # 8.0.x is refused rather than trusted — its Opus decoder logs "Error parsing Opus packet
+      # header" on stderr for every WebM it otherwise decodes correctly, and the validator treats
+      # any error-level stderr line as a failure.
       - name: Media toolchain
-        env:
-          FFMPEG_SERIES: "9.1"
-          # Immutable autobuild tag, not the floating `latest` one: the asset bytes are fixed,
-          # so the digest below stays valid until someone deliberately bumps both together.
-          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-11-12-45/ffmpeg-n9.1-34-g0cad0744d7-linux64-gpl-9.1.tar.xz
-          FFMPEG_SHA256: 81c1b1b03e15c8e5130a679a0d466069c0003b4108552790b5b9308ed3eac6c9
         run: |
           set -euo pipefail
-          case "$(ffmpeg -version 2>/dev/null | head -1)" in
-            *"version n${FFMPEG_SERIES}"*) echo "image ffmpeg already matches ${FFMPEG_SERIES}" ;;
-            *)
-              curl -fsSL --retry 3 -o "$RUNNER_TEMP/ffmpeg.tar.xz" "$FFMPEG_URL"
-              echo "${FFMPEG_SHA256}  $RUNNER_TEMP/ffmpeg.tar.xz" | sha256sum -c -
-              mkdir -p "$RUNNER_TEMP/ffmpeg"
-              tar -xJf "$RUNNER_TEMP/ffmpeg.tar.xz" -C "$RUNNER_TEMP/ffmpeg" --strip-components=1
-              echo "$RUNNER_TEMP/ffmpeg/bin" >> "$GITHUB_PATH"
-              ;;
-          esac
-          PATH="$RUNNER_TEMP/ffmpeg/bin:$PATH"
+          make toolchain
+          echo "$PWD/.toolchain/ffmpeg/bin" >> "$GITHUB_PATH"
+          PATH="$PWD/.toolchain/ffmpeg/bin:$PATH"
           command -v ffmpeg
           ffmpeg -version | head -1
           ffprobe -version | head -1
-          ffmpeg -version | head -1 | grep -q "version n${FFMPEG_SERIES}" \
-            || { echo "ffmpeg does not report ${FFMPEG_SERIES}; the backend floor is not met" >&2; exit 1; }
+          ffmpeg -version | head -1 | grep -q "version n9.1" \
+            || { echo "ffmpeg does not report the 9.1 series; the backend floor is not met" >&2; exit 1; }
       - name: Install dependencies
         run: pip install -r backend/requirements.txt
       - name: Unit, db and property tests
@@ -92,33 +78,23 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      # Upload tests exercise server-side duration probing, so the media toolchain is required here
-      # as well — same pinned series as the backend job, for the same Opus-decoder reason.
+      # Server-side audio validation shells out to these, and the app refuses to start without a
+      # 9.1+ pair. `make toolchain` is the same command a teammate runs: it keeps a system pair that
+      # meets the floor, otherwise it downloads the pinned static build and verifies its digest.
+      # 8.0.x is refused rather than trusted — its Opus decoder logs "Error parsing Opus packet
+      # header" on stderr for every WebM it otherwise decodes correctly, and the validator treats
+      # any error-level stderr line as a failure.
       - name: Media toolchain
-        env:
-          FFMPEG_SERIES: "9.1"
-          # Immutable autobuild tag, not the floating `latest` one: the asset bytes are fixed,
-          # so the digest below stays valid until someone deliberately bumps both together.
-          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-11-12-45/ffmpeg-n9.1-34-g0cad0744d7-linux64-gpl-9.1.tar.xz
-          FFMPEG_SHA256: 81c1b1b03e15c8e5130a679a0d466069c0003b4108552790b5b9308ed3eac6c9
         run: |
           set -euo pipefail
-          case "$(ffmpeg -version 2>/dev/null | head -1)" in
-            *"version n${FFMPEG_SERIES}"*) echo "image ffmpeg already matches ${FFMPEG_SERIES}" ;;
-            *)
-              curl -fsSL --retry 3 -o "$RUNNER_TEMP/ffmpeg.tar.xz" "$FFMPEG_URL"
-              echo "${FFMPEG_SHA256}  $RUNNER_TEMP/ffmpeg.tar.xz" | sha256sum -c -
-              mkdir -p "$RUNNER_TEMP/ffmpeg"
-              tar -xJf "$RUNNER_TEMP/ffmpeg.tar.xz" -C "$RUNNER_TEMP/ffmpeg" --strip-components=1
-              echo "$RUNNER_TEMP/ffmpeg/bin" >> "$GITHUB_PATH"
-              ;;
-          esac
-          PATH="$RUNNER_TEMP/ffmpeg/bin:$PATH"
+          make toolchain
+          echo "$PWD/.toolchain/ffmpeg/bin" >> "$GITHUB_PATH"
+          PATH="$PWD/.toolchain/ffmpeg/bin:$PATH"
           command -v ffmpeg
           ffmpeg -version | head -1
           ffprobe -version | head -1
-          ffmpeg -version | head -1 | grep -q "version n${FFMPEG_SERIES}" \
-            || { echo "ffmpeg does not report ${FFMPEG_SERIES}; the backend floor is not met" >&2; exit 1; }
+          ffmpeg -version | head -1 | grep -q "version n9.1" \
+            || { echo "ffmpeg does not report the 9.1 series; the backend floor is not met" >&2; exit 1; }
       - name: Backend venv for the Playwright web server
         run: |
           python -m venv backend/.venv

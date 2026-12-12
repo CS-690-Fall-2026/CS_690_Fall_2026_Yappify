@@ -30,6 +30,10 @@ design/preview/data/
 # It carries timestamps and renderer hints, not source.
 *.artifact.json
 
+# FFmpeg/FFprobe provisioned by `make toolchain` (scripts/toolchain.sh): a downloaded
+# static build, never source.
+.toolchain/
+
 # Mutation-testing scratch space: mutmut copies `backend/` into `backend/mutants/` and
 # mutates the copy, Stryker copies `frontend/` into `frontend/.stryker-tmp/`. Both are
 # disposable working directories, never source.

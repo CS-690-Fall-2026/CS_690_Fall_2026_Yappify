@@ -21,13 +21,13 @@
 
 - Node.js and npm (verified with Node.js v25.1.0)
 - Python 3 for the backend (`backend/requirements.txt` targets Python 3.14.10; also verified on Python 3.13.2)
-- FFmpeg and FFprobe **9.1 or newer** on your `PATH`. This is a hard prerequisite: when the binaries report an older version the backend refuses to start, and when they are missing `/api/health` returns 503. 8.0.x decodes browser WebM/Opus correctly but logs `Error parsing Opus packet header.` on stderr, which the validator rejects, so every recording fails there. Ubuntu 26.04 ships 8.0.1 — install a static 9.1+ build and put its `bin` first on `PATH`.
+- FFmpeg and FFprobe **9.1 or newer**. You do not install these by hand: `make install`, `make run`, `make test` and `make demo` all provision them through `scripts/toolchain.sh`, which keeps a system pair that already meets the floor and otherwise downloads the pinned static 9.1 build into `.toolchain/`, verifying its SHA-256 first (the directory is gitignored). 8.0.x — what Ubuntu 26.04 ships — decodes browser WebM/Opus correctly but logs `Error parsing Opus packet header.` on stderr, which the validator rejects, so the backend refuses to start on it instead of failing every recording.
 - git
 - Chrome (or another Chromium browser), and a microphone for S-1
 
 ## Installation
 
-One command from the repository root installs everything (frontend packages, Chromium, backend virtual environment, pinned Python dependencies):
+One command from the repository root installs everything (the media toolchain, frontend packages, Chromium, backend virtual environment, pinned Python dependencies):
 
 ```bash
 make install

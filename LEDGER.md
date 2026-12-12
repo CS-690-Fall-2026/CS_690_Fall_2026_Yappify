@@ -3347,3 +3347,43 @@ risk:
 audit: independent reviewer over the working tree (`agent://Task58Audit`), read-only, with mutation probes run in a `/tmp` copy. Verdict **CONCERNS**, documentation only, no weakened assertion, no masking, no faked evidence. Monotonicity probes, all in the scratch copy: `check_decoders_available()` mutated to never raise → the amended 503 test fails for both parametrisations (`got 200`); `toolchain_problem()` mutated to ignore absence → `test_missing_toolchain_is_a_503_and_a_startup_refusal` and `test_app_refuses_to_start_without_the_binaries` both fail (`DID NOT RAISE`); resolution pinned at boot → both 503 parametrisations fail again. Two P3 findings, both fixed before commit: (1) the "superseded" note sat on part 1's **Runtime** bullet instead of its **Startup** bullet, so part 1's startup rule contradicted the code — the note now sits on Startup; (2) the docs claimed the 422 shim was needed "so startup accepts it", but an always-sleeping shim is accepted as an unknown version (verified: reverting the shim still passes in 6.65 s, and a shim that never answers gives `toolchain_problem = None` after the 10 s probe) — the shim removes a ~5 s probe stall, and the wording now says that.
 
 commit: `Task 58 (toolchain floor): refuse startup without FFmpeg/FFprobe and amend the frozen tests`
+
+## Entry 121
+
+task: `Task 59 (toolchain): provision FFmpeg 9.1 from the command instead of the README`
+ac: no numbered AC; implements the prerequisite recorded in `docs/backend-design.md` §11 ("FFmpeg toolchain floor", parts 1–2) as something the repository provides; the contract, the floor, the startup refusal and every assertion are untouched
+
+artifact:
+
+- `scripts/toolchain.sh` (new): resolves the pair in three steps — a system `ffmpeg`/`ffprobe` at or above 9.1 is used unchanged; an existing `.toolchain/ffmpeg/bin` is re-checked against the floor and reused; otherwise the pinned BtbN autobuild (`autobuild-2026-12-11-12-45`, sha256 `81c1b1b0…`) is downloaded to `.toolchain/cache/`, digest-verified, unpacked into `.toolchain/ffmpeg/` and re-checked. Sourceable (`source scripts/toolchain.sh` exports `PATH`) or executable. Overrides: `YAPPIFY_FFMPEG_URL`, `YAPPIFY_FFMPEG_SHA256`, `YAPPIFY_TOOLCHAIN_DIR`, `YAPPIFY_SKIP_TOOLCHAIN=1`.
+- `Makefile`: new `toolchain` target and `export PATH := $(CURDIR)/.toolchain/ffmpeg/bin:$(PATH)`; `install`, `run`, `test`, `demo`, `characterize` and the three mutation targets depend on it, so the documented one-command entry points provision the toolchain themselves.
+- `scripts/test.sh`, `scripts/run.sh`, `scripts/demo.sh`: source `scripts/toolchain.sh` right after `cd`, so running a script directly behaves the same as running it through `make`.
+- `.github/workflows/ci.yml`: the two hand-rolled "Media toolchain" blocks (each with its own URL/digest copy and its own skip logic) are replaced by one `make toolchain` step plus `$GITHUB_PATH` and the unchanged `n9.1` assertion. The pin now exists in exactly one place, and CI exercises the command a teammate runs.
+- `.gitignore`: `.toolchain/`.
+- `README.md`, `AGENTS.md`: the prerequisite says the toolchain is provisioned by the commands rather than installed by hand; the manual static-build route stays as the fallback for anyone who prefers it.
+- `docs/backend-design.md`: §11 subsection "Toolchain provisioning (2026-12-11)".
+
+evidence:
+
+- Fresh provision with the system pair hidden (`env -i PATH=/tmp/tcbin`, so `ffmpeg` is not resolvable): downloaded the 64,571,508-byte archive, printed `archive digest verified (81c1b1b03e15c8e5130a679a0d466069c0003b4108552790b5b9308ed3eac6c9)`, installed `.toolchain/ffmpeg/bin/{ffmpeg,ffplay,ffprobe}`, `ffmpeg version n9.1-34-g0cad0744d7-20261211` in 6.6 s.
+- Second run in the same conditions reuses it with no network: `[toolchain] using …/.toolchain/ffmpeg/bin (ffmpeg version n9.1-34-g0cad0744d7-20261211)`.
+- On this machine, where `/usr/bin/ffmpeg` is `n9.1`, the script downloads nothing: `[toolchain] using the system pair (ffmpeg version n9.1 …)`.
+- Digest refusal: a 21-byte fake archive with `YAPPIFY_FFMPEG_SHA256=000…0` gives `sha256 mismatch: file:///tmp/fake.tar.xz does not match the pinned digest … Nothing was installed.`, exit 1, and `/tmp/tc-bad/ffmpeg` does not exist — verification happens before extraction.
+- The Ubuntu case, end to end: stub `ffmpeg`/`ffprobe` reporting `8.0.1-3ubuntu2` placed first on `PATH`, then `make test` — the vendored pair shadows them and `bash scripts/test.sh` logs `[toolchain] using …/.toolchain/ffmpeg/bin (ffmpeg version n9.1-34-…)` before the suites run.
+
+checks:
+
+- `PATH=/tmp/fake8:$PATH bash scripts/test.sh` (fake 8.0.1 first on PATH) -> 176 passed/10 skipped, `tests/api` 75 passed, `tests/api_s11` 17 passed, frontend 42 passed (1.6m), `ALL GATING SUITES GREEN`, exit 0.
+- `PATH=/tmp/fake8:$PATH make toolchain` -> provisioned pair reported; `make test` earlier -> `ALL GATING SUITES GREEN`.
+- `cd frontend && npm run build` -> exit 0, 292.13 kB (87.63 kB gzip).
+- `.github/workflows/ci.yml` parses with `yaml.safe_load`; `grep -c "Media toolchain"` = 2 (one per job that needs it), `FFMPEG_SERIES`/`RUNNER_TEMP/ffmpeg` references gone.
+
+risk:
+
+- The download depends on a GitHub release asset. The digest makes it tamper-evident, not permanent; if BtbN removes the tag, `YAPPIFY_FFMPEG_URL`/`YAPPIFY_FFMPEG_SHA256` must point at a mirror, and the failure is a named error rather than a silent one.
+- Linux x86_64 only, matching the bash scripts and `ubuntu-latest`; a macOS or arm64 teammate still installs 9.1+ manually and the README does not claim otherwise.
+- The first run on a cold clone needs network once; a CI runner pays that in both jobs that need media, exactly as before.
+- The provisioned build is GPL, same as what CI already ran.
+- CI itself was not executed by this task (no push); the workflow change was validated by parsing the YAML, running the substituted step's commands verbatim, and running the same suites locally under the provisioned pair.
+
+commit: `Task 59 (toolchain): provision FFmpeg 9.1 from the command instead of the README`

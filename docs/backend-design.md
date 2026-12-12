@@ -732,3 +732,22 @@ Amendment:
 Ratified by the operator on 2026-12-11: "We had an environment drift that the tests haven't
 accounted for, and now the tests are invalid due to testing irrelevant infrastructure." Recorded in
 `LEDGER.md` Entry 120.
+
+### Toolchain provisioning (2026-12-11)
+
+The floor is enforced but no longer documented-only: `scripts/toolchain.sh` provisions it, and
+`make install`, `run`, `test`, `demo`, `characterize` and the mutation targets all depend on the
+`toolchain` target, so the command a reader runs already has a 9.1+ pair first on `PATH`.
+
+- **Selection order.** A system pair at or above the floor is used unchanged. Otherwise a
+  previously provisioned `.toolchain/ffmpeg/bin` is re-checked and reused. Otherwise the pinned
+  static build is downloaded, verified against its SHA-256, and unpacked into `.toolchain/`.
+- **Same bytes as CI.** The URL and digest are the immutable BtbN autobuild tag and digest the
+  workflow pins, so a laptop, a teammate machine and a runner execute one binary. A mismatch aborts
+  before anything is installed.
+- **Not source.** `.toolchain/` is gitignored; the cache inside it makes re-provisioning offline.
+  `YAPPIFY_FFMPEG_URL` / `YAPPIFY_FFMPEG_SHA256` accept a mirror or an offline copy, and
+  `YAPPIFY_SKIP_TOOLCHAIN=1` defers entirely to whatever is on `PATH`.
+- **Unchanged.** The floor, the startup refusal and the `503 DECODER_UNAVAILABLE` path are exactly
+  as recorded above; provisioning only decides which binary reaches them. A system 8.0.x is
+  shadowed rather than uninstalled, which is the Ubuntu 26.04 case.
