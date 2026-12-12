@@ -3023,3 +3023,23 @@ risk:
 - `npm ci` runs in both the frontend and build jobs, duplicating install time; acceptable for isolation.
 
 commit: `Task 49: add GitHub Actions CI`.
+
+## Entry 112
+
+artifact: Open Design's inferred artifact manifests no longer appear as untracked files.
+
+- `.gitignore`: `*.artifact.json`. Opening a file in the design pane makes it write `<file>.artifact.json` beside the file — an inferred manifest with `createdAt`/`updatedAt`, renderer hints and export options, reconciled each time. It is tool state, not source, and it reappeared as untracked as soon as `design/preview/feed.html` was viewed.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- Scoped by filename convention rather than by directory: Open Design writes the sidecar wherever the rendered file lives, so a path-specific rule would keep needing updates.
+- A project that ever wants to commit such a manifest can `git add -f` it; nothing in the app reads these files.
+
+checks:
+- `git check-ignore -v design/preview/feed.html.artifact.json` -> `.gitignore:31`.
+- `git status --porcelain` -> only `.gitignore` modified and the pre-existing untracked `image.png`.
+
+risk: none functional. If a future artifact manifest must be versioned, it needs a force-add.
+
+commit: `Task 50: ignore Open Design artifact manifests`.
