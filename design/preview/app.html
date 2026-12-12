@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Yappify — design preview</title>
+<style>
+  /* This page is a loader, not a UI: it boots the real application bundle with captured API
+     responses so the design pane can render every screen without a backend. Anything visual
+     below only covers the loader's own states (build missing, build failed). */
+  html, body { margin: 0; }
+  #preview-notice {
+    position: fixed; inset: auto 16px 16px auto; z-index: 9999;
+    background: #12141f; color: #eef0f7; border: 1px solid #262a3d; border-radius: 10px;
+    padding: 8px 12px; font: 12px/1.4 ui-sans-serif, system-ui, sans-serif; opacity: .85;
+  }
+  #preview-notice code { color: #a99bff; }
+  #preview-fallback {
+    margin: 15vh auto; max-width: 520px; padding: 20px 24px; border: 1px dashed #333;
+    border-radius: 12px; color: #ddd; font: 14px/1.6 ui-sans-serif, system-ui, sans-serif;
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="preview-fallback" hidden></div>
+<script>
+(async () => {
+  // `design/preview/` is two levels below the project root; the built app lives in `frontend/dist`.
+  const DIST = new URL("../../frontend/dist/", location.href);
+  const FIXTURES = new URL("./data/", location.href);
+  const realFetch = window.fetch.bind(window);
+
+  const json = (body, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+  const fixtureJson = async (path, fallback) => {
+    try {
+      const res = await realFetch(new URL(path, FIXTURES).href, { cache: "no-store" });
+      return res.ok ? await res.json() : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
+  // Empty pagination envelope: unknown collections render their real empty state instead of an
+  // error, which is the honest picture of a fixture holding one clip.
+  const emptyPage = (url) => {
+    const size = Number(url.searchParams.get("pageSize") ?? 20) || 20;
+    return { items: [], page: 1, pageSize: size, total: 0, totalPages: 0 };
+  };
+
+  const clips = await fixtureJson("clips.json", { items: [] });
+  const authorIds = [...new Set(clips.items.map((clip) => clip.ownerId))];
+  const authors = Object.fromEntries(
+    await Promise.all(
+      authorIds.map(async (id) => [id, await fixtureJson(`users/${id}.json`, null)]),
+    ),
+  );
+
+  let apiCalls = 0;
+  window.fetch = async (input, init) => {
+    const raw = typeof input === "string" ? input : (input && input.url) || String(input);
+    const url = new URL(raw, location.href);
+    if (!url.pathname.startsWith("/api/")) return realFetch(input, init);
+
+    apiCalls += 1;
+    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    if (method !== "GET") {
+      return json({ error: { code: "FORBIDDEN", message: "Read-only preview.", details: null } }, 403);
+    }
+
+    if (url.pathname === "/api/clips") return json(clips);
+
+    const perClip = url.pathname.match(/^\/api\/clips\/([^/]+)\/(likes|comments|transcription)$/);
+    if (perClip) {
+      const [, clipId, kind] = perClip;
+      return json(await fixtureJson(`clips/${clipId}/${kind}.json`, emptyPage(url)));
+    }
+
+    if (/^\/api\/clips\/[^/]+\/audio$/.test(url.pathname)) {
+      const clipId = url.pathname.split("/")[3];
+      return realFetch(new URL(`audio/${clipId}.wav`, FIXTURES).href);
+    }
+
+    if (url.pathname === "/api/users") return json(await fixtureJson("users.json", emptyPage(url)));
+
+    if (url.pathname === "/api/users/me") {
+      const first = clips.items[0];
+      return json(first ? { id: first.ownerId, displayName: authors[first.ownerId]?.displayName ?? "Viewer" } : {});
+    }
+
+    const oneUser = url.pathname.match(/^\/api\/users\/([^/]+)$/);
+    if (oneUser) {
+      const user = await fixtureJson(`users/${oneUser[1]}.json`, null);
+      if (user) return json(user);
+      return json({ error: { code: "USER_NOT_FOUND", message: "Not in the fixture.", details: null } }, 404);
+    }
+
+    return json(emptyPage(url));
+  };
+
+  // Media elements take `src` as an attribute, so fetch interception never sees them.
+  const rewriteMedia = (root) => {
+    for (const audio of root.querySelectorAll?.("audio[src^='/api/']") ?? []) {
+      const clipId = audio.getAttribute("src").split("/")[3];
+      audio.setAttribute("src", new URL(`audio/${clipId}.wav`, FIXTURES).href);
+    }
+  };
+  new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof HTMLElement) rewriteMedia(node);
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  let html;
+  try {
+    html = await realFetch(new URL("index.html", DIST).href, { cache: "no-store" }).then((r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.text();
+    });
+  } catch {
+    const fallback = document.getElementById("preview-fallback");
+    fallback.hidden = false;
+    fallback.textContent =
+      "No built application found at frontend/dist. Run `npm run build` in frontend/ and reload.";
+    return;
+  }
+
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const at = (href) => new URL(href.startsWith("/") ? href.slice(1) : href, DIST).href;
+
+  for (const link of doc.querySelectorAll('link[rel="stylesheet"]')) {
+    const el = document.createElement("link");
+    el.rel = "stylesheet";
+    el.href = at(link.getAttribute("href"));
+    document.head.append(el);
+  }
+
+  const entry = doc.querySelector('script[type="module"]');
+  if (!entry) {
+    document.getElementById("preview-fallback").hidden = false;
+    document.getElementById("preview-fallback").textContent =
+      "frontend/dist/index.html has no module entry; rebuild the frontend.";
+    return;
+  }
+
+  document.body.insertAdjacentHTML("afterbegin", doc.body.innerHTML);
+  await import(at(entry.getAttribute("src")));
+
+  const notice = document.createElement("div");
+  notice.id = "preview-notice";
+  const bundle = entry.getAttribute("src").split("/").pop();
+  notice.innerHTML = `Design preview · fixtures <code>${clips.items.length}</code> clip(s) · bundle <code>${bundle}</code>`;
+  document.body.append(notice);
+})().catch((error) => {
+  const fallback = document.getElementById("preview-fallback");
+  fallback.hidden = false;
+  fallback.textContent = `Preview failed to boot: ${String(error)}`;
+});
+</script>
+</body>
+</html>

@@ -3043,3 +3043,39 @@ checks:
 risk: none functional. If a future artifact manifest must be versioned, it needs a force-add.
 
 commit: `Task 50: ignore Open Design artifact manifests`.
+
+## Entry 113
+
+artifact: The design preview is the real application now, not a redrawn card.
+
+The operator reversed the minimal-surface expectation: "The fixture preview should have the full menu layout and all pages/elements from the react app implementation." Hand-rebuilding five screens would have been the largest duplication in the repository, so the preview boots the built bundle instead with captured API responses served through a fetch shim.
+
+- `design/preview/app.html`: reads `../../frontend/dist/index.html`, injects its stylesheet and module entry (rewriting root-absolute `/assets/...` against the dist directory), and serves `/api/*` from `design/preview/data/`. Unknown collections answer an empty pagination envelope, so every screen shows its real empty state rather than an error. Non-GET answers `403` — the preview is read-only. A `MutationObserver` rewrites `<audio src="/api/clips/{id}/audio">`, which bypasses `fetch`. A badge names the loaded bundle hash, so a stale `dist` is visible at a glance, and a missing build prints "run `npm run build`" instead of a blank page.
+- Deleted as obsolete: `design/preview/feed.html` (the 61-line card reimplementation) and `frontend/tests/integration/card-parity.spec.ts`. With one implementation left there is nothing to hold in step — the invariant was the right answer to the previous decision and the wrong one to this.
+- `frontend/src/components/ClipCard.tsx`, `TranscriptionPanel.tsx`: the thirteen `data-slot` attributes removed; they existed only for that comparison.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- This trades one class of drift for another: duplicated markup is gone entirely, but the preview now depends on `frontend/dist`, a build artifact. The badge naming the bundle hash makes staleness observable, which is the honest mitigation for something that cannot be eliminated.
+- Serving `/api` from fixtures rather than pointing at a backend keeps the pane self-contained; no server is required to look at the design.
+- Empty envelopes for unhandled collections are deliberate: a 404 would render error banners on Search and Profiles, misrepresenting a working app as a broken one.
+- The `403` on writes keeps the preview from pretending to be interactive where it cannot be — upload and sign-in render, they do not succeed.
+
+checks:
+- Raw route (the pane's own URL scheme): `design/preview/app.html` boots; console and network error lists empty.
+- Pages reached through the real navigation: Feed (`Feed`), My Clips (`My Uploaded Clips`), Upload Clip (`Upload & Publish Clip`), Search (`Search Users & Clips`), Profiles (`Creator Profiles`).
+- Audio: `HTMLAudioElement.duration` is `1.1` from the captured WAV, i.e. the media rewrite works.
+- Profiles renders the four captured users with handles.
+- `cd frontend && npm run build` -> exit 0, 291.61 kB (87.48 kB gzip).
+- `cd frontend && npm test` -> 38 passed (1.5m), one fewer than before because the parity spec is gone.
+
+evidence: `/tmp/page-profiles.png`, `/tmp/page-upload.png`, `/tmp/page-search.png`, `/tmp/page-myclips.png`.
+
+risk:
+- The preview shows whatever `dist` contains. Editing source without `npm run build` shows the previous design; the badge is the only signal.
+- `frontend/dist` is ignored, so a fresh clone previews "no built application" until someone builds.
+- The shim covers reads. Any screen that needs a write path will render its error state when used.
+- Fixture data is a snapshot; it must be re-captured to follow the database.
+
+commit: `Task 51: preview the real app instead of a redrawn card`.

@@ -194,13 +194,13 @@ export const ClipCard: React.FC<ClipCardProps> = ({
               {(author?.displayName ?? author?.username ?? "U").slice(0, 1).toUpperCase()}
             </span>
             <span>
-              <strong data-slot="author-name">
+              <strong>
                 {author?.displayName ?? `User #${clip.ownerId}`}
               </strong>
-              <small data-slot="author-handle">@{author?.username ?? `user${clip.ownerId}`}</small>
+              <small>@{author?.username ?? `user${clip.ownerId}`}</small>
             </span>
           </button>
-          <span className="clip-time muted" data-slot="timestamp">
+          <span className="clip-time muted">
             {formatDateTime(clip.createdAt)}
           </span>
         </div>
@@ -229,11 +229,11 @@ export const ClipCard: React.FC<ClipCardProps> = ({
         </div>
       </div>
 
-      <h3 className="clip-title" data-slot="title">
+      <h3 className="clip-title">
         {clip.title}
       </h3>
       {clip.description && (
-        <p className="clip-description" data-slot="description">
+        <p className="clip-description">
           {clip.description}
         </p>
       )}
@@ -245,7 +245,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
               key={tag}
               type="button"
               className="tag-chip"
-              data-slot="tag"
+             
               onClick={() => onSelectTag?.(tag)}
             >
               #{tag}
@@ -268,9 +268,9 @@ export const ClipCard: React.FC<ClipCardProps> = ({
           />
         )}
         <div className="clip-meta-pills">
-          <span data-slot="duration">{formatDuration(clip.durationSeconds)}</span>
-          <span data-slot="mime">{clip.mimeType}</span>
-          <span data-slot="size">{formatBytes(clip.byteSize)}</span>
+          <span>{formatDuration(clip.durationSeconds)}</span>
+          <span>{clip.mimeType}</span>
+          <span>{formatBytes(clip.byteSize)}</span>
         </div>
       </div>
 
@@ -285,7 +285,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
             likesTotal === 1 ? "like" : "likes"
           }) for ${clip.title}`}
           disabled={busyAction}
-          data-slot="like"
+         
           onClick={() => void handleToggleLike()}
         >
           <HeartIcon filled={likedByMe} />
@@ -299,7 +299,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            data-slot="view-likes"
+           
             aria-expanded={showLikers}
             onClick={() => setShowLikers((prev) => !prev)}
           >
@@ -310,7 +310,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
         <button
           type="button"
           className="btn btn-secondary btn-sm btn-with-icon"
-          data-slot="comments"
+         
           aria-expanded={showComments}
           onClick={() => setShowComments((prev) => !prev)}
         >

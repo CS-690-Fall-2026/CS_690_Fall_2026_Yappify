@@ -138,7 +138,7 @@ export function TranscriptionPanel({ clipId, viewerId, isOwner }: TranscriptionP
     <section
       className="transcription-panel"
       aria-label="Automatic transcription"
-      data-slot="transcription"
+     
       data-status={state?.status}
     >
       <h4 className="transcription-heading">Automatic transcription</h4>
