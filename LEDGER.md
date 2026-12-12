@@ -2982,3 +2982,44 @@ risk:
 - The captured data is local. A clone shows an empty feed in the pane until it is regenerated.
 
 commit: `Task 48: move the fixture preview where Open Design can serve it`.
+
+## Entry 111
+
+artifact: Continuous integration on GitHub Actions, running the same gates `make test` runs locally.
+
+**Decision change.** CI/CD was a recorded rejection ("explicitly not approved — do not add unprompted"). The operator reversed it on 2026-12-11: "I'm approving CI, I don't know why it wasn't approved before but we should definitely add it." The rejection lived in agent memory, not in the repository — nothing in `AGENTS.md` or the docs asserted it, so no document contradicted the change.
+
+- `.github/workflows/ci.yml`: four jobs on `push` to `main`, `pull_request` and manual dispatch. `permissions: contents: read`, concurrency cancels superseded runs, and every action is pinned to a commit SHA resolved from the upstream tag (`checkout` v7.0.1, `setup-python` v7, `setup-node` v7).
+  - `backend` — Python 3.14, pip cache, an explicit `ffmpeg`/`ffprobe` check, then the three backend suites.
+  - `frontend` — Node 22, the backend venv Playwright needs, Chromium, then `npm test`.
+  - `build` — `npm ci && npm run build`.
+  - `locked-suites` — `fetch-depth: 0` and the guard script.
+- `scripts/check-locked-suites.sh`: fails when a locked acceptance test is deleted, when the UI acceptance suite is modified or deleted, or when the characterization baseline is modified or deleted.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- Python 3.14 is a hard floor, not a preference: `uuid.uuid7()` is 3.14-only, so a 3.13 runner would fail on identity rather than silently testing something else.
+- The frontend job builds `backend/.venv` at that exact path because `frontend/scripts/test-backend.mjs` defaults to `backend/.venv/bin/python`; pointing it elsewhere would mean two ways to run the same suite.
+- The guard allows *modifications* to `tests/api` and only blocks deletions. That is deliberate: the baseline tag `api-tests-v2` predates three ratified amendments (Entries 96 and 99), so a strict diff would be red on the first run. Deletions are the failure mode that fakes a green suite; edits are already governed by the ratification rule and visible in review. The UI suite and characterization baseline are stricter because neither carries a pending amendment.
+- `make test` remains the single local entry point; the workflow mirrors it and splits it for parallel feedback. It does not call `make test`, because that target assumes a developer's `backend/.venv` already exists.
+- Enforcement is not in this file: required status checks are a repository setting. The workflow makes failures visible; making them blocking is a manual step for the operator.
+
+checks:
+- `python3 -c "yaml.safe_load(...)"` -> parses; jobs `backend, frontend, build, locked-suites`; triggers `push, pull_request, workflow_dispatch`.
+- Each pinned SHA resolved against the GitHub API as a real commit (`200`), confirming they are commits rather than tag objects.
+- The four backend commands run verbatim from the repository root: 155 passed / 10 skipped, 75 passed, 17 passed.
+- `./scripts/check-locked-suites.sh` -> exit 0 on the current tree.
+- Mutation: in a throwaway worktree, `git rm tests/api/test_ac01_ac07_audio.py` then the guard -> exit 1 with `tests/api: a locked acceptance test was deleted`. Reverted by discarding the worktree.
+- `npm test` and `npm run build` were verified in the same tree earlier today (39 passed; build exit 0).
+
+evidence: `.github/workflows/ci.yml`, `scripts/check-locked-suites.sh`.
+
+risk:
+- The workflow has not executed on GitHub. Local verification covers the commands, the pins and the YAML, not runner images or caching behaviour; the first push is the real test.
+- `actions/setup-python` must be able to provide 3.14 on `ubuntu-latest`. If it cannot, the job fails at setup — loudly, which is the intended failure mode.
+- Total runtime is roughly 4–6 minutes per push, and the frontend job installs backend dependencies as well as its own.
+- Branch protection is not configured; until required checks are enabled in repository settings, a red run does not block a merge.
+- `npm ci` runs in both the frontend and build jobs, duplicating install time; acceptable for isolation.
+
+commit: `Task 49: add GitHub Actions CI`.

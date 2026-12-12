@@ -1,0 +1,113 @@
+name: CI
+
+# The repository's gates, in the shape `make test` runs them locally. Nothing here needs a secret:
+# every suite builds its own temporary database and never touches a real one.
+#
+# Enforcement lives in the repository settings (required status checks), not in this file.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # `uuid.uuid7()` is 3.14-only, so this is a hard floor, not a preference.
+  PYTHON_VERSION: "3.14"
+  NODE_VERSION: "22"
+
+jobs:
+  backend:
+    name: Backend suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      # Server-side audio validation shells out to these; the runner image ships them, and this
+      # step fails loudly if a future image does not.
+      - name: Media toolchain
+        run: ffmpeg -version | head -1 && ffprobe -version | head -1
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Unit, db and property tests
+        run: python -m pytest backend/tests -q
+      - name: Frozen API acceptance tests
+        run: python -m pytest tests/api -q
+      - name: Transcription API tests
+        run: python -m pytest tests/api_s11 -q
+
+  frontend:
+    name: Frontend suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # Playwright launches the API itself (`frontend/scripts/test-backend.mjs`), and it looks for
+      # `backend/.venv/bin/python` by default, so that venv must exist at that exact path.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      # Upload tests exercise server-side duration probing, so the media toolchain is required here
+      # as well; naming it makes a missing binary an obvious failure instead of a cryptic one.
+      - name: Media toolchain
+        run: ffmpeg -version | head -1 && ffprobe -version | head -1
+      - name: Backend venv for the Playwright web server
+        run: |
+          python -m venv backend/.venv
+          backend/.venv/bin/pip install --upgrade pip
+          backend/.venv/bin/pip install -r backend/requirements.txt
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Playwright suites
+        working-directory: frontend
+        run: npm test
+
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
+  locked-suites:
+    name: Locked suites intact
+    runs-on: ubuntu-latest
+    steps:
+      # The baseline tags must be present to diff against them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Refuse deletions or edits of locked suites
+        run: ./scripts/check-locked-suites.sh
