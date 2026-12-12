@@ -27,16 +27,12 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  const requestedPages = useRef<Set<number>>(new Set());
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const replace = nextPage === 1;
   const hasMore = totalPages > 0 && nextPage < totalPages;
 
   useEffect(() => {
-    if (requestedPages.current.has(nextPage)) return;
-    requestedPages.current.add(nextPage);
-
     if (replace) setLoading(true);
     else setLoadingMore(true);
 
@@ -50,7 +46,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
       })
       .catch((err) => {
         if (cancelled) return;
-        requestedPages.current.delete(nextPage);
         showError(formatApiError(err, "Failed to load clip feed."));
       })
       .finally(() => {
@@ -60,12 +55,10 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
       });
 
     return () => {
+      // The response may land after this cleanup and is then ignored, so the remount must fetch
+      // again. Never dedupe the page across the two mounts: the second run would bail out while
+      // the cancelled first request discarded its own result, leaving `loading` true forever.
       cancelled = true;
-      // StrictMode mounts, cleans up, then mounts again. Leaving the page in the set made the
-      // second run bail out while the cancelled first request ignored its own result, so `loading`
-      // never cleared and the feed sat on "Loading clips…" whenever the response landed after the
-      // cleanup. Dropping the marker lets the remount do the fetch.
-      requestedPages.current.delete(nextPage);
     };
   }, [nextPage, refreshKey, replace, ensureUsersLoaded, showError]);
 
@@ -86,7 +79,6 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
   }, [loading, loadingMore, hasMore, nextPage]);
 
   const refresh = useCallback(() => {
-    requestedPages.current.clear();
     setClips([]);
     setTotalPages(0);
     setNextPage(1);

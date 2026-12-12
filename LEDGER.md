@@ -3218,3 +3218,44 @@ risk:
 - `mutmut browse` needs the `backend/mutants/` cache, so `make mutation-clean` throws away both the cache and the incrementality that makes re-runs cheap.
 
 commit: `Task 55 (mutation): pin mutmut, widen the selection, and close the pagination gap`
+
+## Entry 118
+
+task: `Task 56 (CI green): give the runners the media toolchain the app needs`
+ac: no numbered AC; serves the AGENTS.md completion gate (frontend, backend and API suites green) and the CI workflow it pins
+
+artifact:
+
+- `.github/workflows/ci.yml`: a `Media toolchain` step in the backend and frontend jobs. Installs FFmpeg/FFprobe 9.1 from an immutable BtbN autobuild tag, verifies a literal SHA-256 with `sha256sum -c -`, prepends the extracted `bin` to `PATH`, and prints both versions. It runs in both jobs because the Playwright web server validates uploads too (`frontend/scripts/test-backend.mjs` spawns ffmpeg).
+- Same file: the backend job runs `backend/tests`, `tests/api` and `tests/api_s11`; the frontend job creates `backend/.venv` at the path the web server expects, installs Chromium with deps, and runs `npm test`.
+- `frontend/src/components/FeedView.tsx`: the page effect no longer records a page in `requestedPages` before fetching. In `409cf8a` the set was left intact across StrictMode's mount/cleanup/mount, so the second run bailed out while the cancelled first request discarded its own result, `loading` never cleared, and the feed sat on "Loading clips…" whenever the response landed after cleanup. This task deletes the now-dead guard, the ref and its four remaining uses.
+- `frontend/playwright.config.ts`: a CI-only `retries: 1` and `expect.timeout: 10_000` were added in `f07eec7` while the red frontend job was misread as flakiness. The spec failed identically with the retry, so both were reverted in `409cf8a`; the file is byte-identical to its pre-CI state.
+
+prompts: "Please fix the runners issue on main and make sure you can get it to go green." / "When I say make sure those gates go green.. do it properly and have an agent review your results to make sure you didn't cheat."
+
+evidence:
+
+- The red runs were a missing toolchain, not a product defect. 48918338119: backend collection failed with `FileNotFoundError: 'ffmpeg'` on `tests/property/test_recording_sequences.py`, and Playwright timed out because the web server reported `ffmpeg: unavailable (spawnSync ffmpeg ENOENT)`. 48920512390 and 48922173331: the image's distro FFmpeg 8.0.1 present, still red.
+- Root cause of the second failure, reproduced end-to-end. Ubuntu 26.04's `ffmpeg 8.0.1-3ubuntu2` decodes the valid WebM/Opus fixture completely (192 000 decoded bytes, exit 0, identical to 9.1) but writes one error-level line during the final flush: `[opus @ …] Error parsing Opus packet header.` `decode_audio_file` rejects any error-level stderr line per §6/§228, so every browser recording 422s. Running `validate_recording_audio` on the same 9 318-byte fixture: with 8.0.1 -> `INVALID_AUDIO 422 {"reason": "UNDECODABLE"}`; with 9.1 -> `audio/webm 2.0`.
+- The frontend fix addresses a real race: the retry added in `f07eec7` did not turn the spec green, and removing the page marker in cleanup did.
+- Independent reviewer over `final-tests-locked..9c5fdd3`: no test, baseline or assertion edits; `scripts/check-locked-suites.sh` exit 0; no `continue-on-error`, `|| true`, skips or `.only`; retries fully reverted; the locked-suite diff traces to four pre-existing commits (`e92a191`, `1b20033`, `f7edb70`, `a8332b8`). Its substantive finding — a floating `latest` tag whose digest was printed but never compared — was fixed in `9c5fdd3`.
+
+checks:
+
+- `cd frontend && npm test` -> 42 passed (1.6m), after removing the dead guard.
+- `cd frontend && npm run build` -> exit 0.
+- `cd backend && .venv/bin/python -m pytest` -> 158 passed, 10 skipped.
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed.
+- `backend/.venv/bin/python -m pytest tests/api_s11` -> 17 passed.
+- `./scripts/check-locked-suites.sh` -> exit 0.
+- CI run 48925130686 at `9c5fdd3`: all four jobs success — backend 158 passed/10 skipped, API 75, transcription API 17; Playwright 42; production build; locked suites. Log shows `ffmpeg.tar.xz: OK`.
+- Digest negative control: a wrong SHA-256 makes `sha256sum -c` exit 1 before extraction.
+
+risk:
+
+- The 8.0.x rejection is a contract defect, not repaired here. §6/§228 ratifies "any error-level stderr line", so the fix is an amendment the team must ratify — narrow the rule (exit code alone, or tolerate the decoder's final-flush line) or declare `ffmpeg >= 9.1` a hard prerequisite with a startup check. Until then every deployment whose distro ships 8.0.x rejects all browser recordings. Already recorded in `README.md:24` and `FINAL.md` D21.
+- CI now exercises 9.1 only, so the 8.0.x path has no automated coverage; the "image already matches" branch would skip the download if a future image shipped 9.1.
+- The autobuild tag is immutable but ages; moving to a later 9.1 build means bumping tag and digest together.
+- The feed effect still refetches whenever a dependency identity changes (`showError`, `ensureUsersLoaded`), as it did before; the removed guard never prevented that, because cleanup deleted the marker first.
+
+commit: `Task 56 (CI green): give the runners the media toolchain the app needs`
