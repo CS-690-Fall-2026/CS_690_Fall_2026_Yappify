@@ -5,7 +5,7 @@ These instructions apply to AI coding assistants working anywhere in the Yappify
 Yappify is a CS 690 short-form audio-sharing application. Features: recording and uploading audio, publishing clips with titles, descriptions, #tags and transcripts, feed and swipe playback, comments, likes, follows, profiles and search. Advanced recommendations, messaging and live streaming are out of scope.
 - **Frontend:** React 19, TypeScript, Vite (`frontend/`); Playwright for browser tests.
 - **Backend:** Python 3.14, FastAPI, Pydantic v2, SQLite (`backend/`), implemented; pytest for backend and API tests.
-- **Media:** `ffmpeg` and `ffprobe` must be on `PATH` (server-side validation and duration).
+- **Media:** `ffmpeg` and `ffprobe` **9.1 or newer** must be on `PATH` (server-side validation and duration; the backend refuses to start below the floor — see `docs/backend-design.md` §11).
 - Preserve existing architecture, conventions, dependencies, and API contracts. No new frameworks or large dependencies without approval.
 ## Repository layout
 ```text
@@ -50,7 +50,7 @@ Verify each documented command on a fresh clone before claiming it works. Record
 4. Tests: `cd frontend && npm test`
 5. Coverage: `cd frontend && npm run test:coverage` (`scripts/coverage.mjs`, fails below the configured threshold).
 
-**Backend (`backend/`, requires `ffmpeg` and `ffprobe` on `PATH`):**
+**Backend (`backend/`, requires `ffmpeg` and `ffprobe` 9.1+ on `PATH`):**
 1. Install: `cd backend && python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`
 2. Run app: `cd backend && uvicorn app.main:app --reload`
 3. Tests: `cd backend && .venv/bin/python -m pytest`

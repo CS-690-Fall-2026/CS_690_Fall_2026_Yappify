@@ -9,7 +9,8 @@
 // - Sets YAPPIFY_TRANSCRIPTION_ENGINE=fake (S-11): never real Whisper inference in tests.
 // - Refuses to use any path under backend/data/ (the developer database).
 // - Removes only its own temporary directory when it exits.
-// - Logs the FFmpeg, FFprobe and Python versions it runs with.
+// - Logs the FFmpeg, FFprobe and Python versions it runs with, and refuses to start below the
+//   FFmpeg 9.1 floor the backend enforces (see docs/backend-design.md §11).
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -52,6 +53,40 @@ console.log(`[test-backend] ${firstLine("ffmpeg", ["-version"])}`);
 console.log(`[test-backend] ${firstLine("ffprobe", ["-version"])}`);
 console.log(`[test-backend] ${firstLine(python, ["--version"])}`);
 console.log(`[test-backend] port ${port}, temporary database ${dbPath}`);
+
+// FFmpeg 8.0.x decodes browser WebM/Opus correctly but logs `Error parsing Opus packet header.`,
+// which the backend validator rejects; below the floor the app refuses to start. Report that here
+// instead of leaving Playwright to time out on a web server that never came up.
+const FFMPEG_FLOOR = [9, 1];
+
+function decoderVersion(name) {
+  const line = firstLine(name, ["-version"]);
+  const match = /^(?:ffmpeg|ffprobe) version n?(\d+)\.(\d+)/.exec(line);
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+function belowFloor([major, minor]) {
+  return major < FFMPEG_FLOOR[0] || (major === FFMPEG_FLOOR[0] && minor < FFMPEG_FLOOR[1]);
+}
+
+for (const name of ["ffmpeg", "ffprobe"]) {
+  const version = decoderVersion(name);
+  if (version === null) {
+    // Nightly/unknown builds cannot be ordered against the floor; the backend treats them as
+    // unknown too, so report and continue rather than blocking the suite on a guess.
+    console.warn(`[test-backend] ${name} version unknown; assuming it meets the ${FFMPEG_FLOOR.join(".")}+ floor`);
+    continue;
+  }
+  if (belowFloor(version)) {
+    console.error(
+      `[test-backend] ${name} ${version.join(".")} is below the FFmpeg ${FFMPEG_FLOOR.join(".")}+ ` +
+        "floor the backend requires; 8.0.x rejects every WebM/Opus recording. Install 9.1 or " +
+        "newer first on PATH.",
+    );
+    rmSync(tempDir, { recursive: true, force: true });
+    process.exit(1);
+  }
+}
 
 let cleanedUp = false;
 function cleanup() {

@@ -64,6 +64,8 @@ jobs:
           command -v ffmpeg
           ffmpeg -version | head -1
           ffprobe -version | head -1
+          ffmpeg -version | head -1 | grep -q "version n${FFMPEG_SERIES}" \
+            || { echo "ffmpeg does not report ${FFMPEG_SERIES}; the backend floor is not met" >&2; exit 1; }
       - name: Install dependencies
         run: pip install -r backend/requirements.txt
       - name: Unit, db and property tests
@@ -115,6 +117,8 @@ jobs:
           command -v ffmpeg
           ffmpeg -version | head -1
           ffprobe -version | head -1
+          ffmpeg -version | head -1 | grep -q "version n${FFMPEG_SERIES}" \
+            || { echo "ffmpeg does not report ${FFMPEG_SERIES}; the backend floor is not met" >&2; exit 1; }
       - name: Backend venv for the Playwright web server
         run: |
           python -m venv backend/.venv

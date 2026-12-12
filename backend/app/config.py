@@ -16,6 +16,13 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20,971,520 bytes (20 MiB)
 MAX_RECORDING_BYTES = 50 * 1024 * 1024  # 52,428,800 bytes (50 MiB)
 MAX_UPLOAD_DURATION_SECONDS = 60
 
+# FFmpeg/FFprobe floor (docs/backend-design.md §11, "FFmpeg toolchain floor"). 8.0.x decodes a valid
+# WebM/Opus completely but logs `Error parsing Opus packet header.` on stderr, and the validator
+# rejects any error-level stderr line — so every browser recording would be 422 on Ubuntu 26.04.
+# The floor is a hard prerequisite, checked before the application serves.
+MIN_FFMPEG_VERSION = (9, 1)
+MIN_FFMPEG_VERSION_TEXT = ".".join(str(part) for part in MIN_FFMPEG_VERSION)
+
 # Subprocess timeout defaults (seconds)
 DEFAULT_PROBE_TIMEOUT_SECONDS = 10.0
 DEFAULT_UPLOAD_DECODE_TIMEOUT_SECONDS = 30.0

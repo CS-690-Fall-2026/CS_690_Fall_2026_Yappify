@@ -15,6 +15,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
@@ -22,6 +23,8 @@ from app.config import (
     DEFAULT_RECORDING_DECODE_TIMEOUT_SECONDS,
     DEFAULT_UPLOAD_DECODE_TIMEOUT_SECONDS,
     MAX_UPLOAD_DURATION_SECONDS,
+    MIN_FFMPEG_VERSION,
+    MIN_FFMPEG_VERSION_TEXT,
     get_decode_timeout_seconds,
     get_probe_timeout_seconds,
 )
@@ -148,8 +151,77 @@ def parse_recording_declared_mime(content_type: str | None) -> str | None:
     return _RECORDING_MIME_ALIASES.get(essence, essence)
 
 
+_DECODER_VERSION_RE = re.compile(r"^(?:ffmpeg|ffprobe) version n?(\d+)\.(\d+)")
+_VERSION_PROBE_TIMEOUT_SECONDS = 5.0
+_reported_toolchain_problems: set[str] = set()
+
+
+class UnsupportedToolchain(RuntimeError):
+    """The installed FFmpeg/FFprobe cannot validate browser recordings (see §11 floor)."""
+
+
+def parse_decoder_version(first_line: str) -> tuple[int, int] | None:
+    """Parse `ffmpeg version n9.1-34-...` / `ffprobe version 8.0.1-...`; None when unparseable.
+
+    Nightly builds report `version N-117000-g...` and cannot be ordered, so they parse to None and
+    are rejected rather than assumed to be new enough.
+    """
+    match = _DECODER_VERSION_RE.match(first_line.strip())
+    if match is None:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+@lru_cache(maxsize=8)
+def _decoder_version(path: str) -> tuple[int, int] | None:
+    """Run `<binary> -version` once per path; the answer cannot change inside one process."""
+    try:
+        result = subprocess.run(
+            [path, "-version"],
+            capture_output=True,
+            text=True,
+            timeout=_VERSION_PROBE_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = (result.stdout or result.stderr or "").splitlines()
+    return parse_decoder_version(lines[0]) if lines else None
+
+
+def below_floor(name: str) -> str | None:
+    """Return a reason only when `name` reports a version older than the floor.
+
+    A missing binary and an unparseable version are not refusals: E1 already reports the former as
+    503 `DECODER_UNAVAILABLE`, and a nightly (`N-...`) cannot be ordered against the floor, so it is
+    treated as unknown rather than assumed old. Only a binary that states an old version is refused.
+    """
+    path = shutil.which(name)
+    if path is None or not os.access(path, os.X_OK):
+        return None
+    version = _decoder_version(path)
+    if version is None or version >= MIN_FFMPEG_VERSION:
+        return None
+    return f"{name} {version[0]}.{version[1]} at {path} is older than {MIN_FFMPEG_VERSION_TEXT}"
+
+
+def assert_supported_toolchain() -> None:
+    """Refuse to start when an installed binary reports a version below the contract floor."""
+    for name in ("ffprobe", "ffmpeg"):
+        problem = below_floor(name)
+        if problem is not None:
+            raise UnsupportedToolchain(
+                f"{problem}. FFmpeg/FFprobe {MIN_FFMPEG_VERSION_TEXT} or newer is required: "
+                "8.0.x decodes a valid WebM/Opus recording completely but logs 'Error parsing "
+                "Opus packet header.' on stderr, and the validator rejects any error-level stderr "
+                "line (docs/backend-design.md §6), so every browser recording would be rejected "
+                "as 422 INVALID_AUDIO. Install FFmpeg/FFprobe 9.1 or newer, e.g. a static build "
+                "placed first on PATH."
+            )
+
+
 def check_decoders_available() -> tuple[str, str]:
-    """Resolve ffprobe and ffmpeg executables per call; raise 503 if unavailable."""
+    """Resolve ffprobe and ffmpeg per call; raise 503 when missing, not executable, or too old."""
     ffprobe_path = shutil.which("ffprobe")
     ffmpeg_path = shutil.which("ffmpeg")
     if (
@@ -159,6 +231,13 @@ def check_decoders_available() -> tuple[str, str]:
         or not os.access(ffmpeg_path, os.X_OK)
     ):
         raise ApiError("DECODER_UNAVAILABLE", 503)
+    for name in ("ffprobe", "ffmpeg"):
+        problem = below_floor(name)
+        if problem is not None:
+            if problem not in _reported_toolchain_problems:
+                _reported_toolchain_problems.add(problem)
+                logger.critical("%s; audio validation is unavailable", problem)
+            raise ApiError("DECODER_UNAVAILABLE", 503)
     return ffprobe_path, ffmpeg_path
 
 

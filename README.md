@@ -21,7 +21,7 @@
 
 - Node.js and npm (verified with Node.js v25.1.0)
 - Python 3 for the backend (`backend/requirements.txt` targets Python 3.14.10; also verified on Python 3.13.2)
-- FFmpeg and FFprobe on your `PATH`. Version 9.1 is verified. 8.0.1 failed WebM/Opus validation on macOS, and versions in between have not been tested.
+- FFmpeg and FFprobe **9.1 or newer** on your `PATH`. This is a hard prerequisite: when the binaries report an older version the backend refuses to start, and when they are missing `/api/health` returns 503. 8.0.x decodes browser WebM/Opus correctly but logs `Error parsing Opus packet header.` on stderr, which the validator rejects, so every recording fails there. Ubuntu 26.04 ships 8.0.1 — install a static 9.1+ build and put its `bin` first on `PATH`.
 - git
 - Chrome (or another Chromium browser), and a microphone for S-1
 

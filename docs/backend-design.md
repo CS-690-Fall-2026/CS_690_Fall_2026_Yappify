@@ -132,7 +132,7 @@ The first failing step determines the response. No step writes to the database b
 | 5 | **Actual format and decodability** (§6): detected container family matches the declared extension; ≥ 1 audio stream; strict full decode succeeds; > 0 samples | 422 `INVALID_AUDIO`, `details.reason` ∈ {`CONTENT_FORMAT_MISMATCH`, `NO_AUDIO_STREAM`, `UNDECODABLE`, `DECODE_TIMEOUT`} | `InvalidAudioError` |
 | 6 | Duration from decoded samples: finite and > 0, else 422 `INVALID_AUDIO` (`INVALID_DURATION`); ≤ 60 compared exactly, else 422 `DURATION_LIMIT` | 422 | `InvalidAudioError` / `DurationLimitError` |
 | 7 | Persistence: one `BEGIN IMMEDIATE` transaction — delete the previous upload row, insert the new row, read it back, verify SHA-256, commit | 500 `STORAGE_FAILED` (rolled back; previous upload untouched) | `UploadFailedError` |
-| any | FFmpeg/FFprobe missing or not executable | 503 `DECODER_UNAVAILABLE` | `UploadFailedError` |
+| any | FFmpeg/FFprobe missing, not executable, or older than 9.1 (§11, "FFmpeg toolchain floor") | 503 `DECODER_UNAVAILABLE` | `UploadFailedError` |
 | any | Unexpected exception | 500 `INTERNAL_ERROR` | `UploadFailedError` |
 
 Step 0 validates only request syntax and never reads the file, so ownership remains the first rule applied to an upload. Step 2 examines only client claims (declared-format errors, 415); step 5 examines only the actual bytes (content errors, 422).
@@ -237,7 +237,7 @@ Client-supplied extension, MIME type, and duration are treated as claims only.
 | `fastapi`, `pydantic` v2, `uvicorn` | Approved stack | Pinned in `backend/requirements.txt` |
 | `pytest`, `pytest-cov`, `httpx` | Tests, coverage, `TestClient` | Development requirements |
 | `hypothesis` | Property-based tests | Development requirement |
-| FFmpeg and FFprobe system binaries (recommended) | Real decode and sample-based duration for MP3, M4A, WAV, WebM, Ogg | Not pip-installable; required on every teammate machine and any CI; must be added to README and AGENTS.md prerequisites (protected files) |
+| FFmpeg and FFprobe system binaries, **9.1 or newer** (required) | Real decode and sample-based duration for MP3, M4A, WAV, WebM, Ogg. 8.0.x decodes a valid WebM/Opus correctly but logs `Error parsing Opus packet header.` on stderr, which the rejection rule above turns into a failure — every browser recording is rejected there (§11, "FFmpeg toolchain floor"). | Not pip-installable; required on every teammate machine and any CI; enforced at startup and listed in README/AGENTS.md prerequisites |
 
 Not needed: `python-multipart` (raw bodies, OQ-9). Not recommended: PyAV (heavy bundled build), mutagen (GPL, header parsing only, no real decode).
 
@@ -430,7 +430,7 @@ A separate database per test run does not prevent interference between parallel 
 
 **Risks:**
 - Making `clips.ts` functions asynchronous breaks unlocked unit and integration tests that call them synchronously; those tests need approved updates.
-- FFmpeg/FFprobe must be installed on every machine and CI.
+- FFmpeg/FFprobe **9.1 or newer** must be installed on every machine and CI; the backend refuses to start below the floor (§11).
 - Up to 50 MiB is held in memory per recording request.
 - Server-measured and browser-measured durations can disagree near 60 s; the server value is authoritative (OQ-2).
 - The serial end-to-end suite is slower.
@@ -665,3 +665,36 @@ requested state, and the response is the single source of truth the UI renders.
   documentation and everything is cohesive after." The team's blanket approval was relayed by the
   operator ("The team is automatically approving me"); no teammate reviewed this text directly.
   Recorded in `docs/adr/0004-idempotent-like-state.md` and `LEDGER.md`.
+
+### FFmpeg toolchain floor (2026-12-11, supersedes the §6 "verified version" note)
+
+The contract named FFmpeg/FFprobe 9.1 as "verified" and left older versions untested. That was too
+weak: Ubuntu 26.04 ships FFmpeg 8.0.1, and on it the validator rejects every browser recording.
+
+Measured on one valid 9,318-byte WebM/Opus fixture, same bytes and same command: `ffmpeg
+8.0.1-3ubuntu2` decodes **192,000 bytes** to mono s16le and **exits 0** — byte-for-byte the same
+result as 9.1 — but writes `[opus @ …] Error parsing Opus packet header.` to stderr during the final
+flush. `decode_audio_file` rejects any error-level stderr line (§6), so `validate_recording_audio`
+returns `422 INVALID_AUDIO / UNDECODABLE` on 8.0.1 and `audio/webm 2.0` on 9.1. The decoder is not
+misreading the file; the stderr rule turns a cosmetic log line into a rejection.
+
+Amendment:
+
+- **Prerequisite.** FFmpeg **and** FFprobe `>= 9.1` are required, not merely verified.
+  `app.config.MIN_FFMPEG_VERSION` is the single source of truth; `audio_validation.
+  assert_supported_toolchain()` runs in the application lifespan and refuses to start when a
+  binary **reports** a version below the floor, naming the binary, the version found and the
+  reason. This is the 8.0.x case: the version is stated, so it is refusable.
+- **Runtime.** `check_decoders_available()` still returns `503 DECODER_UNAVAILABLE` when a binary
+  is missing or not executable (unchanged, and relied on by `tests/api` — E1 is the reporting
+  path), and now also when it reports a version below the floor, so `/api/health` and every audio
+  route report the same condition.
+- **Unknown versions.** A binary that reports no parseable version (a nightly `N-…` build) is
+  treated as unknown and allowed, because it cannot be ordered against the floor. Only a stated
+  old version is refused.
+- **Unchanged.** The §6 rejection rule, every error code, and every assertion in `tests/api/` and
+  `frontend/tests/acceptance/`. The floor is met wherever those suites run, so no assertion was
+  amended — unlike the Range amendment, this changes a prerequisite, not observable behaviour.
+
+Ratified by the operator on 2026-12-11: "In order to overcome the older FFmpeg 8.0.x issue on
+Ubuntu, requiring FFmpeg >=9.1 finds determination." Recorded in `LEDGER.md` Entry 119.

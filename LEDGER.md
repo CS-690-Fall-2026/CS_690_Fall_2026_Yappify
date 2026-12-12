@@ -3259,3 +3259,46 @@ risk:
 - The feed effect still refetches whenever a dependency identity changes (`showError`, `ensureUsersLoaded`), as it did before; the removed guard never prevented that, because cleanup deleted the marker first.
 
 commit: `Task 56 (CI green): give the runners the media toolchain the app needs`
+
+## Entry 119
+
+task: `Task 57 (toolchain floor): require FFmpeg 9.1 and refuse to start below it`
+ac: no numbered AC; amends the §6 prerequisite (`docs/backend-design.md` §11, "FFmpeg toolchain floor") and leaves every frozen suite untouched
+
+artifact:
+
+- `backend/app/config.py`: `MIN_FFMPEG_VERSION = (9, 1)` and `MIN_FFMPEG_VERSION_TEXT` — the single source of truth both the checks and the documentation quote.
+- `backend/app/audio_validation.py`: `parse_decoder_version()` (reads `ffmpeg version n9.1-34-…`, `ffmpeg version 8.0.1-3ubuntu2` and `ffprobe version …`; returns `None` for `N-` nightlies), `_decoder_version()` (one `<binary> -version` per resolved path, `lru_cache`d), `below_floor()`, `UnsupportedToolchain`, and `assert_supported_toolchain()`. `check_decoders_available()` keeps its missing/not-executable 503 and now also raises `503 DECODER_UNAVAILABLE` when a binary reports a version below the floor, logging one CRITICAL line.
+- `backend/app/main.py`: the lifespan calls `assert_supported_toolchain()` before starting the transcription worker.
+- `frontend/scripts/test-backend.mjs`: the preflight parses both versions and exits with the reason before spawning; an unparseable nightly warns and continues.
+- `.github/workflows/ci.yml`: both `Media toolchain` steps assert the installed binary reports `version n9.1`, so the pin is checked, not just installed.
+- `docs/backend-design.md`: §4's 503 row, §6's dependency row, §10's risk line, and the §11 amendment "FFmpeg toolchain floor (2026-12-11, supersedes the §6 'verified version' note)" with the operator's ratification quoted.
+- `README.md` and `AGENTS.md`: the prerequisite is now "9.1 or newer", with the Ubuntu 26.04 route named.
+- `backend/tests/unit/test_ffmpeg_version.py` (new): parser table, floor table, unknown-version policy, missing-binary 503, and the startup refusal.
+
+prompts: "I think (2) is the best way to deal with this." Ratification: "In order to overcome the older FFmpeg 8.0.x issue on Ubuntu, requiring FFmpeg >=9.1 finds determination."
+
+evidence:
+
+- Measured, not assumed. Ubuntu 26.04's `ffmpeg 8.0.1-3ubuntu2` decodes the same 9,318-byte WebM/Opus fixture to **192,000 bytes** and **exits 0**, byte-identical to 9.1, but writes `[opus @ …] Error parsing Opus packet header.` on stderr during the final flush. `validate_recording_audio` returns `422 INVALID_AUDIO/UNDECODABLE` on 8.0.1 and `audio/webm 2.0` on 9.1.
+- End-to-end refusal, real binaries: with the 8.0.1 `ffmpeg`/`ffprobe` extracted from Ubuntu 26.04 first on `PATH`, `assert_supported_toolchain()` raises and `python -m uvicorn app.main:app` prints `Application startup failed. Exiting.` with exit 3.
+- Scope forced by the frozen suite. A blanket startup failure broke `tests/api/test_ac01_ac07_errors.py::test_ac01_ac07_decoder_unavailable_503` and `::test_ac01_ac07_decode_timeout_422` (3 failed), which start the app with no decoders or a stub `ffmpeg` and require it to serve. The refusal is therefore limited to binaries that **report** an old version: a missing binary keeps E1's 503 as the reporting path, and an unparseable/nightly version is treated as unknown. No frozen test was edited — the suite passes unchanged (75).
+
+checks:
+
+- `backend/.venv/bin/python -m pytest backend/tests/unit/test_ffmpeg_version.py` -> 13 passed.
+- `backend/.venv/bin/python -m pytest backend/tests` -> 174 passed, 10 skipped.
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed.
+- `backend/.venv/bin/python -m pytest tests/api_s11` -> 17 passed.
+- `cd frontend && npm test` -> 42 passed (1.6m).
+- `cd frontend && npm run build` -> exit 0, 292.13 kB (87.63 kB gzip).
+- 8.0.1 negative proof -> `UnsupportedToolchain`, uvicorn exit 3, `Application startup failed. Exiting.`
+
+risk:
+
+- A nightly (`N-…`) cannot be ordered against the floor, so it is allowed; an old nightly would pass the gate.
+- A *missing* binary still starts the app and reports 503 through E1; covering it at startup would require amending the two frozen acceptance tests, which this task did not do.
+- The version probe costs one subprocess per binary per process (cached). On a deliberately sleeping `ffmpeg` stub the probe waits its 5 s timeout before classifying the version as unknown, which is why `test_ac01_ac07_decode_timeout_422` remains green but ~5 s heavier.
+- `backend/tests/unit/test_transcription_service.py::test_abandon_current_job_writes_nothing_and_worker_continues` is flaky on this box (two earlier full-suite runs failed on it, ~33 s each; a rerun passed in 51 s total). It also fails at `5735cee` with its own test file, so it predates this task; not fixed here.
+
+commit: `Task 57 (toolchain floor): require FFmpeg 9.1 and refuse to start below it`

@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 
-from app import db, seed
+from app import audio_validation, db, seed
 from app.api.clips import router as clips_router
 from app.api.follows import router as follows_router
 from app.api.interactions import comments_router, likes_router
@@ -83,7 +83,8 @@ def _document_contract_exceptions(app: FastAPI) -> None:
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """S-11: recover and start the transcription worker (only when enabled); stop it on shutdown."""
+    """Refuse to serve without the required FFmpeg floor, then run the transcription worker (S-11)."""
+    audio_validation.assert_supported_toolchain()
     service: TranscriptionService = app.state.transcription
     service.start()
     try:
