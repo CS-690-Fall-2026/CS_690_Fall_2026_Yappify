@@ -228,6 +228,23 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await synthCard.getByRole("button", { name: "View likes" }).click();
     await expect(synthCard.locator(".likers-panel")).toContainText("@listener_b");
 
+    // Unlike is idempotent: the open panel drops the viewer, and a second like restores one row.
+    await synthCard.getByRole("button", { name: /^Liked / }).click();
+    await expect(synthCard.getByRole("button", { name: /^Like / })).toHaveAccessibleName(/0 likes/);
+    await expect(synthCard.getByTestId("like-count")).toHaveText("0");
+    await expect(synthCard.locator(".likers-panel")).not.toContainText("@listener_b");
+    await synthCard.getByRole("button", { name: /^Like / }).click();
+    await expect(synthCard.getByRole("button", { name: /^Liked / })).toHaveAccessibleName(/1 like/);
+    await expect(synthCard.getByTestId("like-count")).toHaveText("1");
+
+    // The server owns the like: a reload renders the same state from the feed payload.
+    await page.reload();
+    const reloadedSynth = page.locator("article.clip-card", { hasText: "Morning Synth Jam" });
+    await expect(reloadedSynth.getByRole("button", { name: /^Liked / })).toHaveAccessibleName(
+      /1 like/,
+    );
+    await expect(reloadedSynth.getByTestId("like-count")).toHaveText("1");
+
     // Collapsible transcript
     await expect(synthCard.getByText("This is the spoken transcript for Morning Synth Jam.")).toHaveCount(0);
     await synthCard.getByRole("button", { name: /Transcript/i }).click();
@@ -300,6 +317,186 @@ test.describe("New Yappify UI end-to-end flows", () => {
       await page.mouse.up();
     }
     await expect(page.getByRole("heading", { name: "Midnight Drum Loop" })).toBeVisible();
+  });
+
+  test("swipe player keeps the like state through unlike, next, and previous", async ({
+    page,
+    request,
+  }) => {
+    const owner = await (
+      await request.post("/api/users", { data: { username: "swipe_owner" } })
+    ).json();
+    for (const title of ["Swipe Deck One", "Swipe Deck Two"]) {
+      const published = await request.post("/api/clips", {
+        headers: { "X-User-Id": String(owner.id) },
+        multipart: {
+          title,
+          file: { name: `${title}.wav`, mimeType: "audio/wav", buffer: makeWav(2) },
+        },
+      });
+      expect(published.status()).toBe(201);
+    }
+
+    await registerViaUi(page, "swipe_listener", "Swipe Listener");
+    await page
+      .getByRole("navigation", { name: "Primary navigation" })
+      .getByRole("button", { name: "Feed", exact: true })
+      .click();
+    await page.getByRole("tab", { name: "Swipe" }).click();
+
+    const player = page.getByRole("region", { name: /^Swipeable player:/ });
+    await expect(player).toBeVisible();
+    // The symbol is decorative; the state is the label word plus aria-pressed.
+    const likeButton = player.getByRole("button", { name: /Like \(\d+\)$/ });
+    const countOf = async (button: typeof likeButton) => {
+      const text = (await button.innerText()).match(/\((\d+)\)$/);
+      expect(text, `no like count in "${await button.innerText()}"`).toBeTruthy();
+      return Number(text![1]);
+    };
+
+    await expect(likeButton).toHaveAttribute("aria-pressed", "false");
+    const initialCount = await countOf(likeButton);
+
+    // A like must survive leaving the clip and coming back: the deck renders the clip entry,
+    // so a stale fetched payload cannot resurrect an older state.
+    await likeButton.click();
+    const likedButton = player.getByRole("button", { name: /Liked \(\d+\)$/ });
+    await expect(likedButton).toHaveAttribute("aria-pressed", "true");
+    await expect(likedButton).toContainText(`(${initialCount + 1})`);
+
+    await player.getByRole("button", { name: /Skip/ }).click();
+    await expect(page.getByRole("heading", { name: "Swipe Deck One" })).toBeVisible();
+    await player.getByRole("button", { name: /Previous/ }).click();
+    await expect(page.getByRole("heading", { name: "Swipe Deck Two" })).toBeVisible();
+    const returnedLiked = player.getByRole("button", { name: /Liked \(\d+\)$/ });
+    await expect(returnedLiked).toHaveAttribute("aria-pressed", "true");
+    await expect(returnedLiked).toContainText(`(${initialCount + 1})`);
+
+    // And a removed like must stay removed across the same trip.
+    await returnedLiked.click();
+    const unlikedButton = player.getByRole("button", { name: /Like \(\d+\)$/ });
+    await expect(unlikedButton).toHaveAttribute("aria-pressed", "false");
+    await expect(unlikedButton).toContainText(`(${initialCount})`);
+
+    await player.getByRole("button", { name: /Skip/ }).click();
+    await expect(page.getByRole("heading", { name: "Swipe Deck One" })).toBeVisible();
+    await player.getByRole("button", { name: /Previous/ }).click();
+    await expect(page.getByRole("heading", { name: "Swipe Deck Two" })).toBeVisible();
+
+    const backButton = player.getByRole("button", { name: /Like \(\d+\)$/ });
+    await expect(backButton).toHaveAttribute("aria-pressed", "false");
+    await expect(backButton).toContainText(`(${initialCount})`);
+  });
+
+  test("like faults leave the control unchanged and the like retries exactly once", async ({
+    page,
+    request,
+  }) => {
+    const owner = await (
+      await request.post("/api/users", { data: { username: "fault_owner" } })
+    ).json();
+    for (const title of ["Fault Put Clip", "Fault Delete Clip", "Fault Retry Clip"]) {
+      const published = await request.post("/api/clips", {
+        headers: { "X-User-Id": String(owner.id) },
+        multipart: {
+          title,
+          file: { name: `${title}.wav`, mimeType: "audio/wav", buffer: makeWav(2) },
+        },
+      });
+      expect(published.status()).toBe(201);
+    }
+
+    await registerViaUi(page, "fault_listener", "Fault Listener");
+    await page
+      .getByRole("navigation", { name: "Primary navigation" })
+      .getByRole("button", { name: "Feed", exact: true })
+      .click();
+
+    const card = (title: string) => page.locator("article.clip-card", { hasText: title });
+
+    // 1. PUT fails with STORAGE_FAILED: a definitive rejection is not retried, the button stays in
+    // its pre-click state, and an error shows.
+    let rejectedAttempts = 0;
+    await page.route("**/api/clips/*/likes", async (route) => {
+      if (route.request().method() === "PUT") {
+        rejectedAttempts += 1;
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: { code: "STORAGE_FAILED", message: "Storage failed.", details: null },
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    const putCard = card("Fault Put Clip");
+    const putLike = putCard.getByRole("button", { name: /^Like / });
+    await expect(putLike).toHaveAccessibleName(/0 likes/);
+    await putLike.click();
+    await expect(page.getByRole("alert").last()).toBeVisible();
+    await expect(putCard.getByRole("button", { name: /^Like / })).toHaveAccessibleName(/0 likes/);
+    await expect(putCard.getByTestId("like-count")).toHaveText("0");
+    expect(rejectedAttempts, "a 5xx is a definitive rejection, not an unknown outcome").toBe(1);
+    await page.unroute("**/api/clips/*/likes");
+
+    // 2. DELETE fails with CLIP_NOT_FOUND after a successful like: the like stays Liked.
+    const deleteCard = card("Fault Delete Clip");
+    await deleteCard.getByRole("button", { name: /^Like / }).click();
+    await expect(deleteCard.getByRole("button", { name: /^Liked / })).toHaveAccessibleName(
+      /1 like/,
+    );
+
+    await page.route("**/api/clips/*/likes", async (route) => {
+      if (route.request().method() === "DELETE") {
+        await route.fulfill({
+          status: 404,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: { code: "CLIP_NOT_FOUND", message: "Clip not found.", details: null },
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    const beforeAlerts = await page.getByRole("alert").count();
+    await deleteCard.getByRole("button", { name: /^Liked / }).click();
+    await expect
+      .poll(async () => page.getByRole("alert").count())
+      .toBeGreaterThan(beforeAlerts);
+    await expect(deleteCard.getByRole("button", { name: /^Liked / })).toHaveAccessibleName(
+      /1 like/,
+    );
+    await expect(deleteCard.getByTestId("like-count")).toHaveText("1");
+    await page.unroute("**/api/clips/*/likes");
+
+    // 3. The first PUT is lost to the network, the client retries once, and the like lands once.
+    let putAttempts = 0;
+    await page.route("**/api/clips/*/likes", async (route) => {
+      if (route.request().method() !== "PUT") {
+        await route.continue();
+        return;
+      }
+      putAttempts += 1;
+      if (putAttempts === 1) {
+        await route.abort("failed");
+        return;
+      }
+      await route.continue();
+    });
+
+    const retryCard = card("Fault Retry Clip");
+    await retryCard.getByRole("button", { name: /^Like / }).click();
+    await expect(retryCard.getByRole("button", { name: /^Liked / })).toHaveAccessibleName(
+      /1 like/,
+    );
+    await expect(retryCard.getByTestId("like-count")).toHaveText("1");
+    expect(putAttempts, "the client retries a lost PUT exactly once").toBe(2);
+    await page.unroute("**/api/clips/*/likes");
   });
 
   // Invariant A: the box sits on the same row as the first line of its label.

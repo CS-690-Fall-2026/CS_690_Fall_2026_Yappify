@@ -38,6 +38,9 @@ EXPECTED_RESPONSES: dict[tuple[str, str], set[str]] = {
     ("post", "/api/recordings"): {"201", "400", "413", "415", "422", "500", "503"},
     ("get", "/api/recordings/current"): {"200", "404", "500"},
     ("get", "/api/clips/{clipId}/audio"): {"200", "206", "404", "500"},
+    # Idempotent like sub-resource (docs/backend-design.md §11, amended 2026-12-11).
+    ("put", "/api/clips/{clipId}/likes"): {"200", "201", "401", "404", "500"},
+    ("delete", "/api/clips/{clipId}/likes"): {"200", "401", "404", "500"},
     # S-11 (docs/design/S-11-api-contract-proposal.md §5)
     ("get", "/api/clips/{clipId}/transcription"): {"200", "401", "404", "500"},
     ("post", "/api/clips/{clipId}/transcription"): {"202", "401", "403", "404", "409", "500", "503"},
@@ -67,6 +70,22 @@ def test_served_schema_has_every_contract_operation(schema: dict[str, object]) -
 
     # E8 must not advertise the unreachable generic 422 (design §5, clipId note).
     assert "422" not in paths["/api/clips/{clipId}/audio"]["get"]["responses"]
+
+    # POST on the like sub-resource is removed; PUT/DELETE are the only mutations.
+    assert "post" not in paths["/api/clips/{clipId}/likes"], (
+        "POST /api/clips/{clipId}/likes was removed in the idempotent like amendment"
+    )
+
+
+def test_like_operations_have_exactly_their_contracted_statuses(schema: dict[str, object]) -> None:
+    """The like sub-resource must not re-advertise 409 or the unreachable 422 (§11)."""
+    for method in ("put", "delete"):
+        documented = set(
+            schema["paths"]["/api/clips/{clipId}/likes"][method]["responses"]  # type: ignore[index]
+        )
+        assert documented == EXPECTED_RESPONSES[(method, "/api/clips/{clipId}/likes")], (
+            f"{method.upper()} /api/clips/{{clipId}}/likes: {documented}"
+        )
 
 
 @pytest.mark.parametrize(("method", "path", "statuses"), [

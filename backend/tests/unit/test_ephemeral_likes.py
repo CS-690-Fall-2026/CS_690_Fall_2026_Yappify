@@ -81,14 +81,14 @@ def test_ephemeral_user_id_defaults_to_the_nil_uuid_and_accepts_only_uuids(
             config.get_ephemeral_user_id()
 
 
-def test_create_like_refuses_the_ephemeral_owner(client: TestClient) -> None:
+def test_ensure_like_refuses_the_ephemeral_owner(client: TestClient) -> None:
     owner_id = _new_user(client, "range_owner")
     clip_id = _publish(client, owner_id, "Ephemeral target")
     numeric_clip_id = db.parse_clip_id(clip_id)
     assert numeric_clip_id is not None
 
     with pytest.raises(ApiError) as error:
-        db.create_like(
+        db.ensure_like(
             client.app.state.db_path,
             user_id=config.get_ephemeral_user_id(),
             clip_id=numeric_clip_id,

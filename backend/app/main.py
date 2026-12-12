@@ -72,6 +72,10 @@ def _document_contract_exceptions(app: FastAPI) -> None:
         for method in ("get", "post"):
             responses = paths.get("/api/clips/{clipId}/transcription", {}).get(method, {}).get("responses", {})
             responses.pop("422", None)
+        # Same rule for the idempotent like sub-resource (§11, "Idempotent like state").
+        for method in ("put", "delete"):
+            responses = paths.get("/api/clips/{clipId}/likes", {}).get(method, {}).get("responses", {})
+            responses.pop("422", None)
         return schema
 
     app.openapi = openapi_without_unreachable_422  # type: ignore[method-assign]

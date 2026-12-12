@@ -452,6 +452,27 @@
         "title": "LikeResponse",
         "type": "object"
       },
+      "LikeStateResponse": {
+        "additionalProperties": false,
+        "description": "Committed like state after an idempotent PUT or DELETE on the like sub-resource.",
+        "properties": {
+          "likeCount": {
+            "minimum": 0.0,
+            "title": "Likecount",
+            "type": "integer"
+          },
+          "likedByMe": {
+            "title": "Likedbyme",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "likedByMe",
+          "likeCount"
+        ],
+        "title": "LikeStateResponse",
+        "type": "object"
+      },
       "PaginatedResponse_ClipResponse_": {
         "additionalProperties": false,
         "properties": {
@@ -1820,8 +1841,8 @@
     },
     "/api/clips/{clipId}/likes": {
       "delete": {
-        "description": "Remove the authenticated user's like from a clip.",
-        "operationId": "unlike_clip_api_clips__clipId__likes_delete",
+        "description": "Ensure the authenticated user's like on a clip does not exist (idempotent).",
+        "operationId": "unset_clip_like_api_clips__clipId__likes_delete",
         "parameters": [
           {
             "description": "Clip identifier (clip-<id>).",
@@ -1854,7 +1875,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeStateResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "401": {
@@ -1875,17 +1903,7 @@
                 }
               }
             },
-            "description": "Clip or like not found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Clip not found"
           },
           "500": {
             "content": {
@@ -1898,7 +1916,7 @@
             "description": "Storage or internal error"
           }
         },
-        "summary": "Unlike Clip",
+        "summary": "Unset Clip Like",
         "tags": [
           "likes"
         ]
@@ -1993,9 +2011,9 @@
           "likes"
         ]
       },
-      "post": {
-        "description": "Like a clip as the authenticated user.",
-        "operationId": "like_clip_api_clips__clipId__likes_post",
+      "put": {
+        "description": "Ensure the authenticated user's like on a clip exists (idempotent).",
+        "operationId": "set_clip_like_api_clips__clipId__likes_put",
         "parameters": [
           {
             "description": "Clip identifier (clip-<id>).",
@@ -2028,15 +2046,25 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeStateResponse"
+                }
+              }
+            },
+            "description": "The caller already liked this clip"
+          },
           "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LikeResponse"
+                  "$ref": "#/components/schemas/LikeStateResponse"
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "The like was created"
           },
           "401": {
             "content": {
@@ -2058,26 +2086,6 @@
             },
             "description": "Clip not found"
           },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "User already liked this clip"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
           "500": {
             "content": {
               "application/json": {
@@ -2089,7 +2097,7 @@
             "description": "Storage or internal error"
           }
         },
-        "summary": "Like Clip",
+        "summary": "Set Clip Like",
         "tags": [
           "likes"
         ]

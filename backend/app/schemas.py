@@ -253,6 +253,13 @@ class LikeResponse(CamelModel):
     created_at: datetime
 
 
+class LikeStateResponse(CamelModel):
+    """Committed like state after an idempotent PUT or DELETE on the like sub-resource."""
+
+    liked_by_me: bool
+    like_count: int = Field(ge=0)
+
+
 class LikeImportRequest(CamelModel):
     """Request body for importing client-held likes after sign-in."""
 

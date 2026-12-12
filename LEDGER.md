@@ -3129,3 +3129,49 @@ risk:
 - Cleared by the same change: an armed delete confirmation no longer survives sign-out.
 
 commit: `Task 53: sync the account form with the signed-in user`.
+
+## Entry 116
+
+task: `Task 54 (like toggle): make the like control an idempotent, server-owned toggle`
+ac: no numbered AC; supports the feed/likes UX the README describes and contract §11
+
+artifact:
+
+- `docs/backend-design.md` §11 "Idempotent like state (2026-12-11)": `PUT /api/clips/{clipId}/likes` ensures the caller's like (`201` created, `200` existed) and `DELETE` ensures it is absent (`200` either way); both return `{likedByMe, likeCount}`, with the count read inside the same `BEGIN IMMEDIATE` transaction. `POST` is removed (`405`); the only errors on the path are `401`, `404 CLIP_NOT_FOUND`, `500`. The "Added resources" verb list was updated in the same edit.
+- `docs/adr/0004-idempotent-like-state.md` (new): the toggle defect, three options (client reconciliation / idempotent verbs + state body / keep `POST` as an alias), the decision, and its consequences. Authorisation recorded as the operator on 2026-12-11; the team's blanket approval was relayed by the operator, with no teammate reviewing the text directly.
+- `backend/app/db.py`: `create_like` replaced by `ensure_like` → `(LikeRecord, like_count, created)`, and `delete_like_by_user_clip` → the remaining count with no `LIKE_NOT_FOUND`. Shared `_require_published_clip` and `_clip_like_count`; both mutations count after the write and before `COMMIT`.
+- `backend/app/api/interactions.py`: `PUT` (201/200) and `DELETE` (200) returning `LikeStateResponse` (new in `backend/app/schemas.py`); the POST route is gone.
+- `backend/app/main.py`: the framework-generated `422` is stripped from both new operations, matching the E8/S-11 treatment (a malformed clip id is already `404`).
+- `frontend/src/data/api.ts`: `setClipLike(clipId, liked, userId)` issues `PUT`/`DELETE` and retries once only after `OutcomeUnknownError`. The request-time viewer header now falls back to the stored session id, so a reload's first feed request is not sent anonymously; a `401` caused by a stale stored id is retried once anonymously.
+- `frontend/src/auth/session.ts` (new): the auth storage key plus `readStoredUserId`/`writeStoredUserId`, extracted from `AuthContext`.
+- `frontend/src/components/ClipCard.tsx`: renders the returned `{likedByMe, likeCount}` (no arithmetic, no 409/404 branches) and refreshes an open likers panel after a change.
+- `frontend/src/components/SwipeFeedPlayer.tsx`: likes derive from the `clips` entry, which the response patches, with an in-flight guard; the audio effect now keys on clip id/URL so liking no longer stops playback, resets the clock, or closes the transcript/comments panel.
+- `docs/openapi.json` regenerated; `backend/app/config.py` comments follow the renamed guard.
+
+prompts: the user's issue report ("clicking the like button again should do the reverse"), "The team is automatically approving me… I would like to do the senior engineer resolutions", "POST can be removed but please make sure all documentation and everything is cohesive after. Additionally record any new decisions we have made and do a review pass when you're done," and "You have my go."
+
+review:
+
+- Red-first (test agent, before implementation): 6 backend failures — `405 == 401` on `PUT`, missing `db.ensure_like` in two files, `PUT /api/clips/{clipId}/likes missing from OpenAPI`, `KeyError: 'put'`, and DELETE's documented set missing `200`; 2 frontend failures — the likers panel still listed the viewer after an unlike and the injected `PUT` fault never fired because the client still sent `POST`.
+- Reviewer findings, all fixed: (P2) patching the clip object on like restarted playback and re-downloaded audio — the audio effect now keys on the clip id/URL; (P2) a stale stored viewer id turned the first load into a hard `401` — that request is retried once anonymously; (P3) the fault test did not pin "retry only on an unknown outcome" — the `500` case now counts attempts and requires exactly 1; (P3) the OpenAPI status pin was a subset check — a new test requires the exact documented set for both like operations, so a re-added `409`/`422` fails.
+- The full frontend suite then caught a regression of my own: the header-fallback refactor stopped injecting the authenticated viewer id, so a post-login feed fetch omitted `X-User-Id` and rendered a server-owned like as unliked. Injection restored; the `ephemeral-likes` integration is green again.
+
+checks:
+
+- `cd frontend && npm test` -> 42 passed (2.3m).
+- `cd frontend && npm run build` -> exit 0, 292.24 kB (87.66 kB gzip).
+- `cd backend && .venv/bin/python -m pytest` -> 159 passed, 10 skipped, 1 failed: `test_transcription_service.py::test_abandon_current_job_writes_nothing_and_worker_continues`. The same failure reproduces on a clean `HEAD` worktree (2/2, `git worktree add`), so it is pre-existing and unrelated to this change; it also fails `tests/test_coverage_threshold.py` because that test re-runs the suite.
+- `cd backend && .venv/bin/python -m pytest -q --deselect tests/unit/test_transcription_service.py::test_abandon_current_job_writes_nothing_and_worker_continues --deselect tests/test_coverage_threshold.py` -> 158 passed, 10 skipped.
+- `backend/.venv/bin/python -m pytest --cov=app --cov-report=term` with the same deselect -> 94% (2494 statements, 149 missed).
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed.
+- `docs/openapi.json`: `put` = 200, 201, 401, 404, 500; `delete` = 200, 401, 404, 500; no `post`.
+
+risk:
+
+- The returned `likeCount` is a commit-time snapshot; another reader's like arriving afterwards is picked up on the next feed fetch, not pushed into an open card.
+- Removing `POST` breaks any caller outside this repository; there are none (`likeClip`/`unlikeClip` had exactly two call sites).
+- `DELETE /api/likes/{likeId}` stays non-idempotent (`404` for a missing id) by design: it addresses a row, not a desired state.
+- The stored-id header fallback is load-bearing for reload correctness (`ClipCard`'s viewer-change read happens before `AuthContext` publishes the viewer id) and is covered only indirectly by the reload assertion in the integration suite.
+- Pre-existing transcription failure above is not fixed here; while it fires, the backend coverage gate cannot pass on this machine.
+
+commit: `Task 54 (like toggle): make the like control an idempotent, server-owned toggle`.

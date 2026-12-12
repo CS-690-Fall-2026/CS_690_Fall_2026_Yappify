@@ -21,6 +21,7 @@ from app.schemas import (
     LikeImportRequest,
     LikeImportResponse,
     LikeResponse,
+    LikeStateResponse,
     PaginatedResponse,
 )
 
@@ -177,34 +178,33 @@ def delete_comment_by_id(
 # Likes
 # ---------------------------------------------------------------------------
 
-@likes_router.post(
+@likes_router.put(
     "/clips/{clipId}/likes",
-    status_code=201,
-    response_model=LikeResponse,
+    response_model=LikeStateResponse,
     responses={
+        200: {"model": LikeStateResponse, "description": "The caller already liked this clip"},
+        201: {"model": LikeStateResponse, "description": "The like was created"},
         401: {"model": ErrorResponse, "description": "Missing or invalid X-User-Id header"},
         404: {"model": ErrorResponse, "description": "Clip not found"},
-        409: {"model": ErrorResponse, "description": "User already liked this clip"},
         500: {"model": ErrorResponse, "description": "Storage or internal error"},
     },
 )
-def like_clip(
+def set_clip_like(
     request: Request,
     clipId: str = PathParam(..., description="Clip identifier (clip-<id>)."),
     current_user: UserRecord = Depends(require_current_user),
 ) -> JSONResponse:
-    """Like a clip as the authenticated user."""
+    """Ensure the authenticated user's like on a clip exists (idempotent)."""
     numeric_clip_id = _parse_clip_id_or_404(clipId)
-    record = db.create_like(
+    _, like_count, created = db.ensure_like(
         request.app.state.db_path,
         user_id=current_user.id,
         clip_id=numeric_clip_id,
     )
-    payload = _like_to_response(record)
+    payload = LikeStateResponse(liked_by_me=True, like_count=like_count)
     return JSONResponse(
-        status_code=201,
+        status_code=201 if created else 200,
         content=payload.model_dump(mode="json", by_alias=True),
-        headers={"Location": f"/api/likes/{record.id}"},
     )
 
 
@@ -292,26 +292,26 @@ def delete_like_by_id(
 
 @likes_router.delete(
     "/clips/{clipId}/likes",
-    status_code=204,
+    response_model=LikeStateResponse,
     responses={
         401: {"model": ErrorResponse, "description": "Missing or invalid X-User-Id header"},
-        404: {"model": ErrorResponse, "description": "Clip or like not found"},
+        404: {"model": ErrorResponse, "description": "Clip not found"},
         500: {"model": ErrorResponse, "description": "Storage or internal error"},
     },
 )
-def unlike_clip(
+def unset_clip_like(
     request: Request,
     clipId: str = PathParam(..., description="Clip identifier (clip-<id>)."),
     current_user: UserRecord = Depends(require_current_user),
-) -> Response:
-    """Remove the authenticated user's like from a clip."""
+) -> LikeStateResponse:
+    """Ensure the authenticated user's like on a clip does not exist (idempotent)."""
     numeric_clip_id = _parse_clip_id_or_404(clipId)
-    db.delete_like_by_user_clip(
+    like_count = db.delete_like_by_user_clip(
         request.app.state.db_path,
         user_id=current_user.id,
         clip_id=numeric_clip_id,
     )
-    return Response(status_code=204)
+    return LikeStateResponse(liked_by_me=False, like_count=like_count)
 
 
 @likes_router.post(

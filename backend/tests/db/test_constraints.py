@@ -427,8 +427,8 @@ def test_social_tables_constraints_and_cascades(initialized_db: Path) -> None:
         create_clip,
         create_comment,
         create_follow,
-        create_like,
         create_user,
+        ensure_like,
         get_user_by_username,
         list_clips,
     )
@@ -495,7 +495,7 @@ def test_social_tables_constraints_and_cascades(initialized_db: Path) -> None:
     follow = create_follow(initialized_db, follower_id=bob.id, followed_id=alice.id)
     assert follow.id >= 1
     create_comment(initialized_db, user_id=bob.id, clip_id=c1.id, text="Nice!")
-    create_like(initialized_db, user_id=bob.id, clip_id=c1.id)
+    ensure_like(initialized_db, user_id=bob.id, clip_id=c1.id)
 
     # Deleting user cascades clips, follows, comments, likes
     with closing(connect(initialized_db)) as conn:

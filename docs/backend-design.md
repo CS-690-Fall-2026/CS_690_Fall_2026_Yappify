@@ -499,8 +499,8 @@ as the historical record of the shipped v1 contract; they were not rewritten.
 - `POST/DELETE /api/users/{userId}/follow(s)`, follower/following lists.
 - `POST/GET /api/clips/{clipId}/comments`, `GET /api/users/{userId}/comments`,
   `DELETE /api/comments/{commentId}`.
-- `POST/GET /api/clips/{clipId}/likes`, `GET /api/users/{userId}/likes`,
-  `DELETE /api/clips/{clipId}/likes`, `DELETE /api/likes/{likeId}`.
+- `PUT/GET/DELETE /api/clips/{clipId}/likes` (idempotent since 2026-12-11; `POST` removed),
+  `GET /api/users/{userId}/likes`, `DELETE /api/likes/{likeId}`.
 - Published multi-clip uploads (`clips.source = 'clip'`, `status = 'published'`, `title` required,
   optional `description`/`transcript`): create, list (all or by user), get, delete.
 - List endpoints are paginated (`page`, `pageSize`, default and maximum limits) and return
@@ -540,7 +540,7 @@ free of orphan rows.
   ever own the sentinel.
 - `INV-L1`: the backend never stores a like owned by this id. Three independent barriers: the
   `X-User-Id` parser rejects the sentinel (`401`), `likes.user_id` has a foreign key to `users` so no
-  such row can exist, and `db.create_like` / `db.import_likes` refuse the id explicitly
+  such row can exist, and `db.ensure_like` / `db.import_likes` refuse the id explicitly
   (`403 FORBIDDEN`, "Ephemeral user ids cannot own stored likes.").
 
 **Client store**
@@ -563,7 +563,7 @@ free of orphan rows.
 
 **Test impact (auditable)**
 
-- New: `backend/tests/unit/test_ephemeral_likes.py` (config validation, `create_like` refusal,
+- New: `backend/tests/unit/test_ephemeral_likes.py` (config validation, `ensure_like` refusal,
   import idempotency, auth/malformed-body guards) and
   `frontend/tests/integration/ephemeral-likes.integration.spec.ts` (guest like, reload persistence,
   no backend write, conversion and purge on sign-in).
@@ -623,3 +623,45 @@ The contract now honours a **single** satisfiable range:
 - Ratified by the operator on 2026-12-11: "If it forces a noticeable degradation then we have good
   reason to change the contract. I would like for the player to reflect the real duration."
   Recorded in `LEDGER.md` Entry 96.
+
+### Idempotent like state (2026-12-11, supersedes the like verbs in "Added resources")
+
+`POST /api/clips/{clipId}/likes` is removed. The caller's like is a single sub-resource addressed
+by the authenticated user: `PUT` ensures it exists, `DELETE` ensures it does not. Both are
+idempotent and both return the resulting state, so a client never needs a second read and a
+repeated or retried request cannot produce a conflict.
+
+- `PUT /api/clips/{clipId}/likes` — `201` when a like row was created, `200` when it already
+  existed. Body: `{"likedByMe": true, "likeCount": <int>}`.
+- `DELETE /api/clips/{clipId}/likes` — `200` whether or not a row was removed. Body:
+  `{"likedByMe": false, "likeCount": <int>}`.
+- `likeCount` is `COUNT(*)` over `likes` for that clip, read inside the same `BEGIN IMMEDIATE`
+  transaction as the insert or delete, so the number describes the committed write instead of a
+  second read that another writer could interleave.
+- Errors for both: `401` missing, malformed, ephemeral or unknown `X-User-Id`; `404
+  CLIP_NOT_FOUND` when the clip does not exist or is not a published clip; `500 STORAGE_FAILED`.
+  `409 CONFLICT` and `404 LIKE_NOT_FOUND` no longer exist on this path.
+- Unchanged: `GET /api/clips/{clipId}/likes`, `GET /api/users/{userId}/likes`,
+  `DELETE /api/likes/{likeId}` (still `403`/`404` for another owner's like or a missing id),
+  `POST /api/likes/import`, the `likes` table, `UNIQUE (user_id, clip_id)` and `INV-L1`.
+
+Rationale: the like control is two-state, not a create/delete history. `POST` + `409` forced every
+caller to infer "already liked" from an error and to keep a second copy of the count; `DELETE` +
+`404` forced the same inference in reverse. Under the amended verbs the requested state *is* the
+request, so a double click, a stale card or a retry after an unknown outcome converges on the
+requested state, and the response is the single source of truth the UI renders.
+
+**Test impact (auditable)**
+
+- `backend/tests/unit/test_clips_comments_likes.py`: a duplicate like was `409`; it is now `200`
+  with one row. Unlike was `204` then `404`; it is now `200` twice, and a missing clip is the only
+  `404`. `POST` on the path is now `405`.
+- `backend/tests/db/test_constraints.py` and `backend/tests/unit/test_ephemeral_likes.py` call
+  `db.ensure_like` instead of the removed `db.create_like`; the `INV-L1` refusal is unchanged.
+- `backend/tests/unit/test_openapi_contract.py` pins the new operations and their status sets;
+  `docs/openapi.json` is regenerated.
+- No `tests/api/` or `frontend/tests/acceptance/` assertion changes: neither suite covers likes.
+- Ratified by the operator on 2026-12-11: "POST can be removed but please make sure all
+  documentation and everything is cohesive after." The team's blanket approval was relayed by the
+  operator ("The team is automatically approving me"); no teammate reviewed this text directly.
+  Recorded in `docs/adr/0004-idempotent-like-state.md` and `LEDGER.md`.

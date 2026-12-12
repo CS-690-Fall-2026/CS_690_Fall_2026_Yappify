@@ -16,6 +16,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from app import config  # noqa: E402
 from app.api import clips as clips_api  # noqa: E402
 from app.main import create_app  # noqa: E402
 
@@ -300,66 +301,107 @@ def test_comments_and_likes_lifecycle_and_ownership(client: TestClient) -> None:
     )
     assert client.get(f"/api/clips/{clip_id}/comments").json()["total"] == 1
 
-    # Likes: auth, duplicates, missing clip/user
-    assert client.post(f"/api/clips/{clip_id}/likes").status_code == 401
+    # Likes: the caller's like is an idempotent sub-resource (PUT ensures, DELETE ensures not).
+    likes_url = f"/api/clips/{clip_id}/likes"
+    for method in (client.put, client.delete):
+        assert method(likes_url).status_code == 401
+        assert method(likes_url, headers={"X-User-Id": "not-an-id"}).status_code == 401
+        assert (
+            method(
+                likes_url,
+                headers={"X-User-Id": config.get_ephemeral_user_id()},
+            ).status_code
+            == 401
+        ), "INV-L1: an ephemeral viewer can never own a stored like"
+        assert (
+            method(
+                likes_url,
+                headers={"X-User-Id": "00000000-0000-7000-8000-0000000000aa"},
+            ).status_code
+            == 401
+        )
+
+    for method in (client.put, client.delete):
+        missing = method("/api/clips/clip-9999/likes", headers={"X-User-Id": str(u1)})
+        assert missing.status_code == 404
+        assert missing.json()["error"]["code"] == "CLIP_NOT_FOUND"
+
+    # The old create-like verb is gone.
     assert (
-        client.post(
-            "/api/clips/clip-9999/likes", headers={"X-User-Id": str(u1)}
-        ).status_code
-        == 404
+        client.post(likes_url, headers={"X-User-Id": str(u1)}).status_code == 405
     )
+
     assert client.get("/api/clips/clip-9999/likes").status_code == 404
     assert client.get("/api/users/999/likes").status_code == 404
 
-    lk1 = client.post(f"/api/clips/{clip_id}/likes", headers={"X-User-Id": str(u1)})
+    # PUT creates the like (201) and returns the committed state.
+    lk1 = client.put(likes_url, headers={"X-User-Id": str(u1)})
     assert lk1.status_code == 201
-    assert (
-        client.post(f"/api/clips/{clip_id}/likes", headers={"X-User-Id": str(u1)}).status_code
-        == 409
-    )
-    lk2 = client.post(f"/api/clips/{clip_id}/likes", headers={"X-User-Id": str(u2)})
-    assert lk2.status_code == 201
+    assert lk1.json() == {"likedByMe": True, "likeCount": 1}
 
-    clip_likes = client.get(f"/api/clips/{clip_id}/likes", params={"page": 1, "pageSize": 1})
-    assert clip_likes.status_code == 200
-    assert clip_likes.json()["total"] == 2
-    assert clip_likes.json()["totalPages"] == 2
+    # Repeating PUT is a no-op (200), not a conflict, and cannot duplicate the row.
+    lk1_again = client.put(likes_url, headers={"X-User-Id": str(u1)})
+    assert lk1_again.status_code == 200
+    assert lk1_again.json() == {"likedByMe": True, "likeCount": 1}
+    assert client.get(likes_url).json()["total"] == 1
+
+    lk2 = client.put(likes_url, headers={"X-User-Id": str(u2)})
+    assert lk2.status_code == 201
+    assert lk2.json() == {"likedByMe": True, "likeCount": 2}
 
     u1_likes = client.get(f"/api/users/{u1}/likes")
     assert u1_likes.status_code == 200
     assert u1_likes.json()["total"] == 1
-    assert u1_likes.json()["items"][0]["id"] == lk1.json()["id"]
+    u1_like_id = u1_likes.json()["items"][0]["id"]
 
-    # Delete like by ID (owner-only) & by clip
-    lk2_id = lk2.json()["id"]
-    assert client.delete(f"/api/likes/{lk2_id}").status_code == 401
+    clip_likes = client.get(likes_url, params={"page": 1, "pageSize": 1})
+    assert clip_likes.status_code == 200
+    assert clip_likes.json()["total"] == 2
+    assert clip_likes.json()["totalPages"] == 2
+
+    # DELETE removes u1's like (200) and returns the resulting state; repeating it is a no-op.
+    unliked = client.delete(likes_url, headers={"X-User-Id": str(u1)})
+    assert unliked.status_code == 200
+    assert unliked.json() == {"likedByMe": False, "likeCount": 1}
+    unliked_again = client.delete(likes_url, headers={"X-User-Id": str(u1)})
+    assert unliked_again.status_code == 200
+    assert unliked_again.json() == {"likedByMe": False, "likeCount": 1}
+    assert client.get(likes_url).json()["total"] == 1
+    u2_likes = client.get(f"/api/users/{u2}/likes")
+    assert u2_likes.json()["total"] == 1, "u1 unliking must not touch u2's like"
+    u2_like_id = u2_likes.json()["items"][0]["id"]
+
+    # Liking again after an unlike creates a fresh row.
+    reliked = client.put(likes_url, headers={"X-User-Id": str(u1)})
+    assert reliked.status_code == 201
+    assert reliked.json() == {"likedByMe": True, "likeCount": 2}
+    relike_ids = [
+        like["id"] for like in client.get(f"/api/users/{u1}/likes").json()["items"]
+    ]
+    assert len(relike_ids) == 1
+    assert relike_ids[0] != u1_like_id
+
+    # Delete like by ID stays owner-only and non-idempotent.
+    assert client.delete(f"/api/likes/{u2_like_id}").status_code == 401
     assert (
-        client.delete(f"/api/likes/{lk2_id}", headers={"X-User-Id": str(u1)}).status_code
+        client.delete(f"/api/likes/{u2_like_id}", headers={"X-User-Id": str(u1)}).status_code
         == 403
     )
     assert (
         client.delete("/api/likes/99999", headers={"X-User-Id": str(u1)}).status_code == 404
     )
     assert (
-        client.delete(f"/api/likes/{lk2_id}", headers={"X-User-Id": str(u2)}).status_code
+        client.delete(f"/api/likes/{u2_like_id}", headers={"X-User-Id": str(u2)}).status_code
         == 204
     )
+    assert client.get(likes_url).json()["total"] == 1
 
-    assert (
-        client.delete(
-            "/api/clips/clip-9999/likes", headers={"X-User-Id": str(u1)}
-        ).status_code
-        == 404
-    )
-    assert (
-        client.delete(
-            f"/api/clips/{clip_id}/likes", headers={"X-User-Id": str(u1)}
-        ).status_code
-        == 204
-    )
-    assert (
-        client.delete(
-            f"/api/clips/{clip_id}/likes", headers={"X-User-Id": str(u1)}
-        ).status_code
-        == 404
-    )
+    # DELETE on the sub-resource drains the last like and stays 200.
+    assert client.delete(likes_url, headers={"X-User-Id": str(u1)}).json() == {
+        "likedByMe": False,
+        "likeCount": 0,
+    }
+    assert client.delete(likes_url, headers={"X-User-Id": str(u1)}).json() == {
+        "likedByMe": False,
+        "likeCount": 0,
+    }

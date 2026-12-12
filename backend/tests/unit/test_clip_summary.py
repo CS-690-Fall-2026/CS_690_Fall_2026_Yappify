@@ -56,7 +56,7 @@ def test_counts_and_viewer_flag_ship_with_the_clip(client: TestClient) -> None:
     clip = _publish(client, author)
     clip_id = clip["id"]
 
-    assert client.post(
+    assert client.put(
         f"/api/clips/{clip_id}/likes", headers={"X-User-Id": reader}
     ).status_code == 201
     assert client.post(
@@ -90,7 +90,7 @@ def test_single_clip_and_user_clips_report_the_same_summary(client: TestClient) 
     author = _user(client, "single_author")
     reader = _user(client, "single_reader")
     clip = _publish(client, author)
-    client.post(f"/api/clips/{clip['id']}/likes", headers={"X-User-Id": reader})
+    client.put(f"/api/clips/{clip['id']}/likes", headers={"X-User-Id": reader})
 
     one = client.get(
         f"/api/clips/{clip['id']}", headers={"X-User-Id": reader}

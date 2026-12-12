@@ -6,9 +6,8 @@ import {
   deleteClip,
   formatApiError,
   getClip,
-  likeClip,
   listClipLikes,
-  unlikeClip,
+  setClipLike,
   type ClipResponse,
   type LikeResponse,
 } from "../data/api";
@@ -74,6 +73,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
   const [likeState, setLikeState] = useState({ count: clip.likeCount, liked: clip.likedByMe });
   const [likesPreview, setLikesPreview] = useState<LikeResponse[]>([]);
   const [showLikers, setShowLikers] = useState(false);
+  const [likersVersion, setLikersVersion] = useState(0);
   const [commentsTotal, setCommentsTotal] = useState(clip.commentCount);
   const [showComments, setShowComments] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
@@ -137,7 +137,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [showLikers, clip.id, ensureUsersLoaded]);
+  }, [showLikers, clip.id, likersVersion, ensureUsersLoaded]);
 
   const handleToggleLike = async () => {
     if (!currentUser) {
@@ -151,15 +151,10 @@ export const ClipCard: React.FC<ClipCardProps> = ({
     }
     setBusyAction(true);
     try {
-      if (likedByMe) {
-        await unlikeClip(clip.id, currentUser.id);
-        showSuccess("Removed like.");
-        setLikeState((prev) => ({ count: Math.max(0, prev.count - 1), liked: false }));
-      } else {
-        await likeClip(clip.id, currentUser.id);
-        showSuccess(`Liked "${clip.title}".`);
-        setLikeState((prev) => ({ count: prev.count + 1, liked: true }));
-      }
+      const next = await setClipLike(clip.id, !likedByMe, currentUser.id);
+      setLikeState({ count: next.likeCount, liked: next.likedByMe });
+      showSuccess(next.likedByMe ? `Liked "${clip.title}".` : "Removed like.");
+      if (showLikers) setLikersVersion((version) => version + 1);
     } catch (err) {
       showError(formatApiError(err, "Could not update like."));
     } finally {

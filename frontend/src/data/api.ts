@@ -13,6 +13,7 @@
 //    committed before the connection failed, so callers must not report a
 //    definitive failure.
 
+import { readStoredUserId } from "../auth/session";
 import {
   DurationLimitError,
   FileSizeLimitError,
@@ -136,6 +137,12 @@ export interface LikeResponse {
   createdAt: string;
 }
 
+/** Committed like state returned by the idempotent PUT/DELETE like sub-resource. */
+export interface ClipLikeState {
+  likedByMe: boolean;
+  likeCount: number;
+}
+
 /** Standard paginated list response wrapper. */
 export interface PaginatedResponse<T> {
   items: T[];
@@ -218,12 +225,28 @@ export function setViewerId(userId: string | null): void {
  */
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
-  if (currentViewerId && !headers.has("X-User-Id")) {
-    headers.set("X-User-Id", currentViewerId);
+  // `AuthContext` keeps `currentViewerId` in step, but its restore effect runs after a child's
+  // first fetch, so a reload would otherwise send the first feed request anonymously. The stored
+  // id is the same value AuthContext is about to load.
+  const storedViewerId = currentViewerId === null ? readStoredUserId() : null;
+  const viewerId = currentViewerId ?? storedViewerId;
+  const injectedFromStorage = storedViewerId !== null && !headers.has("X-User-Id");
+  if (viewerId && !headers.has("X-User-Id")) {
+    headers.set("X-User-Id", viewerId);
   }
   let response: Response;
   try {
     response = await fetch(path, { cache: "no-store", ...init, headers });
+    if (response.status === 401 && injectedFromStorage) {
+      // The stored id is stale (account deleted on another device, or a recreated database).
+      // AuthContext clears it when its restore fails; retry this read anonymously so the page
+      // still renders instead of failing before that lands.
+      response = await fetch(path, {
+        cache: "no-store",
+        ...init,
+        headers: new Headers(init?.headers),
+      });
+    }
   } catch {
     throw new OutcomeUnknownError();
   }
@@ -556,12 +579,25 @@ export async function listUserLikes(
   );
 }
 
-/** Like a clip (POST /api/clips/{clipId}/likes). */
-export async function likeClip(clipId: string, authUserId: string): Promise<LikeResponse> {
-  return apiJson<LikeResponse>(`/api/clips/${encodeURIComponent(clipId)}/likes`, {
-    method: "POST",
-    headers: authHeaders(authUserId),
-  });
+/**
+ * Set the signed-in viewer's like on a clip (PUT ensures, DELETE ensures not).
+ *
+ * Both verbs are idempotent and return the committed state, so one retry after an
+ * unknown outcome cannot double-count a like or surface a conflict.
+ */
+export async function setClipLike(
+  clipId: string,
+  liked: boolean,
+  authUserId: string,
+): Promise<ClipLikeState> {
+  const path = `/api/clips/${encodeURIComponent(clipId)}/likes`;
+  const init: RequestInit = { method: liked ? "PUT" : "DELETE", headers: authHeaders(authUserId) };
+  try {
+    return await apiJson<ClipLikeState>(path, init);
+  } catch (err) {
+    if (!(err instanceof OutcomeUnknownError)) throw err;
+    return apiJson<ClipLikeState>(path, init);
+  }
 }
 
 /** Import client-held (ephemeral) likes for the signed-in user (POST /api/likes/import). */
@@ -579,13 +615,6 @@ export async function importLikes(
   });
 }
 
-/** Remove the authenticated user's like from a clip (DELETE /api/clips/{clipId}/likes). */
-export async function unlikeClip(clipId: string, authUserId: string): Promise<void> {
-  await apiFetch(`/api/clips/${encodeURIComponent(clipId)}/likes`, {
-    method: "DELETE",
-    headers: authHeaders(authUserId),
-  });
-}
 
 // ---------------------------------------------------------------------------
 // S-11 automatic transcription (docs/design/S-11-api-contract-proposal.md)

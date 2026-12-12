@@ -1755,46 +1755,63 @@ def _reject_ephemeral_like_owner(user_id: str) -> None:
         )
 
 
-def create_like(
+def _require_published_clip(conn: sqlite3.Connection, clip_id: int) -> None:
+    """Reject a clip id that is not a published clip (contract v2, likes sub-resource)."""
+    row = conn.execute(
+        "SELECT 1 FROM clips WHERE id = ? AND source = 'clip'", (clip_id,)
+    ).fetchone()
+    if row is None:
+        raise ApiError("CLIP_NOT_FOUND", 404)
+
+
+def _clip_like_count(conn: sqlite3.Connection, clip_id: int) -> int:
+    """Count committed likes for a clip; callers run it inside the write transaction."""
+    row = conn.execute(
+        "SELECT COUNT(*) FROM likes WHERE clip_id = ?", (clip_id,)
+    ).fetchone()
+    return int(row[0])
+
+
+def ensure_like(
     db_path: Path,
     *,
     user_id: str,
     clip_id: int,
-) -> LikeRecord:
-    """Like a clip on behalf of user_id."""
+) -> tuple[LikeRecord, int, bool]:
+    """Ensure user_id has a like on clip_id (idempotent PUT).
+
+    Returns the like row, the committed like count for the clip, and whether a row was
+    created. Repeating the call cannot duplicate a like: the unique `(user_id, clip_id)`
+    index backs the existence check, and the count is read inside the same transaction.
+    """
     _reject_ephemeral_like_owner(user_id)
-    created_at = _utc_now_iso()
     with _open_connection(db_path) as conn:
         conn.execute("BEGIN IMMEDIATE;")
         try:
-            clip_row = conn.execute(
-                "SELECT 1 FROM clips WHERE id = ? AND source = 'clip'", (clip_id,)
-            ).fetchone()
-            if clip_row is None:
-                raise ApiError("CLIP_NOT_FOUND", 404)
-
-            existing = conn.execute(
-                "SELECT 1 FROM likes WHERE user_id = ? AND clip_id = ?",
+            _require_published_clip(conn, clip_id)
+            row = conn.execute(
+                "SELECT id, user_id, clip_id, created_at FROM likes"
+                " WHERE user_id = ? AND clip_id = ?",
                 (user_id, clip_id),
             ).fetchone()
-            if existing is not None:
-                raise ApiError("CONFLICT", 409, message="Clip already liked by this user.")
-
-            cursor = conn.execute(
-                "INSERT INTO likes (user_id, clip_id, created_at) VALUES (?, ?, ?)",
-                (user_id, clip_id, created_at),
-            )
-            new_id = cursor.lastrowid
-            if new_id is None:
-                raise ApiError("STORAGE_FAILED", 500)
-            row = conn.execute(
-                "SELECT id, user_id, clip_id, created_at FROM likes WHERE id = ?",
-                (new_id,),
-            ).fetchone()
-            if row is None:
-                raise ApiError("STORAGE_FAILED", 500)
+            created = row is None
+            if created:
+                cursor = conn.execute(
+                    "INSERT INTO likes (user_id, clip_id, created_at) VALUES (?, ?, ?)",
+                    (user_id, clip_id, _utc_now_iso()),
+                )
+                new_id = cursor.lastrowid
+                if new_id is None:
+                    raise ApiError("STORAGE_FAILED", 500)
+                row = conn.execute(
+                    "SELECT id, user_id, clip_id, created_at FROM likes WHERE id = ?",
+                    (new_id,),
+                ).fetchone()
+                if row is None:
+                    raise ApiError("STORAGE_FAILED", 500)
+            like_count = _clip_like_count(conn, clip_id)
             conn.execute("COMMIT;")
-            return _row_to_like_record(row)
+            return _row_to_like_record(row), like_count, created
         except Exception:
             _rollback_quietly(conn)
             raise
@@ -1950,23 +1967,23 @@ def delete_like_by_user_clip(
     *,
     user_id: str,
     clip_id: int,
-) -> None:
-    """Delete the current user's like on a specific clip."""
+) -> int:
+    """Ensure the current user has no like on a clip (idempotent DELETE).
+
+    Returns the committed like count for the clip. Removing an absent like is a no-op,
+    not an error; only a missing clip is rejected.
+    """
     with _open_connection(db_path) as conn:
         conn.execute("BEGIN IMMEDIATE;")
         try:
-            clip_row = conn.execute(
-                "SELECT 1 FROM clips WHERE id = ? AND source = 'clip'", (clip_id,)
-            ).fetchone()
-            if clip_row is None:
-                raise ApiError("CLIP_NOT_FOUND", 404)
-            cursor = conn.execute(
+            _require_published_clip(conn, clip_id)
+            conn.execute(
                 "DELETE FROM likes WHERE user_id = ? AND clip_id = ?",
                 (user_id, clip_id),
             )
-            if cursor.rowcount == 0:
-                raise ApiError("LIKE_NOT_FOUND", 404)
+            like_count = _clip_like_count(conn, clip_id)
             conn.execute("COMMIT;")
+            return like_count
         except Exception:
             _rollback_quietly(conn)
             raise

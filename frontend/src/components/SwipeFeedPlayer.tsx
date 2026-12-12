@@ -5,9 +5,8 @@ import { useEphemeralLikes } from "../context/EphemeralLikesContext";
 import {
   fetchAudioBlob,
   formatApiError,
-  likeClip,
   listClips,
-  unlikeClip,
+  setClipLike,
   type ClipResponse,
 } from "../data/api";
 import { formatDuration } from "../utils/formatDuration";
@@ -47,9 +46,8 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
-  const [likesTotal, setLikesTotal] = useState(0);
-  const [likedByMe, setLikedByMe] = useState(false);
   const [commentsTotal, setCommentsTotal] = useState(0);
+  const [likeBusy, setLikeBusy] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
 
@@ -58,6 +56,9 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
   const dragOffsetXRef = useRef(0);
 
   const activeClip = clips[index] ?? null;
+  const activeClipId = activeClip?.id ?? null;
+  const activeClipAudioUrl = activeClip?.audioUrl ?? null;
+  const activeClipDuration = activeClip?.durationSeconds ?? 0;
 
   const fetchClipsPage = useCallback(
     async (page: number, replace: boolean) => {
@@ -92,7 +93,9 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
     }
   }, [clips.length, fetchClipsPage, index, nextPageToFetch, totalPages]);
 
-  // Load audio blob whenever the active clip changes.
+  // Load the audio blob when the clip identity changes — never when its interaction state does.
+  // A like patches the clip object, and keying this on the object would stop playback, reset the
+  // clock and re-download the audio on every like.
   useEffect(() => {
     let cancelled = false;
     let localUrl: string | null = null;
@@ -102,15 +105,15 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
     setTranscriptOpen(false);
     setShowComments(false);
 
-    if (!activeClip) {
+    if (!activeClipId || !activeClipAudioUrl) {
       setBlobUrl(null);
       setDuration(0);
       return;
     }
 
-    setDuration(activeClip.durationSeconds);
+    setDuration(activeClipDuration);
     setAudioLoading(true);
-    fetchAudioBlob(activeClip.audioUrl)
+    fetchAudioBlob(activeClipAudioUrl)
       .then((blob) => {
         if (cancelled) return;
         localUrl = URL.createObjectURL(blob);
@@ -130,15 +133,15 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
       cancelled = true;
       if (localUrl) URL.revokeObjectURL(localUrl);
     };
-  }, [activeClip, showError]);
+  }, [activeClipId, activeClipAudioUrl, activeClipDuration, showError]);
 
   // The clip payload carries its own counts and the viewer's like state, so moving through the
-  // deck costs no interaction requests.
+  // deck costs no interaction requests. Likes are read from the clip itself (never a second
+  // copy) and a mutation patches that entry, so swiping away and back cannot resurrect a
+  // removed like.
   useEffect(() => {
     if (!activeClip) return;
-    setLikesTotal(activeClip.likeCount);
     setCommentsTotal(activeClip.commentCount);
-    setLikedByMe(activeClip.likedByMe);
   }, [activeClip]);
 
   const goPrevious = useCallback(() => {
@@ -164,7 +167,7 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
   }, [blobUrl, showError]);
 
   const handleToggleLike = async () => {
-    if (!activeClip) return;
+    if (!activeClip || likeBusy) return;
     if (!currentUser) {
       const liked = ephemeralLikes.toggle(activeClip.id);
       showInfo(
@@ -174,20 +177,21 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
       );
       return;
     }
+    setLikeBusy(true);
     try {
-      if (likedByMe) {
-        await unlikeClip(activeClip.id, currentUser.id);
-        showSuccess("Removed like.");
-        setLikesTotal((prev) => Math.max(0, prev - 1));
-        setLikedByMe(false);
-      } else {
-        await likeClip(activeClip.id, currentUser.id);
-        showSuccess(`Liked "${activeClip.title}".`);
-        setLikesTotal((prev) => prev + 1);
-        setLikedByMe(true);
-      }
+      const next = await setClipLike(activeClip.id, !shownLiked, currentUser.id);
+      setClips((prev) =>
+        prev.map((clip) =>
+          clip.id === activeClip.id
+            ? { ...clip, likeCount: next.likeCount, likedByMe: next.likedByMe }
+            : clip,
+        ),
+      );
+      showSuccess(next.likedByMe ? `Liked "${activeClip.title}".` : "Removed like.");
     } catch (err) {
       showError(formatApiError(err, "Could not update like."));
+    } finally {
+      setLikeBusy(false);
     }
   };
 
@@ -257,8 +261,8 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
   const isFollowing = followingIds.has(activeClip.ownerId);
   const tags = extractTags(activeClip.description);
   const ephemeralLiked = ephemeralLikes.isLiked(activeClip.id);
-  const shownLiked = currentUser ? likedByMe : ephemeralLiked;
-  const shownLikesTotal = likesTotal + (!currentUser && ephemeralLiked ? 1 : 0);
+  const shownLiked = currentUser ? activeClip.likedByMe : ephemeralLiked;
+  const shownLikesTotal = activeClip.likeCount + (!currentUser && ephemeralLiked ? 1 : 0);
 
   return (
     <section className="panel" aria-label="Swipe feed">
@@ -412,6 +416,7 @@ export const SwipeFeedPlayer: React.FC<SwipeFeedPlayerProps> = ({
             type="button"
             className={`btn btn-sm ${shownLiked ? "btn-liked" : "btn-secondary"}`}
             aria-pressed={shownLiked}
+            disabled={likeBusy}
             onClick={() => void handleToggleLike()}
           >
             {shownLiked ? "♥ Liked" : "♡ Like"} ({shownLikesTotal})

@@ -45,7 +45,7 @@ MOCK_USER_USERNAME = "demo_user"
 MOCK_USER_CREATED_AT = "2026-12-06T00:00:00Z"
 
 # The logged-out sentinel. Never stored: the header parser rejects it, `users` ids are
-# generated UUIDv7 values, and `create_like` refuses it as defence in depth.
+# generated UUIDv7 values, and `ensure_like` refuses it as defence in depth.
 EPHEMERAL_USER_ID = "00000000-0000-0000-0000-000000000000"
 
 # Header authentication and pagination defaults
@@ -58,7 +58,7 @@ MAX_PAGE_SIZE = 100
 # Ephemeral (logged-out) like identity. Client-side only: docs/backend-design.md
 # §11 (Ephemeral likes) forbids storing a like for this id. The nil UUID can never be a
 # `users` row (ids are generated UUIDv7 values), and the X-User-Id parser rejects it, so the
-# guard in `db.create_like` is defence in depth rather than the only barrier.
+# guard in `db.ensure_like` is defence in depth rather than the only barrier.
 DEFAULT_EPHEMERAL_USER_ID = EPHEMERAL_USER_ID
 EPHEMERAL_USER_ID_ENV = "YAPPIFY_EPHEMERAL_USER_ID"
 

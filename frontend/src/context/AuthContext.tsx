@@ -20,9 +20,8 @@ import {
   updateUser,
   type UserResponse,
 } from "../data/api";
+import { readStoredUserId, USER_ID_RE, writeStoredUserId } from "../auth/session";
 import { useAlerts } from "./AlertContext";
-
-const STORAGE_KEY = "yappify_auth_user_id";
 
 interface AuthContextValue {
   currentUser: UserResponse | null;
@@ -41,30 +40,6 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-
-const USER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function readStoredUserId(): string | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw || !USER_ID_RE.test(raw)) return null;
-    return raw.toLowerCase();
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredUserId(userId: string | null): void {
-  try {
-    if (userId === null) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, String(userId));
-    }
-  } catch {
-    // Ignore storage quota / privacy mode failures.
-  }
-}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { showSuccess, showError, showInfo } = useAlerts();
