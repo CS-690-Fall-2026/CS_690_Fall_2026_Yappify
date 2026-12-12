@@ -25,11 +25,48 @@ function wavFile(name: string, seconds: number) {
   return { name, mimeType: "audio/wav", buffer: makeWav(seconds) };
 }
 
+const OWNERSHIP_LABEL =
+  "I confirm that I own this audio or have permission to upload it";
+
 async function confirmOwnership(page: Page) {
-  const box = page.getByLabel(
-    "I confirm that I own this audio or have permission to upload it",
-  );
+  const box = page.getByLabel(OWNERSHIP_LABEL);
   if (!(await box.isChecked())) await box.check();
+}
+
+/** Opens the Upload screen through whichever navigation the viewport exposes. */
+async function openUpload(page: Page) {
+  const desktop = page.getByRole("navigation", { name: "Primary navigation" });
+  if (await desktop.isVisible()) {
+    await desktop.getByRole("button", { name: "Upload Clip" }).click();
+    return;
+  }
+  await page
+    .getByRole("navigation", { name: "Mobile navigation" })
+    .getByRole("button", { name: "Upload", exact: true })
+    .click();
+}
+
+/**
+ * Pixel geometry of the ownership control: the checkbox box and every visual
+ * line of its label text, measured from what the browser actually paints.
+ * Class names and computed styles can look right while the pixels are wrong,
+ * so the invariant is asserted on client rects only.
+ */
+async function ownershipGeometry(page: Page) {
+  return page.locator(".upload-dropzone .field-checkbox").evaluate((field) => {
+    const input = field.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    const text = field.querySelector<HTMLElement>(".field-checkbox-text");
+    if (!input || !text) throw new Error("ownership checkbox markup is missing");
+    const box = input.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const lines = Array.from(range.getClientRects()).map((r) => ({
+      top: r.top,
+      bottom: r.bottom,
+      height: r.height,
+    }));
+    return { box: { top: box.top, bottom: box.bottom, height: box.height }, lines };
+  });
 }
 
 async function registerViaUi(page: Page, username: string, displayName?: string) {
@@ -240,6 +277,94 @@ test.describe("New Yappify UI end-to-end flows", () => {
     await expect(page.getByRole("heading", { name: "Midnight Drum Loop" })).toBeVisible();
   });
 
+  // Invariant A: the box sits on the same row as the first line of its label.
+  test("ownership checkbox is inline with the first line of its label at 1280x900 and 375x812", async ({
+    page,
+  }) => {
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      await openUpload(page);
+
+      const geometry = await ownershipGeometry(page);
+      const first = geometry.lines[0];
+      expect(first, `no label line measured at ${viewport.width}px`).toBeTruthy();
+      const boxCenter = geometry.box.top + geometry.box.height / 2;
+      const lineCenter = first.top + first.height / 2;
+      const where = `at ${viewport.width}x${viewport.height}: ${JSON.stringify(geometry)}`;
+
+      // The control and its text must both paint, otherwise this proves nothing.
+      expect(geometry.box.height, `checkbox not rendered ${where}`).toBeGreaterThan(4);
+      expect(first.height, `label text did not paint ${where}`).toBeGreaterThan(0);
+
+      // Same row: the box's vertical center matches the first line's center.
+      expect(Math.abs(boxCenter - lineCenter), `checkbox off its label's first line ${where}`)
+        .toBeLessThanOrEqual(3);
+
+      // Not stacked above: a whole-line gap (the old column layout) fails here.
+      expect(boxCenter, `checkbox sits above the first line of its label ${where}`)
+        .toBeGreaterThanOrEqual(first.top);
+      expect(geometry.box.top, `checkbox sits below the first line of its label ${where}`)
+        .toBeLessThanOrEqual(lineCenter);
+
+      // When the label wraps, the box stays on the first line, not between lines.
+      if (geometry.lines.length > 1) {
+        expect(boxCenter, `checkbox drifted onto a later label line ${where}`)
+          .toBeLessThan(geometry.lines[1].top);
+      }
+    }
+  });
+
+  // Invariant B: an unchecked confirmation must block the picker and publishing.
+  test("ownership confirmation gates choosing a file and publishing", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await registerViaUi(page, "gate_checker", "Gate Checker");
+    await openUpload(page);
+
+    const confirm = page.getByRole("checkbox", { name: OWNERSHIP_LABEL, exact: true });
+    const fileInput = page.locator("#publish-audio-file");
+    const publish = page.getByRole("button", { name: /Publish Clip|Uploading clip/ });
+    const hint = page.getByText("Confirm ownership above to choose a file.");
+
+    // Record mode is the user's own audio: no confirmation control at all.
+    await page.getByRole("tab", { name: "Record Audio" }).click();
+    await expect(page.getByRole("checkbox", { name: OWNERSHIP_LABEL, exact: true })).toHaveCount(0);
+    await expect(page.locator("#publish-audio-file")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Start Recording" })).toBeEnabled();
+    await expect(publish).toBeDisabled(); // nothing captured yet
+    await page.getByRole("tab", { name: "Select File" }).click();
+
+    // Unchecked by default: the picker is locked, publishing is locked, the hint shows.
+    await expect(confirm).not.toBeChecked();
+    await expect(fileInput).toBeDisabled();
+    await expect(publish).toBeDisabled();
+    await expect(hint).toBeVisible();
+
+    // Checking unlocks the picker only; publishing still needs a validated file.
+    await confirm.check();
+    await expect(fileInput).toBeEnabled();
+    await expect(hint).toHaveCount(0);
+    await expect(publish).toBeDisabled();
+
+    // A valid WAV plus confirmation unlocks publishing.
+    await fileInput.setInputFiles(wavFile("tone.wav", 2));
+    await expect(page.getByText("tone.wav")).toBeVisible();
+    await expect(publish).toBeEnabled();
+
+    // Unchecking AFTER selecting must re-gate both the picker and publishing.
+    await confirm.uncheck();
+    await expect(publish).toBeDisabled();
+    await expect(fileInput).toBeDisabled();
+    await expect(hint).toBeVisible();
+
+    // Re-checking restores the already-validated file's path to publishing.
+    await confirm.check();
+    await expect(publish).toBeEnabled();
+  });
+
   test("mobile viewport renders responsive navigation without horizontal overflow", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
@@ -263,6 +388,8 @@ test.describe("New Yappify UI end-to-end flows", () => {
     // Record directly inside Upload Clip tab and publish with title/description/tags/transcript
     await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Upload Clip" }).click();
     await page.getByRole("tab", { name: "Record Audio" }).click();
+    // Recordings are the user's own audio, so the ownership gate must not appear.
+    await expect(page.getByRole("checkbox", { name: OWNERSHIP_LABEL, exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Start Recording" }).click();
     await page.waitForTimeout(1_200);
     await page.getByRole("button", { name: "Stop Recording" }).click();

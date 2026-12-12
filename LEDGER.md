@@ -3079,3 +3079,27 @@ risk:
 - Fixture data is a snapshot; it must be re-captured to follow the database.
 
 commit: `Task 51: preview the real app instead of a redrawn card`.
+
+## Entry 114
+
+task: `Task 52 (AC-07): align the ownership confirmation and make it gate the upload`
+ac: AC-07 (upload), Decision 13 (ownership confirmation)
+
+summary:
+- The ownership confirmation rendered through `.field`, whose `flex-direction: column` stacked the checkbox above its own text. Added a dedicated `.field.field-checkbox` row layout (`flex-direction: row`, `align-items: flex-start`, `gap: .55rem`) and gave the checkbox a `0.2rem` top offset so it centres on the label's **first** line rather than the middle of a wrapped block. The label text moved into `<span class="field-checkbox-text">` so its first line is measurable, with `font-weight: 400` to opt out of the bold `.field > span` heading treatment.
+- The confirmation was decorative: the picker and Publish worked with the box unchecked. The control now renders only in file mode (a recording is the user's own audio, so Decision 13 does not apply), `#publish-audio-file` is disabled until confirmed, Publish requires confirmation in file mode, `handleSubmit` refuses without it, and an inline hint explains the lock.
+- Unchecking **after** selecting a file re-gates both the picker and Publish; re-checking restores the already-validated file's path to publishing.
+
+checks:
+- `cd frontend && npm run build` -> exit 0, 291.95 kB (87.57 kB gzip).
+- `cd frontend && npm test` -> 40 passed (1.6m), including the two new invariants and the existing ac-11 specs.
+- Invariant A (geometry, client rects only): box centre vs first-line centre measured 641.45 vs 639.77 at 1280x900 and 481.75 vs 480.06 at 375x812 (label wraps to two lines there; the box stays on the first).
+- Non-vacuity, verified independently of the test author: reverting the file input to `disabled={busy}` failed invariant B at `expect(fileInput).toBeDisabled()`; reverting `.field.field-checkbox` to `column`/`center` failed invariant A with a 26.3px offset against a 3px bound. Both restored and re-run green.
+- Frozen suites untouched: `git diff --stat` against `api-tests-v2`/`ui-tests-v2` covers only the three documented amendments.
+
+risk:
+- The gating is client-side; the domain rule still lives in `validateOwnershipConfirmation` and is covered by `frontend/tests/unit/upload.unit.spec.ts`, so a UI regression cannot silently bypass decision 13.
+- The alignment invariant measures pixels within a 3px tolerance: a future font or spacing change that shifts the box by more than that on the first line will fail the suite rather than pass silently.
+- Switching from file to record mode leaves a previously selected file in place (pre-existing behaviour, out of scope).
+
+commit: `Task 52: align the ownership confirmation and make it gate the upload`.

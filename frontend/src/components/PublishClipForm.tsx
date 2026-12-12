@@ -174,6 +174,12 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
       showError(msg);
       return;
     }
+    if (sourceMode === "file" && !ownershipConfirmed) {
+      const msg = "Please confirm that you own this audio or have permission to upload it.";
+      setValidationError(msg);
+      showError(msg);
+      return;
+    }
     if (!selectedFile || validatedDuration === null) {
       const msg =
         "Please select or record a valid audio clip (MP3, WAV, or M4A, 60s or shorter).";
@@ -312,17 +318,19 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
         </label>
 
         <div className="upload-dropzone">
-          <label className="field field-checkbox">
-            <input
-              type="checkbox"
-              checked={ownershipConfirmed}
-              disabled={busy}
-              onChange={(e) => setOwnershipConfirmed(e.currentTarget.checked)}
-            />
-            I confirm that I own this audio or have permission to upload it
-          </label>
           {sourceMode === "file" ? (
             <>
+              <label className="field field-checkbox">
+                <input
+                  type="checkbox"
+                  checked={ownershipConfirmed}
+                  disabled={busy}
+                  onChange={(e) => setOwnershipConfirmed(e.currentTarget.checked)}
+                />
+                <span className="field-checkbox-text">
+                  I confirm that I own this audio or have permission to upload it
+                </span>
+              </label>
               <label htmlFor="publish-audio-file" className="upload-file-label">
                 Select audio file (MP3, WAV, M4A)
               </label>
@@ -330,13 +338,18 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
                 id="publish-audio-file"
                 type="file"
                 accept={UPLOAD_ACCEPT}
-                disabled={busy}
+                disabled={busy || !ownershipConfirmed}
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0];
                   e.currentTarget.value = "";
                   void handleFileSelected(file);
                 }}
               />
+              {!ownershipConfirmed && (
+                <span className="field-hint">
+                  Confirm ownership above to choose a file.
+                </span>
+              )}
             </>
           ) : (
             <div className="record-publish-controls">
@@ -418,7 +431,12 @@ export const PublishClipForm: React.FC<PublishClipFormProps> = ({
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={busy || !selectedFile || validatedDuration === null}
+            disabled={
+              busy ||
+              !selectedFile ||
+              validatedDuration === null ||
+              (sourceMode === "file" && !ownershipConfirmed)
+            }
           >
             {isUploading ? "Uploading clip…" : "Publish Clip"}
           </button>
