@@ -3203,7 +3203,7 @@ evidence:
 checks:
 
 - `git worktree add --detach /tmp/mut-wt HEAD` -> clean tree at `3abde1d`; the operator's in-progress ADR-0004 work was left untouched.
-- `/tmp/mut-wt` `pytest backend/tests/unit/test_pagination.py` -> 3 passed (0.98 s).
+- `/tmp/mut-wt` `pytest backend/tests/unit/test_pagination.py` -> 3 passed.
 - Same tests with `(page - 2) * page_size` in all eight offsets -> 3 failed.
 - `/tmp/mut-wt/backend` `mutmut run --max-children 16` -> exit 0, 4990/4990, 3676 killed.
 - `./scripts/mutation.sh backend` (dirty tree) -> exit 1.
