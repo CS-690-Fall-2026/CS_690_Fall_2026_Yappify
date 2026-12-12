@@ -61,6 +61,11 @@ export const FeedView: React.FC<FeedViewProps> = ({ onSelectUser, onSelectTag, o
 
     return () => {
       cancelled = true;
+      // StrictMode mounts, cleans up, then mounts again. Leaving the page in the set made the
+      // second run bail out while the cancelled first request ignored its own result, so `loading`
+      // never cleared and the feed sat on "Loading clips…" whenever the response landed after the
+      // cleanup. Dropping the marker lets the remount do the fetch.
+      requestedPages.current.delete(nextPage);
     };
   }, [nextPage, refreshKey, replace, ensureUsersLoaded, showError]);
 
