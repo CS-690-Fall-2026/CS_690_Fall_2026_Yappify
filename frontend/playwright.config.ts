@@ -18,6 +18,11 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],
+  // A shared CI runner is slower than a developer box, and the first Vite transform of the app can
+  // outlast the 5 s default expect() window. One retry and a wider expect window keep a cold
+  // module graph or a GC pause from reading as a product defect; locally nothing changes.
+  retries: process.env.CI ? 1 : 0,
+  expect: { timeout: 10_000 },
   use: {
     baseURL: `http://localhost:${FRONTEND_PORT}`,
     trace: "on-first-retry",

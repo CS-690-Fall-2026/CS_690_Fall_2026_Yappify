@@ -35,17 +35,31 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      # Server-side audio validation shells out to these. Recent runner images do not ship them,
-      # so install when absent — and prove it with `command -v`, because `ffmpeg -version | head -1`
-      # exits 0 on a missing binary (the pipe returns head's status), which is exactly how this
-      # went unnoticed until the suite hit the ENOENT.
+      # Server-side audio validation shells out to these. The runner image ships no ffmpeg at all
+      # (`ffmpeg -version | head -1` hid that: the pipe returns head's status, not ffmpeg's), and the
+      # distro package on the current image is 8.0.x, whose Opus decoder logs "Error parsing Opus
+      # packet header" on stderr for every WebM it can otherwise decode perfectly. The validator
+      # rejects any error-level stderr line, so 8.0.x fails valid recordings. Pin the 9.1 series the
+      # app is developed and graded against instead of trusting the image's package.
       - name: Media toolchain
+        env:
+          FFMPEG_SERIES: "9.1"
+          FFMPEG_TARBALL: ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz
+          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz
         run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            sudo apt-get update -o Acquire::Retries=3
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          command -v ffmpeg && command -v ffprobe
+          set -euo pipefail
+          case "$(ffmpeg -version 2>/dev/null | head -1)" in
+            *"version n${FFMPEG_SERIES}"*) echo "image ffmpeg already matches ${FFMPEG_SERIES}" ;;
+            *)
+              curl -fsSL --retry 3 -o "$RUNNER_TEMP/ffmpeg.tar.xz" "$FFMPEG_URL"
+              sha256sum "$RUNNER_TEMP/ffmpeg.tar.xz"
+              mkdir -p "$RUNNER_TEMP/ffmpeg"
+              tar -xJf "$RUNNER_TEMP/ffmpeg.tar.xz" -C "$RUNNER_TEMP/ffmpeg" --strip-components=1
+              echo "$RUNNER_TEMP/ffmpeg/bin" >> "$GITHUB_PATH"
+              ;;
+          esac
+          PATH="$RUNNER_TEMP/ffmpeg/bin:$PATH"
+          command -v ffmpeg
           ffmpeg -version | head -1
           ffprobe -version | head -1
       - name: Install dependencies
@@ -75,14 +89,26 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       # Upload tests exercise server-side duration probing, so the media toolchain is required here
-      # as well; install when absent and prove the binaries resolve (the pipe alone proves nothing).
+      # as well — same pinned series as the backend job, for the same Opus-decoder reason.
       - name: Media toolchain
+        env:
+          FFMPEG_SERIES: "9.1"
+          FFMPEG_TARBALL: ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz
+          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz
         run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            sudo apt-get update -o Acquire::Retries=3
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          command -v ffmpeg && command -v ffprobe
+          set -euo pipefail
+          case "$(ffmpeg -version 2>/dev/null | head -1)" in
+            *"version n${FFMPEG_SERIES}"*) echo "image ffmpeg already matches ${FFMPEG_SERIES}" ;;
+            *)
+              curl -fsSL --retry 3 -o "$RUNNER_TEMP/ffmpeg.tar.xz" "$FFMPEG_URL"
+              sha256sum "$RUNNER_TEMP/ffmpeg.tar.xz"
+              mkdir -p "$RUNNER_TEMP/ffmpeg"
+              tar -xJf "$RUNNER_TEMP/ffmpeg.tar.xz" -C "$RUNNER_TEMP/ffmpeg" --strip-components=1
+              echo "$RUNNER_TEMP/ffmpeg/bin" >> "$GITHUB_PATH"
+              ;;
+          esac
+          PATH="$RUNNER_TEMP/ffmpeg/bin:$PATH"
+          command -v ffmpeg
           ffmpeg -version | head -1
           ffprobe -version | head -1
       - name: Backend venv for the Playwright web server
