@@ -3103,3 +3103,29 @@ risk:
 - Switching from file to record mode leaves a previously selected file in place (pre-existing behaviour, out of scope).
 
 commit: `Task 52: align the ownership confirmation and make it gate the upload`.
+
+## Entry 115
+
+task: `Task 53 (account panel): sync the account form with the signed-in user`
+ac: account management (profile update, delete account) — no numbered AC; supports AC-01 identity flows
+
+summary:
+- `editUsername` / `editDisplayName` initialise from `currentUser` **at mount**, but this panel also renders signed out (it hosts the sign-in form). Signing in does not remount it, so the profile fields stayed blank for the signed-in account until a reload. A `useEffect` keyed on the account identity and its values re-syncs both fields on sign-in, registration, a saved update, and sign-out.
+- Switching accounts also kept `confirmDelete` armed: the "This deletes your clips, comments, likes, and follows" confirmation raised for account A was still showing for account B. The same effect now disarms it, so a destructive confirmation can never carry across a session.
+- The integration account test asserts the pre-filled form, the post-save value, the value after re-login, a second account's own values, and that the delete confirmation is disarmed after switching accounts.
+
+checks:
+- Red first: the new account-switch assertion failed at `expect(getByRole("button", { name: "Delete Account" })).toBeVisible()` — confirming the stale confirmation is a real defect, not a hypothetical.
+- `cd frontend && npx playwright test tests/integration/new-ui.integration.spec.ts -g "account creation"` -> 6 passed after the fix.
+- `cd frontend && npm test` -> 40 passed (1.6m).
+- `cd frontend && npm run build` -> exit 0, 292.01 kB (87.57 kB gzip).
+- `cd backend && .venv/bin/python -m pytest` -> 155 passed, 10 skipped.
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed.
+- Frozen suites untouched.
+
+risk:
+- The effect resets the edit fields whenever `currentUser.displayName` changes, so a pending edit to the *username* field made before a profile save is discarded. Both fields are submitted together, so the loss is limited to the same save.
+- Resetting on `displayName` means the fields cannot be a draft buffer across saves; if inline editing is wanted later, this should key on `id` only.
+- Cleared by the same change: an armed delete confirmation no longer survives sign-out.
+
+commit: `Task 53: sync the account form with the signed-in user`.

@@ -90,17 +90,42 @@ test.describe("New Yappify UI end-to-end flows", () => {
     const userPill = page.getByRole("banner").getByRole("button", { name: "@alice_creator", exact: true });
     await expect(userPill).toBeVisible();
 
-    // Update display name (sends X-User-Id header)
+    // The account form starts from the signed-in account, not a static blank.
     await userPill.click();
-    await page.getByLabel("Display Name").fill("Alice Updated");
+    await expect(page.getByLabel("Username", { exact: true })).toHaveValue("alice_creator");
+    await expect(page.getByLabel("Display Name", { exact: true })).toHaveValue("Alice Creator");
+
+    // Update display name (sends X-User-Id header)
+    await page.getByLabel("Display Name", { exact: true }).fill("Alice Updated");
     await page.getByRole("button", { name: "Save Changes" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Profile updated." })).toBeVisible();
+    await expect(page.getByLabel("Display Name", { exact: true })).toHaveValue("Alice Updated");
 
     // Sign out and log back in by username
     await page.getByRole("button", { name: "Sign Out" }).click();
     await page.getByLabel("Username or User ID").fill("alice_creator");
     await page.locator(".auth-panel").getByRole("button", { name: "Sign In", exact: true }).click();
     await expect(page.getByText("Authenticated via X-User-Id:")).toBeVisible();
+    // Re-signed in: the form reflects the saved account, not the pre-save values.
+    await expect(page.getByLabel("Display Name", { exact: true })).toHaveValue("Alice Updated");
+
+    // Arm the destructive confirmation, then switch accounts. Neither the previous
+    // account's values nor an armed delete may survive into the new session.
+    await page.getByRole("button", { name: "Delete Account" }).click();
+    await expect(page.getByText("This deletes your clips")).toBeVisible();
+
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await page.getByRole("tab", { name: "Create Account" }).click();
+    await page.getByLabel("Username *").fill("bob_creator");
+    await page.getByLabel("Display Name (optional)").fill("Bob Creator");
+    await page.getByRole("button", { name: "Create Account" }).click();
+    await expect(page.getByText("Authenticated via X-User-Id:")).toBeVisible();
+
+    await expect(page.getByLabel("Username", { exact: true })).toHaveValue("bob_creator");
+    await expect(page.getByLabel("Display Name", { exact: true })).toHaveValue("Bob Creator");
+    // The delete confirmation belongs to the previous account and must be disarmed.
+    await expect(page.getByRole("button", { name: "Delete Account" })).toBeVisible();
+    await expect(page.getByText("This deletes your clips")).toHaveCount(0);
   });
 
   test("upload validation (60s limit & unsupported format) and My Clips pagination", async ({

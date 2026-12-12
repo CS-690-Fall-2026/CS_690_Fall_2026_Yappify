@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useAlerts } from "../context/AlertContext";
 import { useAuth } from "../context/AuthContext";
 import { formatApiError } from "../data/api";
@@ -20,6 +20,17 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ onOpenProfile }) => {
   const [editDisplayName, setEditDisplayName] = useState(currentUser?.displayName ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // This panel also renders signed out, where the state above initialises empty.
+  // Re-sync when the account changes (sign in, register, or a saved update) so the
+  // fields always start from the signed-in user rather than a stale blank. The
+  // armed delete confirmation is reset too: it was raised for a different account
+  // and must never carry over to the next session.
+  useEffect(() => {
+    setEditUsername(currentUser?.username ?? "");
+    setEditDisplayName(currentUser?.displayName ?? "");
+    setConfirmDelete(false);
+  }, [currentUser?.id, currentUser?.username, currentUser?.displayName]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
