@@ -2917,3 +2917,37 @@ risk:
 - Ignoring `.open-design/` means the project file is not shared, so a teammate opening the repository in Open Design gets a new project rather than this one.
 
 commit: `Task 46: ignore Open Design state and add a local fixture preview`.
+
+## Entry 109
+
+artifact: A commit-time invariant keeps the fixture card and the React card from drifting apart on the surface they share.
+
+- `frontend/src/components/ClipCard.tsx`, `TranscriptionPanel.tsx`: the duplicated elements now carry `data-slot` (author name and handle, timestamp, title, description, tags, duration/mime/size, transcription, like, view-likes, comments). Thirteen slots — nothing behavioural, no follow button, no delete, no comment thread: those are not duplicated by the fixture and are not compared.
+- `.od-preview/feed.html`: same slots, and it now matches the app's rendering precisely — duration as `m:ss` instead of `1.1s`, the `View likes` action it was missing, and the like label split into two spans as the app does (so `textContent` is `Like1` on both sides).
+- `frontend/tests/integration/card-parity.spec.ts`: renders the app card against the isolated test backend, renders the fixture in a second page with the same payloads injected via `addInitScript` (so it never depends on the local snapshot), and asserts the ordered `{slot, text}` list is identical. Data comes from the live API, so the comparison is about rendering, not about captured values.
+- `.gitignore`: `.od-preview/data/` is ignored, `.od-preview/feed.html` is now tracked. A test cannot hold an untracked file to anything, so the page becomes a maintained artifact — the consequence of choosing the invariant over a snapshot.
+- `.od-preview/feed.html` states the rule in a header comment, so the next person editing it knows what the slots are for.
+
+tool: omp agent session (`opencode-go/deepseek-v4.1-flash`), 2026-12-11.
+
+review:
+- Enforcement point: the suite, not a git hook. This project has no hook or CI convention (both are recorded rejections), and `.git/hooks` is local and invisible to teammates, so a hook would silently enforce on one machine. `npm test` is the documented gate that must pass before a commit, so the invariant lands there: design iteration is unconstrained, and the gate is where conformance is required.
+- The two pages render the same payloads, so an exact text comparison is meaningful rather than flaky. Locale-dependent formatting comes from one browser in both cases.
+- Cost measured: the test itself runs in ~0.3 s inside the existing suite, since the web servers are already up. No extra gate to run.
+- Genuinely scoped to the duplicated surface. If the card gains a design element, adding `data-slot` on both sides is the deliberate act; anything without a slot is out of scope by construction.
+
+checks:
+- `npx playwright test tests/integration/card-parity.spec.ts --project=chromium` -> 6 passed (the spec plus its dependency projects).
+- Mutation: changing the fixture's `View likes` to `View all likes` fails the spec with an exact element-by-element diff; reverted, green again. The invariant is not vacuous.
+- `cd frontend && npm test` -> 39 passed (1.5m), one more than before.
+- `git check-ignore` -> `.od-preview/data` ignored, `.od-preview/feed.html` tracked.
+
+evidence: `frontend/tests/integration/card-parity.spec.ts`, `.od-preview/feed.html`.
+
+risk:
+- The fixture page is now versioned and can block a commit. That is the point, but it means a card redesign must update two files in the same task.
+- The comparison is text and order, not styling. A colour, spacing or CSS drift is not caught — those live in `app.css` on one side and inline styles on the other, and comparing them would not survive a redesign.
+- If the demo clip disappears from the feed, the spec fails on the missing-card assertion rather than the comparison; that is intended, since the fixture is the seeded content.
+- Slots added to only one side fail loudly; slots added to neither pass silently, which is out of scope by design.
+
+commit: `Task 47: hold the fixture card to the real card at commit time`.

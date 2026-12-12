@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Yappify — fixture preview</title>
+<style>
+  /* Standalone fixture viewer: renders captured API responses so the design pane can show a
+     feed without a backend. It is NOT the application — the app lives in frontend/.
+     The elements carrying `data-slot` are the duplicated design surface; keep them in step with
+     `frontend/src/components/ClipCard.tsx`, which `tests/integration/card-parity.spec.ts` enforces. */
+  :root {
+    --bg: #0b0c14;
+    --panel: #12141f;
+    --panel-2: #171a28;
+    --line: #262a3d;
+    --text: #eef0f7;
+    --muted: #9aa0b5;
+    --accent: #7c6cf6;
+    --accent-soft: #a99bff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 32px 24px 64px;
+  }
+  .shell { max-width: 760px; margin: 0 auto; }
+  .fixture-note {
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 24px;
+  }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px 22px;
+    display: grid;
+    gap: 12px;
+  }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 700;
+  }
+  .who { display: grid; line-height: 1.25; }
+  .who small { color: var(--muted); font-size: 13px; }
+  .stamp { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .title { font-size: 18px; font-weight: 700; margin: 0; }
+  .desc { margin: 0; color: #d7dbe8; }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tag {
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 2px 10px; font-size: 13px; color: var(--accent-soft);
+  }
+  .player { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  audio { width: 100%; }
+  .meta { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .pill { background: #0f1120; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 12px; color: var(--muted); }
+  .panel { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .panel h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn {
+    background: transparent; border: 1px solid var(--line); color: var(--text);
+    border-radius: 999px; padding: 7px 14px; font-size: 14px; display: inline-flex; gap: 8px; align-items: center;
+  }
+  .btn.on { border-color: var(--accent); color: var(--accent-soft); }
+  .end { text-align: center; color: var(--muted); padding: 28px 0 0; }
+</style>
+</head>
+<body>
+<main class="shell">
+  <p class="fixture-note">
+    Fixture preview — captured API responses in <code>.od-preview/data/</code>, rendered without a
+    backend. Layout is a viewer for these fixtures, not the application UI.
+  </p>
+  <h1>Feed</h1>
+  <p class="sub">Listen, like, comment, and follow creators across Yappify.</p>
+  <div id="feed"></div>
+  <p class="end" id="end" hidden>You have reached the end of the feed.</p>
+</main>
+
+<script>
+  // Formatters mirror frontend/src/utils/{tags,formatDuration}.ts exactly; the parity test
+  // compares rendered text, so a divergence here is a test failure.
+  const formatDuration = (seconds) => {
+    const total = Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : 0;
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  };
+  const formatBytes = (bytes) => {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
+  const formatDateTime = (iso) => {
+    if (!iso) return "Never";
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
+    return date.toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  };
+
+  const get = async (path, fallback = null) => {
+    try {
+      const res = await fetch(path, { cache: "no-store" });
+      return res.ok ? await res.json() : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
+  const el = (tag, props = {}, ...kids) => {
+    const node = Object.assign(document.createElement(tag), props);
+    for (const kid of kids) node.append(kid);
+    return node;
+  };
+
+  const tagsOf = (text) => (text || "").match(/#[\p{L}\p{N}_]+/gu) ?? [];
+
+  async function card(clip) {
+    const [author, likes, comments, transcription] = await Promise.all([
+      get(`./data/users/${clip.ownerId}.json`, {}),
+      get(`./data/clips/${clip.id}/likes.json`, { total: 0, items: [] }),
+      get(`./data/clips/${clip.id}/comments.json`, { total: 0, items: [] }),
+      get(`./data/clips/${clip.id}/transcription.json`, null),
+    ]);
+
+    const article = el("article", { className: "card" });
+
+    const name = el("strong", { textContent: author.displayName ?? "Unknown creator" });
+    name.dataset.slot = "author-name";
+    const handle = el("small", { textContent: `@${author.username ?? "unknown"}` });
+    handle.dataset.slot = "author-handle";
+    const stamp = el("span", { className: "stamp", textContent: formatDateTime(clip.createdAt) });
+    stamp.dataset.slot = "timestamp";
+
+    article.append(
+      el("div", { className: "head" },
+        el("span", { className: "avatar", textContent: (author.displayName || "?")[0] }),
+        el("span", { className: "who" }, name, handle),
+        stamp),
+    );
+
+    const title = el("h2", { className: "title", textContent: clip.title });
+    title.dataset.slot = "title";
+    article.append(title);
+
+    if (clip.description) {
+      const desc = el("p", { className: "desc", textContent: clip.description });
+      desc.dataset.slot = "description";
+      article.append(desc);
+    }
+
+    const tags = tagsOf(clip.description);
+    if (tags.length) {
+      article.append(el("div", { className: "tags" },
+        ...tags.map((tag) => {
+          const chip = el("span", { className: "tag", textContent: tag });
+          chip.dataset.slot = "tag";
+          return chip;
+        })));
+    }
+
+    const player = el("div", { className: "player" });
+    const audio = el("audio", { controls: true, preload: "metadata" });
+    audio.src = `./data/audio/${clip.id}.wav`;
+    const pill = (slot, text) => {
+      const node = el("span", { className: "pill", textContent: text });
+      node.dataset.slot = slot;
+      return node;
+    };
+    // Same DOM split as the app: separate pills, so textContent matches element-for-element.
+    player.append(audio, el("div", { className: "meta" },
+      pill("duration", formatDuration(clip.durationSeconds)),
+      pill("mime", clip.mimeType),
+      pill("size", formatBytes(clip.byteSize))));
+    article.append(player);
+
+    let transcriptionText = "Not captured.";
+    if (transcription) {
+      transcriptionText = transcription.noSpeech
+        ? "No speech detected."
+        : transcription.status === "completed"
+          ? transcription.text
+          : `Status: ${transcription.status}`;
+    }
+    const panel = el("div", { className: "panel" });
+    panel.dataset.slot = "transcription";
+    panel.append(
+      el("h2", { textContent: "Automatic transcription" }),
+      el("p", { className: "desc", textContent: transcriptionText }),
+    );
+    article.append(panel);
+
+    const likeBtn = el("button", {
+      className: `btn ${clip.likedByMe ? "on" : ""}`,
+      type: "button",
+    });
+    likeBtn.dataset.slot = "like";
+    likeBtn.append(
+      el("span", { textContent: clip.likedByMe ? "Liked" : "Like" }),
+      el("span", { textContent: String(likes.total) }),
+    );
+
+    const commentBtn = el("button", { className: "btn", type: "button" });
+    commentBtn.dataset.slot = "comments";
+    commentBtn.append(el("span", { textContent: `Comments (${comments.total})` }));
+
+    const row = el("div", { className: "row" }, likeBtn);
+    // The app only offers the liker panel when there is something to list.
+    if (likes.total > 0) {
+      const viewLikes = el("button", { className: "btn", type: "button", textContent: "View likes" });
+      viewLikes.dataset.slot = "view-likes";
+      row.append(viewLikes);
+    }
+    row.append(commentBtn);
+    article.append(row);
+
+    return article;
+  }
+
+  (async () => {
+    const payload = await get("./data/clips.json", { items: [] });
+    const feed = document.getElementById("feed");
+    for (const clip of payload.items) feed.append(await card(clip));
+    document.getElementById("end").hidden = payload.items.length === 0;
+  })();
+</script>
+</body>
+</html>
