@@ -221,6 +221,9 @@ def test_abandon_current_job_writes_nothing_and_worker_continues(db_path: Path, 
     first = _save(db_path)
     service = running(TranscriptionService(_settings(db_path), engine))
     _wait(db_path, first, {"processing"})
+    # "processing" is written before the decode, so it does not prove the engine has the job:
+    # abandoning before transcribe() leaves the scripted outcome for the next job to consume.
+    assert engine.entered.wait(5), "worker never reached the engine"
     service.abandon_current()
     time.sleep(0.3)
     assert db.get_transcription(db_path, clip_id=first).status == "processing"

@@ -132,7 +132,7 @@ The first failing step determines the response. No step writes to the database b
 | 5 | **Actual format and decodability** (§6): detected container family matches the declared extension; ≥ 1 audio stream; strict full decode succeeds; > 0 samples | 422 `INVALID_AUDIO`, `details.reason` ∈ {`CONTENT_FORMAT_MISMATCH`, `NO_AUDIO_STREAM`, `UNDECODABLE`, `DECODE_TIMEOUT`} | `InvalidAudioError` |
 | 6 | Duration from decoded samples: finite and > 0, else 422 `INVALID_AUDIO` (`INVALID_DURATION`); ≤ 60 compared exactly, else 422 `DURATION_LIMIT` | 422 | `InvalidAudioError` / `DurationLimitError` |
 | 7 | Persistence: one `BEGIN IMMEDIATE` transaction — delete the previous upload row, insert the new row, read it back, verify SHA-256, commit | 500 `STORAGE_FAILED` (rolled back; previous upload untouched) | `UploadFailedError` |
-| any | FFmpeg/FFprobe missing, not executable, or older than 9.1 (§11, "FFmpeg toolchain floor") | 503 `DECODER_UNAVAILABLE` | `UploadFailedError` |
+| any | FFmpeg/FFprobe missing, not executable, or older than 9.1 at request time (§11, "FFmpeg toolchain floor"); a missing or old toolchain refuses startup instead | 503 `DECODER_UNAVAILABLE` | `UploadFailedError` |
 | any | Unexpected exception | 500 `INTERNAL_ERROR` | `UploadFailedError` |
 
 Step 0 validates only request syntax and never reads the file, so ownership remains the first rule applied to an upload. Step 2 examines only client claims (declared-format errors, 415); step 5 examines only the actual bytes (content errors, 422).
@@ -216,7 +216,7 @@ No endpoint publishes a clip, changes its status, or deletes a recording.
 Client-supplied extension, MIME type, and duration are treated as claims only.
 
 - **Original bytes unchanged.** The received bytes are held in memory exactly as received. FFprobe/FFmpeg read a temporary copy (`NamedTemporaryFile`, deleted in `finally`); a seekable file is needed because M4A often places `moov` at the end. No FFmpeg output is ever written to storage.
-- **Process safety.** Arguments are passed as a list with `shell=False`, plus `-nostdin -hide_banner -protocol_whitelist file` (prevents following external references). Timed-out processes are killed. Missing binaries → 503 `DECODER_UNAVAILABLE`.
+- **Process safety.** Arguments are passed as a list with `shell=False`, plus `-nostdin -hide_banner -protocol_whitelist file` (prevents following external references). Timed-out processes are killed. A toolchain missing at request time → 503 `DECODER_UNAVAILABLE`; missing at boot → the application refuses to start (§11).
 - **Probe** (timeout 10 s, matching the frontend `METADATA_TIMEOUT_MS`): `ffprobe -v error -show_format -show_streams -of json <tmp>` yields container family (`format_name`), audio streams, and the first audio stream's sample rate. Attached-picture (cover art) and data streams are ignored. There is no codec allow-list and no hand-written magic-byte check, so valid MP3s with ID3 tags, non-PCM WAVs, or ALAC M4As are not rejected. Upload container families: `.wav` ↔ `wav`; `.mp3` ↔ `mp3`; `.m4a` ↔ `mov,mp4,m4a,3gp,3g2,mj2`.
 - **Strict decode, which is also the duration measurement** (timeout 30 s for uploads; 120 s for recordings, approved 2026-12-06, because OQ-1 sets no duration cap):
 
@@ -430,7 +430,7 @@ A separate database per test run does not prevent interference between parallel 
 
 **Risks:**
 - Making `clips.ts` functions asynchronous breaks unlocked unit and integration tests that call them synchronously; those tests need approved updates.
-- FFmpeg/FFprobe **9.1 or newer** must be installed on every machine and CI; the backend refuses to start below the floor (§11).
+- FFmpeg/FFprobe **9.1 or newer** must be installed on every machine and CI; the backend refuses to start without them at the floor — absent, not executable, or older all fail at boot (§11).
 - Up to 50 MiB is held in memory per recording request.
 - Server-measured and browser-measured durations can disagree near 60 s; the server value is authoritative (OQ-2).
 - The serial end-to-end suite is slower.
@@ -684,17 +684,51 @@ Amendment:
   `app.config.MIN_FFMPEG_VERSION` is the single source of truth; `audio_validation.
   assert_supported_toolchain()` runs in the application lifespan and refuses to start when a
   binary **reports** a version below the floor, naming the binary, the version found and the
-  reason. This is the 8.0.x case: the version is stated, so it is refusable.
-- **Runtime.** `check_decoders_available()` still returns `503 DECODER_UNAVAILABLE` when a binary
-  is missing or not executable (unchanged, and relied on by `tests/api` — E1 is the reporting
-  path), and now also when it reports a version below the floor, so `/api/health` and every audio
+  reason. This is the 8.0.x case: the version is stated, so it is refusable. *(Superseded by the
+  follow-up below, which also refuses absence and a non-executable binary.)*
+- **Runtime.** `check_decoders_available()` returns `503 DECODER_UNAVAILABLE` when a binary is
+  missing, not executable, or reports a version below the floor, so `/api/health` and every audio
   route report the same condition.
 - **Unknown versions.** A binary that reports no parseable version (a nightly `N-…` build) is
   treated as unknown and allowed, because it cannot be ordered against the floor. Only a stated
   old version is refused.
-- **Unchanged.** The §6 rejection rule, every error code, and every assertion in `tests/api/` and
-  `frontend/tests/acceptance/`. The floor is met wherever those suites run, so no assertion was
-  amended — unlike the Range amendment, this changes a prerequisite, not observable behaviour.
+- **Unchanged.** The §6 rejection rule and every error code. Two assertions in `tests/api/` were
+  later amended — see the follow-up below — because this change moves a refusal from request time
+  to startup.
 
 Ratified by the operator on 2026-12-11: "In order to overcome the older FFmpeg 8.0.x issue on
 Ubuntu, requiring FFmpeg >=9.1 finds determination." Recorded in `LEDGER.md` Entry 119.
+
+### FFmpeg toolchain floor, part 2 (2026-12-11): absence refuses startup
+
+The floor above refused startup only when a binary **reported** an old version. A missing binary
+was left to E1's `503`, and that concession existed solely because two frozen acceptance tests
+start the application with a `PATH` that cannot satisfy the floor and require it to answer. Those
+tests were asserting the liveness of an environment the contract no longer allows: a deployment
+without FFmpeg/FFprobe at the floor cannot validate a single upload, so serving it is a
+half-alive process, not a degraded one.
+
+Amendment:
+
+- **Startup.** The lifespan refuses to start when either binary is absent, is present but not
+  executable, or reports a version below the floor (`audio_validation.toolchain_problem()` →
+  `UnsupportedToolchain`, non-zero exit). Absence is a broken deployment, and failing at boot names
+  the problem where the deployer reads it instead of leaving a server that returns 503 forever.
+- **Runtime.** `check_decoders_available()` keeps returning `503 DECODER_UNAVAILABLE` and is now
+  the path for a binary that disappears or loses its execute bit **after** boot — E1/E3/E6 still
+  report the condition without a restart.
+- **Unchanged.** An unparseable version (`N-…` nightly) remains unknown and allowed; the §6
+  rejection rule, every error code, and every response shape are untouched.
+- **Amended frozen tests.** `tests/api/test_ac01_ac07_errors.py::test_ac01_ac07_decoder_unavailable_503`
+  now starts the app with an above-floor stub toolchain and then removes it (or clears its execute
+  bit) before issuing the E1/E3/E6 requests: **the assertions are byte-identical** (503,
+  `DECODER_UNAVAILABLE`, `details=None`), only the setup changed, because the precondition is now
+  reached after boot rather than at boot.
+  `::test_ac01_ac07_decode_timeout_422` keeps its 422 `INVALID_AUDIO`/`DECODE_TIMEOUT` assertions
+  and only gains a stub `ffmpeg` that answers `-version` above the floor, so startup no longer
+  spends the version-probe timeout before accepting it (startup accepted the old always-sleeping
+  stub too, as unknown); decode still hangs. No test was weakened, skipped, deleted, or retried.
+
+Ratified by the operator on 2026-12-11: "We had an environment drift that the tests haven't
+accounted for, and now the tests are invalid due to testing irrelevant infrastructure." Recorded in
+`LEDGER.md` Entry 120.

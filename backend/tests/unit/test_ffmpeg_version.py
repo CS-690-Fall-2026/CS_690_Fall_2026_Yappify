@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+import app.audio_validation as audio_validation
 from app.audio_validation import (
     UnsupportedToolchain,
     assert_supported_toolchain,
@@ -80,16 +81,54 @@ def test_unparseable_version_is_treated_as_unknown(
     assert_supported_toolchain()
 
 
-def test_missing_toolchain_reports_503_without_refusing_startup(
+def test_missing_toolchain_is_a_503_and_a_startup_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Absence is E1's 503 (§4), not a startup refusal: the app still runs and reports it."""
+    """Absence refuses startup (a broken deployment, not a degraded one) and still 503s requests."""
     monkeypatch.setenv("PATH", str(tmp_path))
 
     with pytest.raises(ApiError) as unavailable:
         check_decoders_available()
     assert unavailable.value.code == "DECODER_UNAVAILABLE"
-    assert_supported_toolchain()  # nothing to refuse at startup; E1 is the reporting path
+    with pytest.raises(UnsupportedToolchain, match="not on PATH"):
+        assert_supported_toolchain()
+
+
+def test_non_executable_toolchain_is_a_503_and_a_startup_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A resolved binary that is not executable is equally unusable: 503 and no startup.
+
+    `shutil.which` skips non-executable files, so `toolchain_problem` sees a plain 0644
+    binary as "not on PATH" and its "not executable" branch only fires when resolution and
+    the executability check disagree (the TOCTOU window it deliberately closes).
+    """
+    monkeypatch.setenv("PATH", str(tmp_path))
+    for name in ("ffmpeg", "ffprobe"):
+        script = tmp_path / name
+        script.write_text(f'#!/bin/sh\necho "{name} version n9.1"\n')
+        script.chmod(0o644)
+    monkeypatch.setattr(audio_validation.shutil, "which", lambda name: str(tmp_path / name))
+
+    with pytest.raises(ApiError) as unavailable:
+        check_decoders_available()
+    assert unavailable.value.code == "DECODER_UNAVAILABLE"
+    with pytest.raises(UnsupportedToolchain, match="not executable"):
+        assert_supported_toolchain()
+
+
+def test_app_refuses_to_start_without_the_binaries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Starting the real application with no ffmpeg/ffprobe fails before any request is served."""
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("YAPPIFY_DB_PATH", str(tmp_path / "startup.db"))
+    monkeypatch.setenv("YAPPIFY_TRANSCRIPTION_ENGINE", "off")
+    monkeypatch.delenv("YAPPIFY_TEST_MODE", raising=False)
+
+    with pytest.raises(UnsupportedToolchain, match="not on PATH"):
+        with TestClient(create_app()):
+            pass
 
 
 def test_app_refuses_to_start_below_the_floor(

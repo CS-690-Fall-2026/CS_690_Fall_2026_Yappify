@@ -49,6 +49,13 @@ function firstLine(command, args) {
   return `${result.stdout || result.stderr}`.split("\n")[0].trim();
 }
 
+function unusable(command) {
+  // The backend refuses to start without both binaries, so say that here instead of letting
+  // Playwright report a web-server timeout against a process that was never going to run.
+  const result = spawnSync(command, ["-version"], { encoding: "utf8" });
+  return result.error ? `${command}: ${result.error.message}` : null;
+}
+
 console.log(`[test-backend] ${firstLine("ffmpeg", ["-version"])}`);
 console.log(`[test-backend] ${firstLine("ffprobe", ["-version"])}`);
 console.log(`[test-backend] ${firstLine(python, ["--version"])}`);
@@ -70,6 +77,12 @@ function belowFloor([major, minor]) {
 }
 
 for (const name of ["ffmpeg", "ffprobe"]) {
+  const missing = unusable(name);
+  if (missing !== null) {
+    console.error(`[test-backend] ${missing}; the backend requires FFmpeg and FFprobe 9.1 or newer on PATH.`);
+    rmSync(tempDir, { recursive: true, force: true });
+    process.exit(1);
+  }
   const version = decoderVersion(name);
   if (version === null) {
     // Nightly/unknown builds cannot be ordered against the floor; the backend treats them as

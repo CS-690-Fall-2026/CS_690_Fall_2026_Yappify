@@ -52,6 +52,10 @@ class FakeEngine:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._outcomes: deque[FakeOutcome] = deque()
+        # Set when a job reaches the engine. Tests that abandon or stop a job must synchronise on
+        # this, not on a status the worker writes before it starts decoding: abandoning during the
+        # decode leaves the scripted outcome unconsumed for the next job.
+        self.entered = threading.Event()
 
     @property
     def model_name(self) -> str:
@@ -64,12 +68,14 @@ class FakeEngine:
     def clear(self) -> None:
         with self._lock:
             self._outcomes.clear()
+        self.entered.clear()
 
     def _next(self) -> FakeOutcome | None:
         with self._lock:
             return self._outcomes.popleft() if self._outcomes else None
 
     def transcribe(self, pcm: bytes | bytearray, *, should_stop: ShouldStop, deadline: float) -> TranscriptResult:
+        self.entered.set()
         outcome = self._next()
         if outcome is not None and outcome.delay_seconds > 0:
             end = time.monotonic() + outcome.delay_seconds

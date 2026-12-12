@@ -189,16 +189,20 @@ def _decoder_version(path: str) -> tuple[int, int] | None:
     return parse_decoder_version(lines[0]) if lines else None
 
 
-def below_floor(name: str) -> str | None:
-    """Return a reason only when `name` reports a version older than the floor.
+def toolchain_problem(name: str) -> str | None:
+    """Return why `name` cannot serve at the contract floor, or None when it can.
 
-    A missing binary and an unparseable version are not refusals: E1 already reports the former as
-    503 `DECODER_UNAVAILABLE`, and a nightly (`N-...`) cannot be ordered against the floor, so it is
-    treated as unknown rather than assumed old. Only a binary that states an old version is refused.
+    Absence and a non-executable file refuse startup: the application cannot validate audio
+    without both binaries, so a machine that lacks them is a broken deployment rather than a
+    degraded one (docs/backend-design.md §11, 2026-12-11). A reported version below the floor
+    refuses too. An unparseable version (`N-...` nightlies) cannot be ordered against the floor,
+    so it is treated as unknown rather than assumed old.
     """
     path = shutil.which(name)
-    if path is None or not os.access(path, os.X_OK):
-        return None
+    if path is None:
+        return f"{name} is not on PATH"
+    if not os.access(path, os.X_OK):
+        return f"{name} at {path} is not executable"
     version = _decoder_version(path)
     if version is None or version >= MIN_FFMPEG_VERSION:
         return None
@@ -206,9 +210,9 @@ def below_floor(name: str) -> str | None:
 
 
 def assert_supported_toolchain() -> None:
-    """Refuse to start when an installed binary reports a version below the contract floor."""
+    """Refuse to start unless both binaries are usable at the contract floor."""
     for name in ("ffprobe", "ffmpeg"):
-        problem = below_floor(name)
+        problem = toolchain_problem(name)
         if problem is not None:
             raise UnsupportedToolchain(
                 f"{problem}. FFmpeg/FFprobe {MIN_FFMPEG_VERSION_TEXT} or newer is required: "
@@ -221,24 +225,24 @@ def assert_supported_toolchain() -> None:
 
 
 def check_decoders_available() -> tuple[str, str]:
-    """Resolve ffprobe and ffmpeg per call; raise 503 when missing, not executable, or too old."""
-    ffprobe_path = shutil.which("ffprobe")
-    ffmpeg_path = shutil.which("ffmpeg")
-    if (
-        not ffprobe_path
-        or not ffmpeg_path
-        or not os.access(ffprobe_path, os.X_OK)
-        or not os.access(ffmpeg_path, os.X_OK)
-    ):
-        raise ApiError("DECODER_UNAVAILABLE", 503)
+    """Resolve ffprobe and ffmpeg per call; raise 503 when missing, not executable, or too old.
+
+    The startup refusal covers a deployment that is broken from the first second; this per-call
+    check covers a binary that disappears or stops being executable while the server is running.
+    """
+    resolved: list[str] = []
     for name in ("ffprobe", "ffmpeg"):
-        problem = below_floor(name)
+        problem = toolchain_problem(name)
         if problem is not None:
             if problem not in _reported_toolchain_problems:
                 _reported_toolchain_problems.add(problem)
                 logger.critical("%s; audio validation is unavailable", problem)
             raise ApiError("DECODER_UNAVAILABLE", 503)
-    return ffprobe_path, ffmpeg_path
+        path = shutil.which(name)
+        if path is None:  # vanished between the check and the lookup
+            raise ApiError("DECODER_UNAVAILABLE", 503)
+        resolved.append(path)
+    return resolved[0], resolved[1]
 
 
 def _parse_finite_duration(raw: Any) -> float | None:

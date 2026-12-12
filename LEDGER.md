@@ -3302,3 +3302,48 @@ risk:
 - `backend/tests/unit/test_transcription_service.py::test_abandon_current_job_writes_nothing_and_worker_continues` is flaky on this box (two earlier full-suite runs failed on it, ~33 s each; a rerun passed in 51 s total). It also fails at `5735cee` with its own test file, so it predates this task; not fixed here.
 
 commit: `Task 57 (toolchain floor): require FFmpeg 9.1 and refuse to start below it`
+
+## Entry 120
+
+task: `Task 58 (toolchain floor): refuse startup without FFmpeg/FFprobe, amend the two frozen tests it invalidated, fix the abandon flake`
+ac: no numbered AC; amends two frozen `tests/api` assertions under the operator's recorded ratification (`docs/backend-design.md` §11, "FFmpeg toolchain floor, part 2")
+
+artifact:
+
+- `backend/app/audio_validation.py`: `below_floor()` (which returned `None` for a missing or non-executable binary, deliberately, to keep two frozen tests green) is replaced by `toolchain_problem(name)` — `"not on PATH"`, `"not executable"`, or `"older than 9.1"`, and still `None` for an unparseable `N-…` nightly. `assert_supported_toolchain()` raises `UnsupportedToolchain` for any of them, so the lifespan now refuses a deployment that lacks the binaries instead of serving 503 forever. `check_decoders_available()` keeps its per-request `503 DECODER_UNAVAILABLE` and is now the path for a binary that disappears or loses its execute bit after boot.
+- `frontend/scripts/test-backend.mjs`: the preflight now exits with the reason when `ffmpeg`/`ffprobe` is absent, instead of warning and letting Playwright report a web-server timeout against a process that was never going to start.
+- `backend/app/transcription/fake.py`: `FakeEngine.entered` (`threading.Event`) set at the top of `transcribe()`, cleared by `clear()` — the synchronisation point for tests that abandon a job.
+- `tests/api/test_ac01_ac07_errors.py` (frozen suite, amended under ratification): `test_ac01_ac07_decoder_unavailable_503` now boots on an above-floor stub toolchain, then deletes it (`missing`) or clears its execute bit (`non_executable`) inside the running app before issuing E1/E3/E6 — every assertion (`503`, `DECODER_UNAVAILABLE`, `details=None`, request bodies, both parametrisations) is byte-identical; only the setup that reaches the precondition changed. `test_ac01_ac07_decode_timeout_422` gains a stub `ffmpeg` that answers `-version` above the floor and still hangs on decode; its `422 INVALID_AUDIO` / `DECODE_TIMEOUT` assertions are unchanged.
+- `backend/tests/unit/test_ffmpeg_version.py`: the missing-binary test now asserts the startup refusal as well as the 503; added the non-executable branch (monkeypatched resolution, because `shutil.which` skips non-executable files and the branch only fires in the resolve/exec race it closes) and an app-level refusal test for absent binaries alongside the existing below-floor one.
+- `backend/tests/unit/test_transcription_service.py`: the abandon test waits on `engine.entered`, not on the `processing` status the worker writes before it decodes.
+- `docs/backend-design.md`: §11 follow-up subsection "FFmpeg toolchain floor, part 2 (2026-12-11): absence refuses startup" with the ratified sentence; §4's 503 row, §6's process-safety line and §10's risk line follow.
+
+prompts: "This seems like a justifiable reason to modify the tests. We had an environment drift that the tests haven't accounted for, and now the tests are invalid due to testing irrelevant infrastructure. So communicate this environment change with a test writer agent so that it is able to make the appropriate changes. I think your fix for the flakiness makes sense too."
+
+evidence:
+
+- The flake is a test-side race, measured before fixing: six consecutive runs of `test_abandon_current_job_writes_nothing_and_worker_continues` alone gave `30.71s fail, 30.70s fail, 30.66s fail, 0.63s pass, 0.63s pass, 0.65s pass`. `claim_next_transcription` writes `processing` before the worker decodes; abandoning during the decode raises `JobAbandoned` before `FakeEngine.transcribe()` pops the scripted 30 s outcome, so job 2 consumes it and the assertion fails after the full delay. After the fix: six consecutive runs, `0.70s / 0.72s / 0.69s / 0.66s / 0.68s / 0.67s`, all passing.
+- Absence now refuses startup end to end: `PATH=/tmp/nobin … python -m uvicorn app.main:app` prints `UnsupportedToolchain: ffprobe is not on PATH. …` and `ERROR: Application startup failed. Exiting.` with **exit 3**.
+- Local toolchain unaffected: `toolchain_problem("ffmpeg") == toolchain_problem("ffprobe") == None`, `check_decoders_available() == ('/usr/bin/ffprobe', '/usr/bin/ffmpeg')`.
+- Assertion delta is exactly the setup: `git diff HEAD -- tests/api/` shows no change to any `assert_error_response(...)` call; the stub-writing helper and the in-process removal are the only additions.
+
+checks:
+
+- `backend/.venv/bin/python -m pytest backend/tests` -> 176 passed, 10 skipped (up from 174/10: two new tests).
+- `backend/.venv/bin/python -m pytest tests/api` -> 75 passed.
+- `backend/.venv/bin/python -m pytest tests/api_s11` -> 17 passed.
+- `backend/.venv/bin/python -m pytest tests/api/test_ac01_ac07_errors.py` -> 5 passed in 2.39 s (was ~7 s: the stub no longer eats the probe timeout).
+- `backend/.venv/bin/python -m pytest backend/tests/unit/test_ffmpeg_version.py` -> 15 passed.
+- `cd frontend && npm test` -> 42 passed (1.6m).
+- `cd frontend && npm run build` -> exit 0, 292.13 kB (87.63 kB gzip).
+
+risk:
+
+- Two frozen acceptance tests changed. The contract (§11 part 2) records the rule, the ratification and the assertion-preserving shape, so the amendment is auditable; the locked-suites guard will still flag any *future* edit.
+- A deployment whose `ffmpeg` is missing now dies at boot where it previously served 503. That is the point, but any operator script that expected a live-but-unusable server must expect a non-zero exit instead.
+- The 503 path now depends on the binary vanishing mid-run; nothing exercises "filesystem briefly unmounted" beyond the amended test's simulated removal.
+- `toolchain_problem()` still treats an unparseable nightly as unknown and allowed, so an old nightly passes the gate.
+
+audit: independent reviewer over the working tree (`agent://Task58Audit`), read-only, with mutation probes run in a `/tmp` copy. Verdict **CONCERNS**, documentation only, no weakened assertion, no masking, no faked evidence. Monotonicity probes, all in the scratch copy: `check_decoders_available()` mutated to never raise → the amended 503 test fails for both parametrisations (`got 200`); `toolchain_problem()` mutated to ignore absence → `test_missing_toolchain_is_a_503_and_a_startup_refusal` and `test_app_refuses_to_start_without_the_binaries` both fail (`DID NOT RAISE`); resolution pinned at boot → both 503 parametrisations fail again. Two P3 findings, both fixed before commit: (1) the "superseded" note sat on part 1's **Runtime** bullet instead of its **Startup** bullet, so part 1's startup rule contradicted the code — the note now sits on Startup; (2) the docs claimed the 422 shim was needed "so startup accepts it", but an always-sleeping shim is accepted as an unknown version (verified: reverting the shim still passes in 6.65 s, and a shim that never answers gives `toolchain_problem = None` after the 10 s probe) — the shim removes a ~5 s probe stall, and the wording now says that.
+
+commit: `Task 58 (toolchain floor): refuse startup without FFmpeg/FFprobe and amend the frozen tests`

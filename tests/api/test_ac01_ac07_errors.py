@@ -131,6 +131,17 @@ def test_ac01_ac07_internal_error_500_every_endpoint(
             )
 
 
+def _write_version_stub(bin_dir: Path, name: str) -> None:
+    """Executable `<name>` reporting an above-floor version, so the app's startup probe passes."""
+    stub = bin_dir / name
+    stub.write_text(
+        f'#!/bin/sh\necho "{name} version n9.1-stub Copyright (c) 2000-2026 the FFmpeg developers"\n'
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    stub.chmod(0o755)
+
+
 @pytest.mark.parametrize("mode", ["missing", "non_executable"])
 def test_ac01_ac07_decoder_unavailable_503(
     client_factory: Any,
@@ -140,20 +151,28 @@ def test_ac01_ac07_decoder_unavailable_503(
     audio_fixtures: AudioFixtures,
     mode: str,
 ) -> None:
-    """AC-1 & AC-7 (VR-01, VR-02; §4, §5 E1/E3/E6, §6): When ffmpeg/ffprobe are
-    missing or not executable on PATH, E1, E3, and E6 return 503 DECODER_UNAVAILABLE.
+    """AC-1 & AC-7 (VR-01, VR-02; §4, §5 E1/E3/E6, §6): a toolchain that disappears or
+    stops being executable after boot is reported as 503 DECODER_UNAVAILABLE by E1, E3,
+    and E6. A toolchain absent (or unusable) at boot refuses startup instead, proven in
+    backend/tests/unit/test_ffmpeg_version.py, so this test boots on a usable toolchain
+    and then removes it under the running app.
     """
     fake_bin = tmp_path / f"bin_{mode}"
     fake_bin.mkdir()
-    if mode == "non_executable":
-        for tool in ("ffmpeg", "ffprobe"):
-            stub = fake_bin / tool
-            stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-            stub.chmod(0o644)
+    for tool in ("ffmpeg", "ffprobe"):
+        _write_version_stub(fake_bin, tool)
 
     monkeypatch.setenv("PATH", str(fake_bin))
 
     with client_factory(db_path) as client:
+        # Booted against a usable toolchain; now break it inside the same process.
+        for tool in ("ffmpeg", "ffprobe"):
+            stub = fake_bin / tool
+            if mode == "missing":
+                stub.unlink()
+            else:
+                stub.chmod(0o644)
+
         health = client.get("/api/health")
         assert_error_response(
             health,
@@ -209,7 +228,13 @@ def test_ac01_ac07_decode_timeout_422(
 
     fake_ffmpeg = timeout_bin / "ffmpeg"
     fake_ffmpeg.write_text(
-        f"#!{sys.executable}\nimport time\ntime.sleep(35)\n",
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        "import time\n"
+        'if "-version" in sys.argv[1:]:\n'
+        '    print("ffmpeg version n9.1-stub Copyright (c) 2000-2026 the FFmpeg developers")\n'
+        "    sys.exit(0)\n"
+        "time.sleep(35)\n",
         encoding="utf-8",
     )
     fake_ffmpeg.chmod(0o755)
